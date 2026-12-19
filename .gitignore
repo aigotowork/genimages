@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Web frontend
+web/node_modules/
+web/tsconfig.tsbuildinfo
+web/.vite/
+
+# Local outputs & workspace
+demo-output/
+experiment-output/
+images/
+output/
+.pm/
+*.log
+
+# OS & editor
+.DS_Store
+.env
+.env.*

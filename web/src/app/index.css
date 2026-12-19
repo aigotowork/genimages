@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg: #0e1015;
+  --panel: #161922;
+  --panel-2: #1d212d;
+  --border: #282e3d;
+  --text: #e9edf5;
+  --muted: #8f98ad;
+  --accent: #6366f1;
+  --accent-hover: #7c7ff6;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+/* Shared preview background presets */
+.bg-checker {
+  background-image:
+    linear-gradient(45deg, #252b3b 25%, transparent 25%),
+    linear-gradient(-45deg, #252b3b 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #252b3b 75%),
+    linear-gradient(-45deg, transparent 75%, #252b3b 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-color: #171b26;
+}
+.bg-dark {
+  background: #0b0d12;
+}
+.bg-light {
+  background: #ffffff;
+}
+.bg-green {
+  background: #16a34a;
+}
+
+/* Canvas specific animations & grid */
+.canvas-dots {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.18) 1px, transparent 1px);
+}
+.canvas-zoom-low .cnode-foot {
+  display: none;
+}
+.canvas-zoom-low .cframe-head {
+  transform: scale(1.35);
+  transform-origin: left top;
+}
+.canvas-zoom-low .cedge-label {
+  opacity: 0;
+}
+
+.cedge {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.34);
+  stroke-width: 2;
+  transition: stroke 0.15s, stroke-width 0.15s;
+}
+.cedge-anchor {
+  stroke: rgba(99, 102, 241, 0.55);
+}
+.cedge-style-ref {
+  stroke: rgba(16, 185, 129, 0.58);
+}
+.cedge-style-explore {
+  stroke: rgba(245, 158, 11, 0.55);
+}
+.cedge-design-system {
+  stroke: rgba(236, 72, 153, 0.5);
+}
+.cedge-pin {
+  stroke: rgba(56, 189, 248, 0.62);
+  stroke-dasharray: 5 4;
+}
+.cedge.active {
+  stroke: #818cf8;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgba(129, 140, 248, 0.5));
+}
+.cedge-pending {
+  stroke: #818cf8;
+  stroke-width: 2.2;
+  stroke-dasharray: 7 5;
+  animation: cedge-flow 1s linear infinite;
+}
+@keyframes cedge-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.cedge-label {
+  font-size: 11px;
+  fill: rgba(148, 163, 184, 0.72);
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: #0b0d12;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.cedge-label.active {
+  fill: #e0e7ff;
+}
+
+.cnode-pack-shadow {
+  box-shadow:
+    0 6px 0 -2px rgba(30, 36, 52, 0.95),
+    0 6px 0 -1px rgba(16, 185, 129, 0.35),
+    0 12px 0 -5px rgba(22, 26, 38, 0.9),
+    0 12px 0 -4px rgba(16, 185, 129, 0.2),
+    0 18px 40px rgba(0, 0, 0, 0.52);
+}
+
+.pixelated {
+  image-rendering: pixelated;
+}
