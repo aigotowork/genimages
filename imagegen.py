@@ -14,7 +14,8 @@ _SRC = Path(__file__).resolve().parent / "src"
 if _SRC.is_dir() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from genimages.client.kaiyun import DEFAULT_BASE_URL, DEFAULT_TOKEN_PATH, KaiyunClient  # noqa: E402
+from genimages.client import ImageAPIClient  # noqa: E402
+from genimages.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
 from genimages.contracts.models import DEFAULT_IMAGE_SIZE, DEFAULT_MODEL, GenerationModeKind, GenerationRequest  # noqa: E402
 from genimages.pipeline import GenerationPipeline  # noqa: E402
 from genimages.storage.workspace import WorkspaceStore  # noqa: E402
@@ -23,13 +24,15 @@ from genimages.storage.workspace import WorkspaceStore  # noqa: E402
 def main() -> int:
     parser = argparse.ArgumentParser(description="Legacy JSON wrapper for genimages.")
     parser.add_argument("input", nargs="?", default="-")
-    parser.add_argument("--token-file", default=str(DEFAULT_TOKEN_PATH))
-    parser.add_argument("--base-url", default=os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL))
+    parser.add_argument("--config", default=None, help=f"Config file path (default: {DEFAULT_CONFIG_PATH})")
+    parser.add_argument("--base-url", default=None)
+    parser.add_argument("--api-key", default=None)
     parser.add_argument("--query", metavar="TASK_ID")
     args = parser.parse_args()
 
     try:
-        client = KaiyunClient(args.token_file, args.base_url)
+        cfg = load_config(args.config, base_url=args.base_url, api_key=args.api_key)
+        client = ImageAPIClient(cfg)
         if args.query:
             res = client.query(args.query, Path("images"))
             print(json.dumps({"results": [{"task_id": res.task_id, "images": [{"path": str(p)} for p in res.saved_paths]}]}, ensure_ascii=False, indent=2))

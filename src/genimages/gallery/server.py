@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from ..client.kaiyun import KaiyunClient
+from ..client import ImageAPIClient
+from ..config import AppConfig, detect_lan_ip, load_config
 from ..contracts.models import ArtifactKind, DEFAULT_GALLERY_PORT, DEFAULT_LAN_HOST, RunManifest, parse_delay_ms
 from ..pipeline import GenerationPipeline
 from ..storage.canvas import CanvasGraphBuilder
@@ -102,14 +103,17 @@ class GalleryServer:
         host: str = "0.0.0.0",
         port: int = DEFAULT_GALLERY_PORT,
         lan_ip: str = DEFAULT_LAN_HOST,
+        config: AppConfig | None = None,
     ) -> None:
+        self.config = config or load_config()
+        self.client = ImageAPIClient(self.config)
         self.store = WorkspaceStore(root_dir)
         self.store.ensure_dirs()
         self.canvas_builder = CanvasGraphBuilder(self.store)
-        self.task_manager = StudioTaskManager(self.store)
+        self.task_manager = StudioTaskManager(self.store, client=self.client)
         self.host = host
         self.port = port
-        self.lan_ip = lan_ip
+        self.lan_ip = lan_ip.strip() or self.config.gallery.lan_ip.strip() or detect_lan_ip()
         try:
             self.httpd = _ReusableThreadingHTTPServer((self.host, self.port), self._make_handler())
         except OSError as exc:
@@ -124,7 +128,7 @@ class GalleryServer:
         store = self.store
         canvas_builder = self.canvas_builder
         task_manager = self.task_manager
-        pipeline = GenerationPipeline(KaiyunClient(), store)
+        pipeline = GenerationPipeline(self.client, store)
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -602,6 +606,16 @@ class GalleryServer:
                         )
                         self._send_json(group.to_dict())
                         return
+                    if path.startswith("/api/boards/"):
+                        board_id = unquote(path[len("/api/boards/") :].strip("/"))
+                        board = store.update_board(
+                            board_id,
+                            name=body.get("name"),
+                            description=body.get("description"),
+                            color=body.get("color"),
+                        )
+                        self._send_json(board.to_dict())
+                        return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 except FileNotFoundError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
@@ -668,6 +682,7 @@ def serve_gallery(
     port: int = DEFAULT_GALLERY_PORT,
     host: str = "0.0.0.0",
     lan_ip: str = DEFAULT_LAN_HOST,
+    config: AppConfig | None = None,
 ) -> None:
-    server = GalleryServer(root_dir, host=host, port=port, lan_ip=lan_ip)
+    server = GalleryServer(root_dir, host=host, port=port, lan_ip=lan_ip, config=config)
     server.serve_forever()

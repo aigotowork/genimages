@@ -67,7 +67,7 @@ genimages reprocess <run_id> [--dir ./output] [--tolerance N] [--delay 40ms] [--
 # 4. 查询历史与人机审阅结果
 genimages runs [--dir ./output] [--group NAME] [--mode MODE] [--status pending|approved|rejected] [--boards]
 
-# 5. 启动局域网画廊（无认证，默认局域网入口 [http://192.168.10.10:8765](http://192.168.10.10:8765)）
+# 5. 启动局域网画廊（无认证，默认自动探测本机局域网 IP）
 genimages --gallery='{"port": 8765, "dir": "./output"}'
 ```
 

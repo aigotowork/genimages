@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 from PIL import Image, ImageDraw
 
-from genimages.client.kaiyun import RemoteImageResult
+from genimages.client import RemoteImageResult
 from genimages.cli import main as cli_main
 from genimages.contracts.models import (
     ArtifactKind,

@@ -1,3 +1,3 @@
-from .kaiyun import DEFAULT_BASE_URL, DEFAULT_TOKEN_PATH, KaiyunClient, RemoteImageResult
+from .http_client import ImageAPIClient, RemoteImageResult
 
-__all__ = ["DEFAULT_BASE_URL", "DEFAULT_TOKEN_PATH", "KaiyunClient", "RemoteImageResult"]
+__all__ = ["ImageAPIClient", "RemoteImageResult"]

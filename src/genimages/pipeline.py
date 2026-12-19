@@ -9,7 +9,7 @@ from typing import Any
 
 from PIL import Image
 
-from .client.kaiyun import KaiyunClient
+from .client import ImageAPIClient
 from .contracts.models import (
     ArtifactKind,
     ArtifactRecord,
@@ -25,7 +25,7 @@ from .storage.workspace import WorkspaceStore
 class GenerationPipeline:
     """Coordinates staged concurrent generation, cross-stage anchor refs, resume, and post-processing."""
 
-    def __init__(self, client: KaiyunClient, store: WorkspaceStore, max_workers: int = 4) -> None:
+    def __init__(self, client: ImageAPIClient, store: WorkspaceStore, max_workers: int = 4) -> None:
         self.client = client
         self.store = store
         self.max_workers = max(1, int(max_workers))

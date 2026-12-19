@@ -1,4 +1,4 @@
-"""Kaiyun async multi-reference image generation API client."""
+"""Generic OpenAI-compatible async multi-reference image generation API client."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import base64
 import hashlib
 import json
 import mimetypes
-import os
 import re
 import sys
 import time
@@ -18,8 +17,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
-DEFAULT_TOKEN_PATH = Path.home() / ".config/opencode/kaiyun.images.token"
-DEFAULT_BASE_URL = "https://kaiyuncode.com/v1"
+from ..config import AppConfig, load_config
+
 TERMINAL_FAILURES = {"FAILURE", "FAILED", "ERROR", "CANCELLED", "CANCELED"}
 TERMINAL_SUCCESSES = {"SUCCESS", "COMPLETED", "SUCCEEDED"}
 
@@ -32,32 +31,45 @@ class RemoteImageResult:
     raw_response: dict[str, Any]
 
 
-class KaiyunClient:
-    """Encapsulates submission, polling, and downloading for Kaiyun async image API."""
+class ImageAPIClient:
+    """Encapsulates submission, polling, and downloading for async image generation APIs."""
 
     def __init__(
         self,
-        token_file: str | Path = DEFAULT_TOKEN_PATH,
+        config: AppConfig | None = None,
+        *,
+        config_path: str | Path | None = None,
         base_url: str | None = None,
-        poll_interval: float = 10.0,
-        timeout: float = 1200.0,
+        api_key: str | None = None,
+        poll_interval: float | None = None,
+        timeout: float | None = None,
     ) -> None:
-        self.token_file = Path(token_file).expanduser()
-        self.base_url = (base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
-        self.poll_interval = max(1.0, float(poll_interval))
-        self.timeout = max(1.0, float(timeout))
-        self._token: str | None = None
+        if config is None:
+            config = load_config(
+                config_path,
+                base_url=base_url,
+                api_key=api_key,
+                poll_interval=poll_interval,
+                timeout=timeout,
+            )
+        self.config = config
+        self.base_url = (base_url or config.provider.base_url).strip().rstrip("/")
+        self._api_key = (api_key or config.provider.api_key).strip()
+        self.poll_interval = max(1.0, float(poll_interval if poll_interval is not None else config.provider.poll_interval))
+        self.timeout = max(1.0, float(timeout if timeout is not None else config.provider.timeout))
 
-    @property
-    def token(self) -> str:
-        if self._token is None:
-            if not self.token_file.is_file():
-                raise ValueError(f"token 文件不存在：{self.token_file}")
-            value = self.token_file.read_text(encoding="utf-8").strip()
-            if not value:
-                raise ValueError(f"token 文件为空：{self.token_file}")
-            self._token = value
-        return self._token
+    def _require_ready(self) -> tuple[str, str]:
+        missing: list[str] = []
+        if not self.base_url:
+            missing.append("provider.base_url (or GENIMAGES_BASE_URL)")
+        if not self._api_key:
+            missing.append("provider.api_key (or GENIMAGES_API_KEY)")
+        if missing:
+            raise ValueError(
+                f"缺少生图服务配置：{', '.join(missing)}。"
+                f"请运行 `genimages config init` 并编辑 {self.config.config_path}。"
+            )
+        return self.base_url, self._api_key
 
     def generate(
         self,
@@ -72,6 +84,7 @@ class KaiyunClient:
         refs: list[str] | None = None,
         mask: str | None = None,
     ) -> RemoteImageResult:
+        self._require_ready()
         started = time.monotonic()
         payload: dict[str, Any] = {
             "model": model,
@@ -107,6 +120,7 @@ class KaiyunClient:
         )
 
     def query(self, task_id: str, output_dir: Path) -> RemoteImageResult:
+        self._require_ready()
         started = time.monotonic()
         final_result, images = self._wait_for_result({}, known_id=task_id)
         saved = self._save_images(images, output_dir, task_id)
@@ -126,7 +140,8 @@ class KaiyunClient:
         headers: dict[str, str] | None = None,
         timeout: int = 60,
     ) -> dict[str, Any]:
-        req_headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
+        _, api_key = self._require_ready()
+        req_headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
         if headers:
             req_headers.update(headers)
         data = None
@@ -154,7 +169,8 @@ class KaiyunClient:
         paths: list[str],
         idempotency_key: str,
     ) -> dict[str, Any]:
-        boundary = "----kaiyun-" + uuid.uuid4().hex
+        _, api_key = self._require_ready()
+        boundary = "----genimages-" + uuid.uuid4().hex
         chunks: list[bytes] = []
         for name, value in fields.items():
             chunks.extend(
@@ -184,7 +200,7 @@ class KaiyunClient:
             url,
             data=b"".join(chunks),
             headers={
-                "Authorization": f"Bearer {self.token}",
+                "Authorization": f"Bearer {api_key}",
                 "Accept": "application/json",
                 "Content-Type": f"multipart/form-data; boundary={boundary}",
                 "Idempotency-Key": idempotency_key,
@@ -206,6 +222,7 @@ class KaiyunClient:
             raise RuntimeError("API 返回了无效 JSON") from exc
 
     def _submit(self, payload: dict[str, Any]) -> dict[str, Any]:
+        base_url, _ = self._require_ready()
         refs = payload.get("image", [])
         fields = {
             key: payload[key]
@@ -213,7 +230,7 @@ class KaiyunClient:
             if key in payload
         }
         idempotency_key = str(uuid.uuid4())
-        url = f"{self.base_url}/images/async/generations"
+        url = f"{base_url}/images/async/generations"
         local_refs = [item for item in refs if not urlparse(item).scheme]
         if local_refs:
             if len(local_refs) != len(refs):
@@ -240,6 +257,7 @@ class KaiyunClient:
     def _wait_for_result(
         self, result: dict[str, Any], known_id: str | None = None
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        base_url, _ = self._require_ready()
         deadline = time.monotonic() + self.timeout
         while True:
             status, images, nested = self._status_and_images(result)
@@ -263,7 +281,7 @@ class KaiyunClient:
                 raise TimeoutError(f"等待超时。使用 genimages query {task_id} 继续查询原任务")
             print(f"任务 {task_id} 状态 {status or '处理中'}，继续等待…", file=sys.stderr, flush=True)
             time.sleep(min(self.poll_interval, remaining))
-            result = self._api_json(f"{self.base_url}/images/async/{quote(str(task_id), safe='')}", timeout=60)
+            result = self._api_json(f"{base_url}/images/async/{quote(str(task_id), safe='')}", timeout=60)
 
     @staticmethod
     def _save_images(images: list[dict[str, Any]], output_dir: Path, prefix: str) -> list[Path]:

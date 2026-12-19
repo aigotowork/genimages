@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from ..client.kaiyun import KaiyunClient
+from ..client import ImageAPIClient
 from ..contracts.models import (
     AppProtoSpec,
     DEFAULT_IMAGE_SIZE,
@@ -60,9 +60,9 @@ class StudioTask:
 class StudioTaskManager:
     """Runs UI-triggered GenerationPipeline jobs asynchronously while reporting live status."""
 
-    def __init__(self, store: WorkspaceStore, client: KaiyunClient | None = None, max_workers: int = 3) -> None:
+    def __init__(self, store: WorkspaceStore, client: ImageAPIClient | None = None, max_workers: int = 3) -> None:
         self.store = store
-        self.client = client or KaiyunClient()
+        self.client = client or ImageAPIClient()
         self._pool = ThreadPoolExecutor(max_workers=max(1, max_workers), thread_name_prefix="studio-gen")
         self._lock = threading.Lock()
         self._tasks: dict[str, StudioTask] = {}

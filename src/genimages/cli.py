@@ -1,16 +1,16 @@
-"""Unified CLI entrypoint for genimages 2.2."""
+"""Unified CLI entrypoint for genimages 2.3."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import shlex
 import sys
 from pathlib import Path
 from typing import Any
 
-from .client.kaiyun import DEFAULT_BASE_URL, DEFAULT_TOKEN_PATH, KaiyunClient
+from .client import ImageAPIClient
+from .config import DEFAULT_CONFIG_PATH, load_config, write_default_config
 from .contracts.models import (
     AppProtoSpec,
     ArtifactKind,
@@ -42,14 +42,15 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="genimages",
         description=(
             "面向 Agent 与设计师的结构化生图、自动切图、GIF 合成与局域网画廊工具。\n"
-            "子命令：gen / resume / gallery / reprocess / runs / query / schema，"
+            "子命令：gen / resume / gallery / reprocess / runs / query / config / schema，"
             "也可直接 genimages --gallery='{\"port\":8765,\"dir\":\"./output\"}'。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--gallery", metavar="JSON|@FILE", help="快捷启动局域网画廊")
-    parser.add_argument("--token-file", default=str(DEFAULT_TOKEN_PATH), help=argparse.SUPPRESS)
-    parser.add_argument("--base-url", default=os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL), help=argparse.SUPPRESS)
+    parser.add_argument("--config", default=None, help=f"配置文件路径（默认 {DEFAULT_CONFIG_PATH}）")
+    parser.add_argument("--base-url", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--api-key", default=None, help=argparse.SUPPRESS)
 
     sub = parser.add_subparsers(dest="command")
 
@@ -63,7 +64,7 @@ def _build_parser() -> argparse.ArgumentParser:
     gen_p.add_argument("--spirits-gif", metavar="JSON|@FILE", help="精灵序列帧 GIF 动效模式 JSON 配置")
     gen_p.add_argument("--image", action="append", default=[], help="参考图本地路径或 URL（可重复）")
     gen_p.add_argument("--ref-run", action="append", default=[], help="引用已有 run_id 的设计系统或锚点图作风格参考")
-    gen_p.add_argument("--model", choices=VALID_MODELS, default=DEFAULT_MODEL)
+    gen_p.add_argument("--model", choices=VALID_MODELS, default=None)
     gen_p.add_argument("--image-size", choices=VALID_IMAGE_SIZES, default=DEFAULT_IMAGE_SIZE)
     gen_p.add_argument("--aspect-ratio", default=None, help="画面比例（省略时按模式自动选择）")
     gen_p.add_argument("--input-fidelity", default="high")
@@ -73,8 +74,8 @@ def _build_parser() -> argparse.ArgumentParser:
     gen_p.add_argument("--title", default="", help="本次生成标题")
     gen_p.add_argument("--group", default="", help="归属项目分组名（自动创建）")
     gen_p.add_argument("--tag", action="append", default=[], help="标签（可重复）")
-    gen_p.add_argument("--poll-interval", type=float, default=10.0)
-    gen_p.add_argument("--timeout", type=float, default=1200.0)
+    gen_p.add_argument("--poll-interval", type=float, default=None)
+    gen_p.add_argument("--timeout", type=float, default=None)
     gen_p.add_argument("--dry-run", action="store_true", help="仅预览分阶段任务计划，不调用远端 API")
     gen_p.add_argument("--verbose", action="store_true", help="输出完整 jobs/prompt 详情（默认精简以节省 token）")
     gen_p.add_argument("--gallery", dest="gen_gallery", metavar="JSON|@FILE", help="生成完成后直接启动画廊")
@@ -83,16 +84,16 @@ def _build_parser() -> argparse.ArgumentParser:
     res_p = sub.add_parser("resume", help="对中断或部分失败的 run_id 断点续跑")
     res_p.add_argument("run_id", help="run_id 或 run 目录路径")
     res_p.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
-    res_p.add_argument("--poll-interval", type=float, default=10.0)
-    res_p.add_argument("--timeout", type=float, default=1200.0)
+    res_p.add_argument("--poll-interval", type=float, default=None)
+    res_p.add_argument("--timeout", type=float, default=None)
     res_p.add_argument("--verbose", action="store_true")
 
     # ---- gallery ----
     gal_p = sub.add_parser("gallery", help="启动局域网资源画廊 Web 服务")
-    gal_p.add_argument("--port", type=int, default=DEFAULT_GALLERY_PORT)
+    gal_p.add_argument("--port", type=int, default=None)
     gal_p.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
-    gal_p.add_argument("--host", default="0.0.0.0")
-    gal_p.add_argument("--lan-ip", default=DEFAULT_LAN_HOST)
+    gal_p.add_argument("--host", default=None)
+    gal_p.add_argument("--lan-ip", default=None)
 
     # ---- reprocess ----
     rep_p = sub.add_parser("reprocess", help="对已有 run 目录离线重新切图/抠图/合成 GIF")
@@ -121,8 +122,16 @@ def _build_parser() -> argparse.ArgumentParser:
     qry_p = sub.add_parser("query", help="查询并下载已有异步 task_id")
     qry_p.add_argument("task_id")
     qry_p.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
-    qry_p.add_argument("--poll-interval", type=float, default=10.0)
-    qry_p.add_argument("--timeout", type=float, default=1200.0)
+    qry_p.add_argument("--poll-interval", type=float, default=None)
+    qry_p.add_argument("--timeout", type=float, default=None)
+
+    # ---- config ----
+    cfg_p = sub.add_parser("config", help="初始化或查看 ~/.config/genimages/config.toml 配置")
+    cfg_sub = cfg_p.add_subparsers(dest="config_action")
+    cfg_init = cfg_sub.add_parser("init", help="生成默认配置模板")
+    cfg_init.add_argument("--force", action="store_true", help="覆盖已有配置文件")
+    cfg_sub.add_parser("show", help="查看当前生效配置（自动脱敏 api_key）")
+    cfg_sub.add_parser("path", help="输出当前配置文件路径")
 
     # ---- schema ----
     sch_p = sub.add_parser("schema", help="输出机器可读 JSON Schema（供 Agent 自发现）")
@@ -131,7 +140,13 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _build_generation_request(args: argparse.Namespace) -> GenerationRequest:
+def _build_generation_request(
+    args: argparse.Namespace,
+    *,
+    default_model: str = DEFAULT_MODEL,
+    default_poll_interval: float = 10.0,
+    default_timeout: float = 1200.0,
+) -> GenerationRequest:
     modes_given = [
         name
         for name, val in (
@@ -165,7 +180,7 @@ def _build_generation_request(args: argparse.Namespace) -> GenerationRequest:
         mode=mode,
         prompt=prompt,
         context=args.context or "",
-        model=args.model,
+        model=args.model or default_model,
         image_size=args.image_size,
         aspect_ratio=args.aspect_ratio,
         input_fidelity=args.input_fidelity,
@@ -177,8 +192,8 @@ def _build_generation_request(args: argparse.Namespace) -> GenerationRequest:
         title=args.title or "",
         group=args.group or "",
         tags=tuple(args.tag or ()),
-        poll_interval=args.poll_interval,
-        timeout=args.timeout,
+        poll_interval=args.poll_interval if args.poll_interval is not None else default_poll_interval,
+        timeout=args.timeout if args.timeout is not None else default_timeout,
         dry_run=bool(args.dry_run),
         app_proto=app_proto,
         spirits_assets=spirits_assets,
@@ -226,9 +241,29 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(raw_argv)
 
     try:
+        cfg = load_config(args.config, base_url=args.base_url, api_key=args.api_key)
+
+        if args.command == "config":
+            action = args.config_action or "show"
+            if action == "init":
+                created = write_default_config(args.config, force=bool(getattr(args, "force", False)))
+                print(json.dumps({"config_path": str(created), "status": "created"}, ensure_ascii=False, indent=2))
+                return 0
+            if action == "path":
+                print(str(cfg.config_path))
+                return 0
+            print(json.dumps(cfg.to_redacted_dict(), ensure_ascii=False, indent=2))
+            return 0
+
         if args.gallery and not args.command:
             spec = GallerySpec.from_dict(parse_json_arg(args.gallery, "--gallery"))
-            serve_gallery(spec.dir, port=spec.port, host=spec.host, lan_ip=spec.lan_ip)
+            serve_gallery(
+                spec.dir,
+                port=spec.port,
+                host=spec.host,
+                lan_ip=spec.lan_ip or cfg.gallery.lan_ip,
+                config=cfg,
+            )
             return 0
 
         if args.command == "schema":
@@ -236,7 +271,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "gallery":
-            serve_gallery(args.dir, port=args.port, host=args.host, lan_ip=args.lan_ip)
+            serve_gallery(
+                args.dir,
+                port=args.port if args.port is not None else cfg.gallery.port,
+                host=args.host or cfg.gallery.host,
+                lan_ip=args.lan_ip if args.lan_ip is not None else cfg.gallery.lan_ip,
+                config=cfg,
+            )
             return 0
 
         if args.command == "runs":
@@ -286,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "reprocess":
             store = WorkspaceStore(args.dir)
-            pipeline = GenerationPipeline(KaiyunClient(args.token_file, args.base_url), store)
+            pipeline = GenerationPipeline(ImageAPIClient(cfg), store)
             overrides: dict[str, Any] = {
                 "tolerance": args.tolerance,
                 "padding": args.padding,
@@ -303,14 +344,14 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "resume":
             store = WorkspaceStore(args.dir)
-            client = KaiyunClient(args.token_file, args.base_url, args.poll_interval, args.timeout)
+            client = ImageAPIClient(cfg, poll_interval=args.poll_interval, timeout=args.timeout)
             pipeline = GenerationPipeline(client, store)
             run_dir, manifest = pipeline.resume(args.run_id)
             print(json.dumps(_format_run_output(run_dir, manifest, verbose=args.verbose), ensure_ascii=False, indent=2))
             return 0
 
         if args.command == "query":
-            client = KaiyunClient(args.token_file, args.base_url, args.poll_interval, args.timeout)
+            client = ImageAPIClient(cfg, poll_interval=args.poll_interval, timeout=args.timeout)
             out_dir = Path(args.dir).expanduser().resolve()
             res = client.query(args.task_id, out_dir)
             print(
@@ -323,9 +364,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "gen":
-            req = _build_generation_request(args)
+            req = _build_generation_request(
+                args,
+                default_model=cfg.provider.default_model or DEFAULT_MODEL,
+                default_poll_interval=cfg.provider.poll_interval,
+                default_timeout=cfg.provider.timeout,
+            )
             store = WorkspaceStore(req.output_dir)
-            client = KaiyunClient(args.token_file, args.base_url, req.poll_interval, req.timeout)
+            client = ImageAPIClient(cfg, poll_interval=req.poll_interval, timeout=req.timeout)
             pipeline = GenerationPipeline(client, store)
             if req.dry_run:
                 planned = pipeline.plan(req)
@@ -349,7 +395,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(_format_run_output(run_dir, manifest, verbose=args.verbose), ensure_ascii=False, indent=2))
             if args.gen_gallery:
                 spec = GallerySpec.from_dict(parse_json_arg(args.gen_gallery, "--gallery"))
-                serve_gallery(spec.dir or req.output_dir, port=spec.port, host=spec.host, lan_ip=spec.lan_ip)
+                serve_gallery(
+                    spec.dir or req.output_dir,
+                    port=spec.port,
+                    host=spec.host,
+                    lan_ip=spec.lan_ip or cfg.gallery.lan_ip,
+                    config=cfg,
+                )
             return 0
 
         parser.print_help()

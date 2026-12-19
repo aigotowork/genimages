@@ -1,4 +1,4 @@
-# genimages 2.2
+# genimages 2.3
 
 面向 Agent 与设计师的结构化图像生成、自动切图、精灵抠图、GIF 合成与局域网 Studio 画廊 2.0。
 外部契约极简（仅声明意图与数量），网格排布、超大数量自动分片、浅色主体自动选底、Anchor 风格锁定、背景抠图与帧对齐全部封装在底层内部。
@@ -12,7 +12,7 @@
 uv tool install git+[https://github.com/aigotowork/genimages](https://github.com/aigotowork/genimages)
 
 # 或锁定指定发布版本
-uv tool install git+[https://github.com/aigotowork/genimages@v2.2.0](https://github.com/aigotowork/genimages@v2.2.0)
+uv tool install git+[https://github.com/aigotowork/genimages@v2.3.0](https://github.com/aigotowork/genimages@v2.3.0)
 
 # 升级
 uv tool upgrade genimages
@@ -24,6 +24,38 @@ uv tool upgrade genimages
 uv venv && uv pip install -e ".[dev]"
 ln -sf "$(pwd)/.venv/bin/genimages" ~/.local/bin/genimages
 ```
+
+## 配置
+
+默认配置文件路径为 `~/.config/genimages/config.toml`（可通过 `GENIMAGES_CONFIG` 或 `--config` 覆盖）：
+
+```bash
+# 生成配置模板
+genimages config init
+
+# 查看当前生效配置（api_key 自动脱敏）
+genimages config show
+```
+
+`~/.config/genimages/config.toml` 示例：
+
+```toml
+[provider]
+base_url = "[https://api.example.com/v1](https://api.example.com/v1)"
+api_key = "your-api-key"
+# 可选默认项：
+# default_model = "gpt-image-2.6-flare"
+# poll_interval = 10.0
+# timeout = 1200.0
+
+[gallery]
+host = "0.0.0.0"
+port = 8765
+# 留空自动探测本机局域网 IP
+lan_ip = ""
+```
+
+也可通过环境变量临时覆盖：`GENIMAGES_BASE_URL`、`GENIMAGES_API_KEY`（兼容 `OPENAI_BASE_URL` / `OPENAI_API_KEY`）。
 
 ## 快速上手
 
@@ -87,7 +119,7 @@ genimages gen "Q 版橘猫原地开心跳跃循环动作，侧面视角，风格
 
 ```bash
 genimages --gallery='{"port": 8765, "dir": "./output"}'
-# 局域网访问：[http://192.168.10.10:8765](http://192.168.10.10:8765)
+# 局域网访问：http://<LAN_IP>:8765
 ```
 
 ### 5. Agent 高效协作命令
@@ -100,3 +132,7 @@ genimages resume <run_id> --dir ./output              # 失败/中断断点续�
 genimages reprocess <run_id> --delay 30ms --ping-pong # 离线调参重切图/重合成
 genimages runs --status approved --boards             # 直接获取用户审阅通过与精选集资产路径
 ```
+
+## 许可协议
+
+本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)（非商用许可协议）。
