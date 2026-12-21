@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-09/schema",
   "$id": "expectation-schema.json",
-  "title": "User Aesthetic & Experience Expectation Contract",
+  "title": "User Aesthetic & Experience Expectation Contract (v2)",
   "type": "object",
   "required": [
     "id",
@@ -24,8 +24,32 @@
     "polarity": { "type": "string", "enum": ["light", "dark", "adaptive"] },
     "motion_level": { "type": "string", "enum": ["minimal", "crafted-micro", "expressive-choreography"] },
     "density_preference": { "type": "string", "enum": ["airy", "balanced", "compact"] },
-    "must_have_signals": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 4 } },
-    "hard_taboos": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 4 } },
+    "must_have_signals": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z0-9-]+$" },
+          "text": { "type": "string", "minLength": 4 }
+        }
+      }
+    },
+    "hard_taboos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z0-9-]+$" },
+          "text": { "type": "string", "minLength": 4 }
+        }
+      }
+    },
     "quality_bar": { "type": "integer", "minimum": 75, "maximum": 95 },
     "notes": { "type": "string" }
   }

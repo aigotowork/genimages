@@ -480,22 +480,271 @@ REFERENCES_SCHEMA: dict[str, Any] = {
     },
 }
 
+COLLAB_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "CollabPrimitives",
+    "type": "object",
+    "description": "V4 一等人机协作原语契约（CollabThread / DesignDecision / AgentProposal / NextAction）。",
+    "properties": {
+        "threads": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "thread_id": {"type": "string"},
+                    "target_ref": {
+                        "type": "string",
+                        "description": "锚定目标：concept | screen:<id>#spec | screen:<id>#wireframe | edge:<id> | slot:<screen>:<plat>:<state> | system",
+                    },
+                    "kind": {"type": "string", "enum": ["question", "issue", "note"], "default": "question"},
+                    "status": {"type": "string", "enum": ["open", "resolved"], "default": "open"},
+                    "title": {"type": "string"},
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["body_md"],
+                            "properties": {
+                                "message_id": {"type": "string"},
+                                "author": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {"type": "string", "enum": ["human", "agent"]},
+                                        "name": {"type": "string"},
+                                    },
+                                },
+                                "body_md": {"type": "string"},
+                                "created_at": {"type": "string"},
+                            },
+                        },
+                    },
+                    "created_at": {"type": "string"},
+                    "updated_at": {"type": "string"},
+                },
+            },
+        },
+        "decisions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "decision_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "status": {"type": "string", "enum": ["proposed", "accepted", "superseded"], "default": "accepted"},
+                    "rationale_md": {"type": "string"},
+                    "affected_refs": {"type": "array", "items": {"type": "string"}},
+                    "created_by": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["human", "agent"]},
+                            "name": {"type": "string"},
+                        },
+                    },
+                    "created_at": {"type": "string"},
+                },
+            },
+        },
+        "proposals": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title", "patch_type", "patch_payload"],
+                "properties": {
+                    "proposal_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "rationale_md": {"type": "string"},
+                    "author": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["human", "agent"]},
+                            "name": {"type": "string"},
+                        },
+                    },
+                    "target_stage": {"type": "string", "enum": ["concept", "flow", "system", "verify"]},
+                    "patch_type": {"type": "string", "enum": ["concept", "flow", "screen", "meta"]},
+                    "patch_payload": {"type": "object"},
+                    "status": {"type": "string", "enum": ["pending", "applied", "rejected"], "default": "pending"},
+                    "created_at": {"type": "string"},
+                    "resolved_at": {"type": "string"},
+                },
+            },
+        },
+        "next_actions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["id", "stage", "title"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "stage": {"type": "string", "enum": ["concept", "flow", "system", "verify", "collab"]},
+                    "priority": {"type": "string", "enum": ["p0", "p1", "p2"]},
+                    "title": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "owner": {"type": "string", "enum": ["human", "agent"]},
+                    "cli_command": {"type": "string"},
+                    "prompt_hint": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
+DESIGN_SYSTEM_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "DesignSystemSpec",
+    "type": "object",
+    "description": "Group 级 5 维视觉世界语法与工程 Token 契约（genimages design set-system / export-tokens）。",
+    "required": ["group"],
+    "properties": {
+        "group": {"type": "string"},
+        "world_id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+        "world_name": {"type": "string"},
+        "color_strategy": {"type": "string", "enum": ["restrained", "committed", "full_palette"], "default": "restrained"},
+        "grammar": {
+            "type": "object",
+            "properties": {
+                "palette_material": {"type": "string"},
+                "type_composition": {"type": "string"},
+                "topology_navigation": {"type": "string"},
+                "controls_state": {"type": "string"},
+                "responsive_motion": {"type": "string"},
+            },
+        },
+        "tokens": {
+            "type": "object",
+            "properties": {
+                "colors": {"type": "object", "additionalProperties": {"type": "string"}},
+                "fonts": {"type": "object", "additionalProperties": {"type": "string"}},
+                "font_sizes": {"type": "object", "additionalProperties": {"type": "string"}},
+                "radii": {"type": "object", "additionalProperties": {"type": "string"}},
+                "spacing": {"type": "object", "additionalProperties": {"type": "string"}},
+            },
+        },
+        "anchor_refs": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "string"},
+    },
+}
+
 PRODUCT_PROJECT_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "ProductProject",
     "type": "object",
-    "description": "V3.2 独立产品设计聚合根契约（/api/products/* 与 genimages product create/list/show/set-concept/set-flow）。",
+    "description": "V4 统一产品设计聚合根契约（/api/products/* 与 genimages product create/list/show/set-concept/set-flow/thread/decision/proposal）。",
     "required": ["title"],
     "properties": {
+        "schema_version": {"type": "string", "default": "4.0"},
         "id": {"type": "string"},
         "title": {"type": "string"},
         "tagline": {"type": "string"},
         "visual_group": {"type": "string"},
         "live_base_url": {"type": "string", "format": "uri"},
         "ux_scene_graph_path": {"type": "string"},
-        "concept": {"type": "object"},
-        "flow": {"type": "object", "properties": {"nodes": {"type": "array"}, "edges": {"type": "array"}}},
-        "components": {"type": "array"},
+        "concept": {
+            "type": "object",
+            "properties": {
+                "body_md": {"type": "string", "description": "自由想法与产品概念 Markdown 叙事文档"},
+                "vision": {"type": "string"},
+                "value_proposition": {"type": "string"},
+                "audience": {"type": "string"},
+                "experience_principles": {"type": "array", "items": {"type": "string"}},
+                "anti_goals": {"type": "array", "items": {"type": "string"}},
+                "personas": BRIEF_SCHEMA["properties"]["personas"],
+                "moodboard": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["title"],
+                        "properties": {
+                            "item_id": {"type": "string"},
+                            "provider": {"type": "string", "enum": ["references", "genimages", "catalog", "components", "external"]},
+                            "resource_id": {"type": "string"},
+                            "title": {"type": "string"},
+                            "url": {"type": "string", "format": "uri"},
+                            "image_url": {"type": "string"},
+                            "note": {"type": "string"},
+                            "tags": {"type": "array", "items": {"type": "string"}},
+                        },
+                    },
+                },
+                "status": {"type": "string", "enum": ["draft", "proposed", "approved", "archived"], "default": "draft"},
+                "rev": {"type": "integer", "minimum": 1, "default": 1},
+                "content_hash": {"type": "string"},
+                "updated_at": {"type": "string"},
+            },
+        },
+        "flow": {
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["screen_id", "title"],
+                        "properties": {
+                            "screen_id": {"type": "string"},
+                            "title": {"type": "string"},
+                            "route": {"type": "string", "default": "/"},
+                            "role": {"type": "string", "enum": ["anchor", "companion", "modal", "edge-state"], "default": "companion"},
+                            "x": {"type": "number"},
+                            "y": {"type": "number"},
+                            "summary": {"type": "string"},
+                            "user_goal": {"type": "string"},
+                            "spec_md": {"type": "string", "description": "单屏交互与内容 Markdown 规约"},
+                            "status": {"type": "string", "enum": ["draft", "proposed", "approved", "archived"], "default": "draft"},
+                            "rev": {"type": "integer", "minimum": 1, "default": 1},
+                            "content_hash": {"type": "string"},
+                            "ux_scene_id": {"type": "string"},
+                            "platforms": {"type": "array", "items": {"type": "string"}},
+                            "states": {"type": "array", "items": {"type": "string"}},
+                            "key_blocks": {"type": "array", "items": {"type": "string"}},
+                            "wireframe": WIREFRAME_SCHEMA["properties"]["blocks"],
+                            "live_path": {"type": "string"},
+                            "bound_assets": {"type": "array", "items": {"type": "object"}},
+                            "bound_components": {"type": "array", "items": {"type": "object"}},
+                        },
+                    },
+                },
+                "edges": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["from_screen", "to_screen"],
+                        "properties": {
+                            "edge_id": {"type": "string"},
+                            "from_screen": {"type": "string"},
+                            "to_screen": {"type": "string"},
+                            "trigger": {"type": "string"},
+                            "kind": {"type": "string", "enum": ["primary", "branch", "modal", "error"], "default": "primary"},
+                        },
+                    },
+                },
+            },
+        },
+        "components": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["component_id", "name"],
+                "properties": {
+                    "component_id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "purpose": {"type": "string"},
+                    "states": {"type": "array", "items": {"type": "string"}},
+                    "recipe_id": {"type": "string"},
+                    "used_by_screens": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+        "collab": {
+            "type": "object",
+            "properties": {
+                "threads": COLLAB_SCHEMA["properties"]["threads"],
+                "decisions": COLLAB_SCHEMA["properties"]["decisions"],
+                "proposals": COLLAB_SCHEMA["properties"]["proposals"],
+            },
+        },
     },
 }
 
@@ -505,6 +754,7 @@ SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "spirits-gif": SPIRITS_GIF_SCHEMA,
     "gallery": GALLERY_SCHEMA,
     "visual-contract": DESIGN_CONTRACT_SCHEMA,
+    "design-system": DESIGN_SYSTEM_SCHEMA,
     "catalog-ingest": CATALOG_INGEST_SCHEMA,
     "annotate-set": ANNOTATE_SET_SCHEMA,
     "review": REVIEW_SCHEMA,
@@ -513,6 +763,7 @@ SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "recipe": RECIPE_SCHEMA,
     "product": PRODUCT_SCHEMA,
     "product-project": PRODUCT_PROJECT_SCHEMA,
+    "collab": COLLAB_SCHEMA,
     "asset": ASSET_KIT_SCHEMA,
     "brief": BRIEF_SCHEMA,
     "wireframe": WIREFRAME_SCHEMA,
@@ -549,7 +800,7 @@ def get_schema_document(mode: str | None = None) -> dict[str, Any]:
             "review": "人类评审打分、局部定点批注、一键复制给 Agent 反馈包（review set / review feedback / review list）与胜率反哺",
             "prd": "管理 Group 结构化 ProductPRD（prd set / prd show / prd lint）并与 ux-scene-graph.yaml 双向校验",
             "suite": "多屏 4K 套件编排（suite plan / suite run）与跨页色板/极性一致性体检（suite audit）",
-            "product": "产品设计工作台（product status / set-brief / set-wireframe / add-revision / adopt）：聚合概念画像、线框、画板版本链、素材与 Agent 待办队列",
+            "product": "V4 统一产品设计工作台与人机协作（product list / create / show / set-concept / set-flow / thread / decision / proposal / status / set-brief / set-wireframe / add-revision / adopt）",
             "references": "外部参考资料库（references list / add / remove）：管理可复用的外部参考网站、灵感图片与交互片段",
             "hook": "为目标前端项目一键安装、查看或卸载 UI 探针编辑期/提交前 Hook（hook install / status / uninstall）",
             "asset": "原子视觉素材生产管线（asset texture / icons / states / check-seam）：强绑定 Group DesignSystemSpec，支持无缝修缝、SVG 矢量化候选与自动回写 VisualContract",

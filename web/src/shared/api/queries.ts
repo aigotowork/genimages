@@ -4,7 +4,11 @@ import {
   addTaxonomyTerm,
   adoptScreenRevision,
   apiFetch,
+  applyProductProposal,
+  createProductDecision,
   createProductProject,
+  createProductProposal,
+  createProductThread,
   deleteExternalReference,
   deleteGroupBinding,
   fetchCatalogFamilies,
@@ -31,10 +35,13 @@ import {
   patchProductMeta,
   patchProductScreen,
   patchScreenWireframe,
+  rejectProductProposal,
+  replyProductThread,
   rollCatalogDirections,
   saveCatalogWorld,
   searchIndexedAssets,
   synthesizeCatalogWorlds,
+  toggleProductThread,
   triggerDesignExplore,
   triggerRunAnnotate,
   upsertExternalReference,
@@ -60,6 +67,9 @@ import type {
   ConceptSpace,
   ConceptWorld,
   ConnectionTestResult,
+  CreateProductDecisionPayload,
+  CreateProductProposalPayload,
+  CreateProductThreadPayload,
   DesignSystemSpec,
   ExternalReference,
   FlowPatchPayload,
@@ -72,7 +82,9 @@ import type {
   ProductBrief,
   ProductPRD,
   ProductProfile,
+  ProductProjectListResponse,
   ProductProjectSnapshot,
+  ReplyProductThreadPayload,
   ReprocessPayload,
   ResolvedBoardDetail,
   ReviewStatus,
@@ -82,6 +94,7 @@ import type {
   ServerConfigPatch,
   ServerConfigResponse,
   StudioTask,
+  ToggleProductThreadPayload,
   VisualBindingPayload,
   WireframeBlock,
 } from '@/shared/api/types';
@@ -644,12 +657,29 @@ export function useCreateProductProjectMutation() {
     mutationFn: (payload: {
       title: string;
       tagline?: string;
+      concept_md?: string;
       id?: string;
       visual_group?: string;
       live_base_url?: string;
     }) => createProductProject(payload),
     onSuccess: (created) => {
       qc.setQueryData(queryKeys.product(created.id), created);
+      const summary = {
+        id: created.id,
+        title: created.title,
+        tagline: created.tagline,
+        visual_group: created.visual_group,
+        live_base_url: created.live_base_url,
+        screens_count: created.stats?.screens_count ?? created.flow?.nodes?.length ?? 0,
+        edges_count: created.stats?.edges_count ?? created.flow?.edges?.length ?? 0,
+        moodboard_count: created.stats?.moodboard_count ?? created.concept?.moodboard?.length ?? 0,
+        updated_at: created.updated_at || new Date().toISOString(),
+      };
+      qc.setQueryData<ProductProjectListResponse | undefined>(queryKeys.productsAll, (prev) => {
+        if (!prev) return { total: 1, products: [summary] };
+        const rest = prev.products.filter((p) => p.id !== created.id);
+        return { total: rest.length + 1, products: [summary, ...rest] };
+      });
       qc.invalidateQueries({ queryKey: queryKeys.productsAll });
     },
   });
@@ -726,6 +756,120 @@ export function usePatchProductScreenMutation() {
     onSuccess: (updated, { projectId }) => {
       qc.setQueryData(queryKeys.product(projectId), updated);
       qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function useCreateProductThreadMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: CreateProductThreadPayload;
+    }) => createProductThread(projectId, payload),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
+    },
+  });
+}
+
+export function useReplyProductThreadMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      threadId,
+      payload,
+    }: {
+      projectId: string;
+      threadId: string;
+      payload: ReplyProductThreadPayload;
+    }) => replyProductThread(projectId, threadId, payload),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
+    },
+  });
+}
+
+export function useToggleProductThreadMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      threadId,
+      payload,
+    }: {
+      projectId: string;
+      threadId: string;
+      payload: ToggleProductThreadPayload;
+    }) => toggleProductThread(projectId, threadId, payload),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
+    },
+  });
+}
+
+export function useCreateProductDecisionMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: CreateProductDecisionPayload;
+    }) => createProductDecision(projectId, payload),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
+    },
+  });
+}
+
+export function useCreateProductProposalMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: CreateProductProposalPayload;
+    }) => createProductProposal(projectId, payload),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
+    },
+  });
+}
+
+export function useApplyProductProposalMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, proposalId }: { projectId: string; proposalId: string }) =>
+      applyProductProposal(projectId, proposalId),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function useRejectProductProposalMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, proposalId }: { projectId: string; proposalId: string }) =>
+      rejectProductProposal(projectId, proposalId),
+    onSuccess: (updated, { projectId }) => {
+      if (updated?.id) qc.setQueryData(queryKeys.product(projectId), updated);
+      else qc.invalidateQueries({ queryKey: queryKeys.product(projectId) });
     },
   });
 }

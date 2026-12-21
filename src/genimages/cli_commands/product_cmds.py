@@ -1,4 +1,4 @@
-"""CLI handlers for `product` subcommand (M20-V2 · ADR-012 / V3.2 · ADR-015)."""
+"""CLI handlers for `product` subcommand (V4 · ADR-016 / ADR-015 / ADR-012)."""
 
 from __future__ import annotations
 
@@ -7,14 +7,37 @@ import json
 from pathlib import Path
 
 from ..catalog import StyleCatalogStore
+from ..contracts.collab import ActorRef, AgentProposal, CollabThread, DesignDecision
 from ..contracts.models import parse_json_arg
-from ..contracts.product_project import ConceptSpace, FlowEdge, ScreenNode
 from ..contracts.product_workbench import ProductBrief, WireframeBlock
 from ..storage.design_store import DesignSystemStore
-from ..storage.product_store import ProductProjectStore, build_hydrated_product_project
+from ..storage.product_store import (
+    ProductProjectStore,
+    build_hydrated_product_project,
+    sync_project_to_design_store,
+)
 from ..storage.reference_store import ReferenceStore
 from ..storage.workspace import WorkspaceStore
 from ..suite import build_product_workspace
+
+
+def _resolve_project_id(args: argparse.Namespace) -> str:
+    pid = str(getattr(args, "project_id", "") or getattr(args, "project_id_opt", "") or "").strip()
+    if not pid:
+        raise ValueError("必须提供 project_id（位置参数或 --id）")
+    return pid
+
+
+def _require_project(
+    pstore: ProductProjectStore,
+    dstore: DesignSystemStore,
+    rstore: ReferenceStore,
+    project_id: str,
+):
+    proj = pstore.get_project(project_id, design_store=dstore, reference_store=rstore)
+    if proj is None:
+        raise FileNotFoundError(f"未找到产品项目：{project_id}")
+    return proj
 
 
 def handle_product(args: argparse.Namespace) -> int:
@@ -53,6 +76,7 @@ def handle_product(args: argparse.Namespace) -> int:
         proj = pstore.create_project(
             title=args.title,
             tagline=getattr(args, "tagline", "") or "",
+            concept_md=getattr(args, "concept_md", "") or "",
             project_id=getattr(args, "project_id", "") or "",
             visual_group=getattr(args, "visual_group", "") or "",
             live_base_url=getattr(args, "live_base_url", "") or "",
@@ -64,12 +88,8 @@ def handle_product(args: argparse.Namespace) -> int:
         return 0
 
     if action == "show":
-        proj = pstore.load_raw(args.project_id)
-        if proj is None:
-            pstore.list_projects(design_store=dstore, reference_store=rstore)
-            proj = pstore.load_raw(args.project_id)
-        if proj is None:
-            raise FileNotFoundError(f"未找到产品项目：{args.project_id}")
+        pid = _resolve_project_id(args)
+        proj = _require_project(pstore, dstore, rstore, pid)
         hydrated = build_hydrated_product_project(
             proj, wstore=wstore, design_store=dstore, reference_store=rstore, catalog_store=cstore
         )
@@ -77,29 +97,24 @@ def handle_product(args: argparse.Namespace) -> int:
         return 0
 
     if action == "set-concept":
-        proj = pstore.load_raw(args.project_id)
-        if proj is None:
-            raise FileNotFoundError(f"未找到产品项目：{args.project_id}")
+        pid = _resolve_project_id(args)
+        proj = _require_project(pstore, dstore, rstore, pid)
         raw = parse_json_arg(args.payload, "--json")
-        proj.concept = ConceptSpace.from_dict(raw, lenient=False)
+        proj.apply_concept_patch(raw, merge=False)
         saved = pstore.save(proj)
+        if saved.visual_group:
+            sync_project_to_design_store(saved, dstore)
         print(json.dumps({"id": saved.id, "concept": saved.concept.to_dict()}, ensure_ascii=False, indent=2))
         return 0
 
     if action == "set-flow":
-        proj = pstore.load_raw(args.project_id)
-        if proj is None:
-            raise FileNotFoundError(f"未找到产品项目：{args.project_id}")
+        pid = _resolve_project_id(args)
+        proj = _require_project(pstore, dstore, rstore, pid)
         raw = parse_json_arg(args.payload, "--json")
-        if "nodes" in raw:
-            if not isinstance(raw["nodes"], list):
-                raise ValueError("nodes 必须是数组")
-            proj.nodes = [ScreenNode.from_dict(n, lenient=False) for n in raw["nodes"]]
-        if "edges" in raw:
-            if not isinstance(raw["edges"], list):
-                raise ValueError("edges 必须是数组")
-            proj.edges = [FlowEdge.from_dict(e, lenient=False) for e in raw["edges"]]
+        proj.apply_flow_patch(raw)
         saved = pstore.save(proj)
+        if saved.visual_group:
+            sync_project_to_design_store(saved, dstore)
         print(
             json.dumps(
                 {
@@ -111,6 +126,105 @@ def handle_product(args: argparse.Namespace) -> int:
                 indent=2,
             )
         )
+        return 0
+
+    if action == "thread":
+        pid = _resolve_project_id(args)
+        proj = _require_project(pstore, dstore, rstore, pid)
+        if getattr(args, "reply_tid", ""):
+            tid = str(args.reply_tid).strip()
+            thread = proj.get_thread(tid)
+            if thread is None:
+                raise FileNotFoundError(f"未找到讨论线程：{tid}")
+            author = ActorRef(kind=args.author_kind, name=args.author)
+            thread.add_message(author, str(args.body or ""))
+            saved = pstore.save(proj)
+            print(json.dumps({"id": saved.id, "thread": thread.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        if getattr(args, "resolve_tid", ""):
+            tid = str(args.resolve_tid).strip()
+            thread = proj.get_thread(tid)
+            if thread is None:
+                raise FileNotFoundError(f"未找到讨论线程：{tid}")
+            thread.set_status(str(getattr(args, "status", "resolved") or "resolved"))
+            saved = pstore.save(proj)
+            print(json.dumps({"id": saved.id, "thread": thread.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        if getattr(args, "add", False) or getattr(args, "payload", None):
+            if getattr(args, "payload", None):
+                raw = parse_json_arg(args.payload, "--json")
+            else:
+                raw = {
+                    "title": args.title,
+                    "target_ref": args.target_ref,
+                    "kind": args.kind,
+                    "body_md": args.body,
+                    "author": {"kind": args.author_kind, "name": args.author},
+                }
+            thread = CollabThread.from_dict(raw, lenient=False)
+            proj.threads.append(thread)
+            saved = pstore.save(proj)
+            print(json.dumps({"id": saved.id, "thread": thread.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        print(json.dumps({"id": proj.id, "threads": [t.to_dict() for t in proj.threads]}, ensure_ascii=False, indent=2))
+        return 0
+
+    if action == "decision":
+        pid = _resolve_project_id(args)
+        proj = _require_project(pstore, dstore, rstore, pid)
+        if getattr(args, "add", False) or getattr(args, "payload", None):
+            if getattr(args, "payload", None):
+                raw = parse_json_arg(args.payload, "--json")
+            else:
+                raw = {
+                    "title": args.title,
+                    "status": args.status,
+                    "rationale_md": args.rationale,
+                    "affected_refs": list(args.affected or []),
+                    "created_by": {"kind": args.author_kind, "name": args.author},
+                }
+            dec = DesignDecision.from_dict(raw, lenient=False)
+            proj.decisions.append(dec)
+            saved = pstore.save(proj)
+            print(json.dumps({"id": saved.id, "decision": dec.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        print(json.dumps({"id": proj.id, "decisions": [d.to_dict() for d in proj.decisions]}, ensure_ascii=False, indent=2))
+        return 0
+
+    if action == "proposal":
+        pid = _resolve_project_id(args)
+        proj = _require_project(pstore, dstore, rstore, pid)
+        if getattr(args, "apply_pid", ""):
+            prop = proj.apply_proposal(str(args.apply_pid).strip())
+            saved = pstore.save(proj)
+            if saved.visual_group:
+                sync_project_to_design_store(saved, dstore)
+            print(json.dumps({"id": saved.id, "proposal": prop.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        if getattr(args, "reject_pid", ""):
+            prop = proj.reject_proposal(str(args.reject_pid).strip())
+            saved = pstore.save(proj)
+            print(json.dumps({"id": saved.id, "proposal": prop.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        if getattr(args, "add", False) or getattr(args, "payload", None):
+            if getattr(args, "payload", None) and not getattr(args, "title", ""):
+                raw = parse_json_arg(args.payload, "--json")
+            else:
+                patch_payload = parse_json_arg(args.payload, "--json") if getattr(args, "payload", None) else {}
+                raw = {
+                    "title": args.title,
+                    "rationale_md": args.rationale,
+                    "author": {"kind": args.author_kind, "name": args.author},
+                    "target_stage": args.target_stage,
+                    "patch_type": args.patch_type,
+                    "patch_payload": patch_payload,
+                }
+            prop = AgentProposal.from_dict(raw, lenient=False)
+            proj.proposals.append(prop)
+            saved = pstore.save(proj)
+            print(json.dumps({"id": saved.id, "proposal": prop.to_dict()}, ensure_ascii=False, indent=2))
+            return 0
+        print(json.dumps({"id": proj.id, "proposals": [p.to_dict() for p in proj.proposals]}, ensure_ascii=False, indent=2))
         return 0
 
     if action == "status":

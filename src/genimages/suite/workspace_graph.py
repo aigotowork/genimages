@@ -55,17 +55,19 @@ def build_product_workspace(
         review_decision: str | None = None
         review_comments_count = 0
         review_summary = ""
+        run_dir_resolved: Path | None = None
 
         if run_id and artifact_id:
             loaded = _load_run(run_id)
             if loaded is not None:
                 run_dir, manifest = loaded
+                run_dir_resolved = run_dir.resolve()
                 art = next((a for a in manifest.artifacts if a.id == artifact_id), None)
                 if art is not None:
                     art_rel = str(art.path).strip()
                     if Path(art_rel).is_absolute():
                         try:
-                            art_rel = Path(art_rel).resolve().relative_to(run_dir.resolve()).as_posix()
+                            art_rel = Path(art_rel).resolve().relative_to(run_dir_resolved).as_posix()
                         except ValueError:
                             art_rel = art_rel.lstrip("/")
                     thumb_url = f"/thumb/{run_id}/{art_rel}?w=480"
@@ -77,13 +79,42 @@ def build_product_workspace(
                         review_comments_count = len(art.review.comments)
                         review_summary = art.review.summary
 
-        if not abs_path and path:
+        # P1 fix: If binding/revision explicitly specifies an existing processed path (e.g. processed/*_tile_1024.webp),
+        # prioritize that resolved path over raw manifest artifact path.
+        if path:
             raw = Path(path).expanduser()
+            cand: Path | None = None
             if raw.is_file():
-                abs_path = str(raw.resolve())
+                cand = raw.resolve()
             else:
-                rel = (wstore.root_dir / path).resolve()
-                abs_path = str(rel) if rel.is_file() else path
+                if run_dir_resolved is not None:
+                    in_run = (run_dir_resolved / path).resolve()
+                    if in_run.is_file():
+                        cand = in_run
+                if cand is None:
+                    in_ws = (wstore.root_dir / path).resolve()
+                    if in_ws.is_file():
+                        cand = in_ws
+            if cand is not None:
+                abs_path = str(cand)
+                if run_id and run_dir_resolved is not None:
+                    try:
+                        rel_in_run = cand.relative_to(run_dir_resolved).as_posix()
+                        file_url = f"/files/{run_id}/{rel_in_run}"
+                        thumb_url = f"/thumb/{run_id}/{rel_in_run}?w=480"
+                    except ValueError:
+                        pass
+                if not file_url:
+                    try:
+                        rel_ws = cand.relative_to(wstore.root_dir.resolve()).as_posix()
+                        if "/" in rel_ws:
+                            rid_part, sub_part = rel_ws.split("/", 1)
+                            file_url = f"/files/{rid_part}/{sub_part}"
+                            thumb_url = f"/thumb/{rid_part}/{sub_part}?w=480"
+                    except ValueError:
+                        pass
+            elif not abs_path:
+                abs_path = path
 
         return {
             "thumb_url": thumb_url,
@@ -440,6 +471,25 @@ def build_product_workspace(
         if proj_dir.is_dir():
             audit_summary = summarize_project_walkthrough(proj_dir.name, proj_dir, group=bundle.group)
 
+    baseline_regions: list[dict[str, Any]] = []
+    for b in bundle.visual_contract.bindings:
+        if b.role != VisualRole.BASELINE:
+            continue
+        src = _hydrate_source(b.run_id, b.artifact_id, b.path)
+        baseline_regions.append(
+            {
+                "binding_id": b.binding_id,
+                "label": b.label or b.binding_id,
+                "scope": b.scope.to_dict() if b.scope is not None else None,
+                "decision_ref": b.decision_ref,
+                "criteria": list(b.criteria),
+                "regions": [r.to_dict() for r in b.regions],
+                "thumb_url": src["thumb_url"],
+                "file_url": src["file_url"],
+                "abs_path": src["abs_path"],
+            }
+        )
+
     return {
         "group": bundle.group,
         "has_prd": bundle.prd is not None,
@@ -449,6 +499,7 @@ def build_product_workspace(
         "design_system_hash": design_system_hash,
         "anchor_revision_id": anchor_revision_id,
         "prd": bundle.prd.to_dict() if bundle.prd is not None else None,
+        "baseline_regions": baseline_regions,
         "readiness": {
             "total_slots": total_slots,
             "adopted_slots": adopted_slots,

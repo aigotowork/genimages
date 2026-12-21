@@ -5,7 +5,19 @@ import { useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
 import { SmartImage } from '@/shared/ui/SmartImage';
 import { Check, Code2, Copy, Eye, Monitor, Package, Palette, Smartphone, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+
+const COLOR_GROUP_ORDER = ['背景与表面', '文字与层级', '强调与状态', '其他色值'] as const;
+
+function classifyColorToken(key: string): (typeof COLOR_GROUP_ORDER)[number] {
+  const k = key.toLowerCase();
+  if (/(bg|surface|canvas|panel|paper|card|mat|ground|base)/.test(k)) return '背景与表面';
+  if (/(text|ink|fg|foreground|muted|label|body|heading|border|line)/.test(k)) return '文字与层级';
+  if (/(accent|primary|secondary|brand|warn|error|danger|success|ok|amber|emerald|gold|highlight)/.test(k)) {
+    return '强调与状态';
+  }
+  return '其他色值';
+}
 
 export interface SystemComponentsStageProps {
   project: ProductProjectSnapshot;
@@ -16,11 +28,33 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
   const showToast = useToastStore((s) => s.showToast);
   const setWorkbench = useUiStore((s) => s.setWorkbench);
   const [exporting, setExporting] = useState<TokenExportFormat | null>(null);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
   const ds = project.design_system;
-  const colors = Object.entries(ds?.tokens?.colors ?? {});
-  const typography = Object.entries(ds?.tokens?.fonts ?? {});
+  const colors = useMemo(() => Object.entries(ds?.tokens?.colors ?? {}), [ds?.tokens?.colors]);
+  const typography = useMemo(() => Object.entries(ds?.tokens?.fonts ?? {}), [ds?.tokens?.fonts]);
   const recipeMap = new Map(project.recipes.map((r) => [r.id, r]));
+
+  const groupedColors = useMemo(() => {
+    const map = new Map<string, Array<[string, string]>>();
+    for (const pair of colors) {
+      const grp = classifyColorToken(pair[0]);
+      const arr = map.get(grp) ?? [];
+      arr.push(pair);
+      map.set(grp, arr);
+    }
+    return COLOR_GROUP_ORDER.map((label) => ({ label, items: map.get(label) ?? [] })).filter(
+      (g) => g.items.length > 0,
+    );
+  }, [colors]);
+
+  const handleCopyColor = async (token: string, hex: string) => {
+    await copyToClipboard(hex, `已复制色值 ${token}: ${hex}`);
+    setCopiedToken(token);
+    window.setTimeout(() => {
+      setCopiedToken((prev) => (prev === token ? null : prev));
+    }, 1400);
+  };
 
   const handleExport = async (fmt: TokenExportFormat) => {
     if (!project.visual_group) {
@@ -76,41 +110,86 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
 
         {colors.length > 0 ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <div className="mb-2.5 text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+            {/* Semantic Color Swatch Groups */}
+            <div className="flex flex-col gap-4 lg:col-span-7">
+              <div className="text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
                 色板秩序 ({colors.length})
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {colors.map(([token, hex]) => (
-                  <button
-                    key={token}
-                    type="button"
-                    onClick={() => void copyToClipboard(hex, `已复制色值 ${hex}`)}
-                    className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] text-left transition-colors hover:border-[var(--accent)]"
-                  >
-                    <div style={{ backgroundColor: hex }} className="h-12 w-full" />
-                    <div className="flex flex-col px-2.5 py-2">
-                      <span className="truncate text-[11.5px] font-semibold text-[var(--text)]">{token}</span>
-                      <span className="font-mono text-[10.5px] text-[var(--muted)]">{hex}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
+              {groupedColors.map((grp) => (
+                <div key={grp.label} className="flex flex-col gap-2">
+                  {groupedColors.length > 1 && (
+                    <span className="text-[11px] font-medium text-[var(--text-2)]">{grp.label}</span>
+                  )}
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2.5">
+                    {grp.items.map(([token, hex]) => {
+                      const copied = copiedToken === token;
+                      return (
+                        <button
+                          key={token}
+                          type="button"
+                          onClick={() => void handleCopyColor(token, hex)}
+                          className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] text-left transition-colors hover:border-[var(--accent)]"
+                        >
+                          <div
+                            style={{ backgroundColor: hex }}
+                            className="relative h-12 w-full ring-1 ring-inset ring-black/10"
+                          >
+                            {copied && (
+                              <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] text-white">
+                                <Check className="h-2.5 w-2.5" />
+                                已复制
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-col px-2.5 py-2">
+                            <span className="truncate text-[11.5px] font-semibold text-[var(--text)]">
+                              {token}
+                            </span>
+                            <span className="font-mono text-[10.5px] text-[var(--muted)]">{hex}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
+            {/* Live Typography Specimens */}
             {typography.length > 0 && (
               <div className="lg:col-span-5">
                 <div className="mb-2.5 text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
                   字体与排版层级
                 </div>
                 <div className="flex flex-col divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg)]/60">
-                  {typography.map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12px]"
-                    >
-                      <span className="font-mono text-[11px] text-[var(--muted)]">{k}</span>
-                      <span className="truncate font-medium text-[var(--text)]">{v}</span>
+                  {typography.map(([k, val]) => (
+                    <div key={k} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          style={{ fontFamily: val }}
+                          className="flex h-10 w-10 flex-none items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[20px] leading-none font-semibold text-[var(--text)]"
+                        >
+                          Aa
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-mono text-[10.5px] uppercase text-[var(--muted)]">{k}</div>
+                          <div
+                            style={{ fontFamily: val }}
+                            title={val}
+                            className="truncate text-[13px] font-medium text-[var(--text)]"
+                          >
+                            {val}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`复制字体 ${k}`}
+                        onClick={() => void copyToClipboard(val, `已复制字体 ${k}`)}
+                        className="flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--accent)]"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -124,7 +203,7 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
         )}
       </section>
 
-      {/* 2. Multi-Device High-Fidelity Artboard Overview */}
+      {/* 2. Multi-Device High-Fidelity Artboard Overview (Zero-Crop Darkroom Mat) */}
       {project.flow.nodes.some((n) => n.slots.length > 0) && (
         <section className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
@@ -149,7 +228,7 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
                     <button
                       type="button"
                       onClick={() => onOpenScreen(node.screen_id, 'comp')}
-                      className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline"
+                      className="inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       进入五态台
@@ -157,7 +236,8 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
                   </div>
                   <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start">
                     {node.slots.map((slot) => {
-                      const portrait = ['mobile', 'ios', 'android'].includes(slot.platform);
+                      const portrait = ['mobile', 'ios', 'android'].includes(slot.platform.toLowerCase());
+                      const platformLabel = portrait ? '移动端' : '桌面端';
                       const src = slot.active_revision?.file_url || slot.active_revision?.thumb_url || '';
                       return (
                         <button
@@ -166,23 +246,23 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
                           onClick={() => onOpenScreen(node.screen_id, 'comp')}
                           className={`group flex cursor-pointer flex-col gap-1.5 text-left ${
                             portrait
-                              ? 'mx-auto w-[200px] flex-none sm:mx-0'
-                              : 'w-full sm:min-w-[360px] sm:max-w-[580px] sm:flex-1'
+                              ? 'mx-auto w-[210px] flex-none sm:mx-0'
+                              : 'w-full sm:min-w-[360px] sm:max-w-[600px] sm:flex-1'
                           }`}
                         >
                           <div
-                            className={`overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel-2)] shadow-[var(--shadow-sm)] transition-colors group-hover:border-[var(--accent)] ${
-                              portrait ? 'aspect-[9/16]' : 'aspect-[16/10]'
+                            className={`flex items-center justify-center overflow-hidden rounded-2xl border border-[var(--border)] bg-[#161513] ring-1 ring-inset ring-black/10 shadow-[var(--shadow-sm)] transition-colors group-hover:border-[var(--accent)] ${
+                              portrait ? 'aspect-[9/16]' : 'aspect-video'
                             }`}
                           >
                             {src ? (
                               <SmartImage
                                 src={src}
                                 alt={`${node.title} ${slot.cell_key}`}
-                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                                className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
                               />
                             ) : (
-                              <div className="flex h-full w-full items-center justify-center text-xs text-[var(--muted)]">
+                              <div className="flex h-full w-full items-center justify-center text-xs text-white/50">
                                 待生成
                               </div>
                             )}
@@ -194,7 +274,8 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
                               ) : (
                                 <Monitor className="h-3 w-3" />
                               )}
-                              {portrait ? '移动端' : '桌面端'}
+                              {platformLabel}
+                              {slot.state && slot.state !== 'default' ? ` · ${slot.state}` : ''}
                             </span>
                             {slot.active_revision && (
                               <span className="font-mono">v{slot.active_revision.version}</span>
@@ -298,15 +379,15 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
                 key={asset.asset_id}
                 className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-sm)]"
               >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--panel-2)]">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#161513] ring-1 ring-inset ring-black/10">
                   {asset.thumb_url ? (
                     <SmartImage
                       src={asset.thumb_url}
                       alt={asset.label || asset.asset_id}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[11px] text-[var(--muted)]">
+                    <div className="flex h-full w-full items-center justify-center text-[11px] text-white/50">
                       待生产
                     </div>
                   )}

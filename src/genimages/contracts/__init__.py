@@ -19,6 +19,15 @@ from .asset_kit import (
     StateIllustrationSpec,
     TextureAssetSpec,
 )
+from .collab import (
+    ActorRef,
+    AgentProposal,
+    CollabThread,
+    DesignDecision,
+    LifecycleStatus,
+    NextAction,
+    ThreadMessage,
+)
 from .design_system import (
     ColorStrategy,
     ComparisonEligibility,
@@ -124,6 +133,8 @@ from .schemas import SCHEMA_CATALOG, get_schema_document
 from .token_export import VALID_TOKEN_FORMATS, CodeRecipe, export_design_tokens
 
 __all__ = [
+    "ActorRef",
+    "AgentProposal",
     "AnimationPolicy",
     "AppProtoSpec",
     "ArtifactKind",
@@ -132,6 +143,7 @@ __all__ = [
     "BoardRecord",
     "BoundingBox",
     "ChromaPolicy",
+    "CollabThread",
     "ColorStrategy",
     "ComparisonEligibility",
     "ComponentSpec",
@@ -139,6 +151,7 @@ __all__ = [
     "ConceptSpace",
     "ConceptWorld",
     "DESIGN_SCHEMA_VERSION",
+    "DesignDecision",
     "DesignSystemSpec",
     "DesignTokens",
     "ExternalReference",
@@ -151,8 +164,10 @@ __all__ = [
     "GroupDesignBundle",
     "GroupRecord",
     "JobRecord",
+    "LifecycleStatus",
     "MattingPolicy",
     "MoodboardItem",
+    "NextAction",
     "Persona",
     "PlannedJob",
     "ProductBrief",
@@ -170,6 +185,7 @@ __all__ = [
     "SpiritsAssetsSpec",
     "SpiritsGifSpec",
     "SurfaceMode",
+    "ThreadMessage",
     "VALID_IMAGE_SIZES",
     "VALID_MODELS",
     "VisualBinding",

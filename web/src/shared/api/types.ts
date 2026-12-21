@@ -1436,6 +1436,103 @@ export interface MoodboardItem {
   tags: string[];
 }
 
+export type LifecycleStatus = 'draft' | 'proposed' | 'approved' | 'archived';
+
+export interface ActorRef {
+  kind: 'human' | 'agent';
+  name: string;
+}
+
+export interface ThreadMessage {
+  message_id: string;
+  author: ActorRef;
+  body_md: string;
+  created_at: string;
+}
+
+export type CollabThreadKind = 'question' | 'issue' | 'note';
+export type CollabThreadStatus = 'open' | 'resolved';
+
+export interface CollabThread {
+  thread_id: string;
+  target_ref: string;
+  kind: CollabThreadKind;
+  status: CollabThreadStatus;
+  title: string;
+  messages: ThreadMessage[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type DesignDecisionStatus = 'proposed' | 'accepted' | 'superseded';
+
+export interface DesignDecision {
+  decision_id: string;
+  title: string;
+  status: DesignDecisionStatus;
+  rationale_md: string;
+  affected_refs: string[];
+  created_by: ActorRef;
+  created_at: string;
+}
+
+export type AgentProposalStage = 'concept' | 'flow' | 'system' | 'verify';
+export type AgentProposalPatchType = 'concept' | 'flow' | 'screen' | 'meta';
+export type AgentProposalStatus = 'pending' | 'applied' | 'rejected';
+
+export interface AgentProposal {
+  proposal_id: string;
+  title: string;
+  rationale_md: string;
+  author: ActorRef;
+  target_stage: AgentProposalStage;
+  patch_type: AgentProposalPatchType;
+  patch_payload: Record<string, unknown>;
+  status: AgentProposalStatus;
+  created_at: string;
+  resolved_at?: string;
+}
+
+export interface NextAction {
+  id: string;
+  stage: AgentProposalStage | string;
+  priority?: string;
+  title: string;
+  reason: string;
+  owner: 'human' | 'agent';
+  cli_command?: string;
+  prompt_hint?: string;
+}
+
+export type PrdJourney =
+  | string
+  | {
+      id?: string;
+      title?: string;
+      name?: string;
+      summary?: string;
+      steps?: string[];
+    };
+
+export interface BaselineRegionBinding {
+  binding_id: string;
+  label?: string;
+  screen_id?: string;
+  viewport?: string;
+  decision_ref?: string;
+  criteria?: string[];
+  bbox?: [number, number, number, number];
+  regions?: VisualRegion[];
+}
+
+export interface ScreenAuditFinding {
+  rule: string;
+  severity: string;
+  message: string;
+  engine?: string;
+  viewport?: string;
+}
+
 export interface ConceptSpace {
   vision: string;
   value_proposition: string;
@@ -1444,6 +1541,10 @@ export interface ConceptSpace {
   anti_goals: string[];
   personas: Persona[];
   moodboard: MoodboardItem[];
+  body_md?: string;
+  status?: LifecycleStatus;
+  rev?: number;
+  content_hash?: string;
   updated_at?: string;
 }
 
@@ -1475,6 +1576,10 @@ export interface ScreenNode {
   y: number;
   summary: string;
   user_goal: string;
+  spec_md?: string;
+  status?: LifecycleStatus;
+  rev?: number;
+  content_hash?: string;
   ux_scene_id: string;
   platforms: string[];
   states: string[];
@@ -1489,9 +1594,11 @@ export interface ScreenNode {
   required_assets?: string[];
   slots: WorkspaceSlot[];
   screen_audit?: {
+    audited?: boolean;
     visual_diffs: WalkthroughVisualDiffItem[];
     hard_defects: number;
     advisory_count: number;
+    findings?: ScreenAuditFinding[];
   };
   representation_flags?: {
     spec: boolean;
@@ -1519,6 +1626,12 @@ export interface ProductProjectListResponse {
   products: ProductProjectSummary[];
 }
 
+export interface ProductCollabState {
+  threads: CollabThread[];
+  decisions: DesignDecision[];
+  proposals: AgentProposal[];
+}
+
 export interface ProductProjectSnapshot {
   id: string;
   title: string;
@@ -1527,6 +1640,9 @@ export interface ProductProjectSnapshot {
   live_base_url: string;
   ux_scene_graph_path: string;
   concept: ConceptSpace;
+  entities?: PrdEntity[];
+  journeys?: PrdJourney[];
+  baseline_regions?: BaselineRegionBinding[];
   flow: {
     nodes: ScreenNode[];
     edges: FlowEdge[];
@@ -1536,6 +1652,7 @@ export interface ProductProjectSnapshot {
   assets: WorkspaceAssetItem[];
   recipes: CodeRecipe[];
   audit_summary: WalkthroughProjectSummary | null;
+  collab?: ProductCollabState;
   stage_progress: {
     concept: boolean;
     flow: boolean;
@@ -1550,7 +1667,7 @@ export interface ProductProjectSnapshot {
     total_slots: number;
     assets_count: number;
   };
-  next_actions: string[];
+  next_actions: Array<NextAction | string>;
   updated_at: string;
 }
 
@@ -1587,10 +1704,46 @@ export interface ScreenNodePatchPayload {
   role?: ScreenRole;
   summary?: string;
   user_goal?: string;
+  spec_md?: string;
+  status?: LifecycleStatus;
   live_path?: string;
   states?: string[];
   key_blocks?: string[];
   wireframe?: WireframeBlock[];
   bound_assets?: ResourceRef[];
   bound_components?: ResourceRef[];
+}
+
+export interface CreateProductThreadPayload {
+  target_ref: string;
+  kind?: CollabThreadKind;
+  title: string;
+  body_md?: string;
+  author?: ActorRef;
+}
+
+export interface ReplyProductThreadPayload {
+  body_md: string;
+  author?: ActorRef;
+}
+
+export interface ToggleProductThreadPayload {
+  status: CollabThreadStatus;
+}
+
+export interface CreateProductDecisionPayload {
+  title: string;
+  status?: DesignDecisionStatus;
+  rationale_md: string;
+  affected_refs?: string[];
+  created_by?: ActorRef;
+}
+
+export interface CreateProductProposalPayload {
+  title: string;
+  rationale_md: string;
+  target_stage: AgentProposalStage;
+  patch_type: AgentProposalPatchType;
+  patch_payload: Record<string, unknown>;
+  author?: ActorRef;
 }

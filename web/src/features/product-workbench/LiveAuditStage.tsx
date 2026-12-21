@@ -14,7 +14,12 @@ import {
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+const DESKTOP_W = 1440;
+const DESKTOP_H = 900;
+const MOBILE_W = 390;
+const MOBILE_H = 844;
 
 export interface LiveAuditStageProps {
   project: ProductProjectSnapshot;
@@ -28,11 +33,27 @@ export function LiveAuditStage({ project }: LiveAuditStageProps) {
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [selectedScreenId, setSelectedScreenId] = useState<string>(project.flow.nodes[0]?.screen_id ?? '');
   const [liveUrlInput, setLiveUrlInput] = useState(project.live_base_url);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageWidth, setStageWidth] = useState(720);
 
   useEffect(() => {
     setLiveUrlInput(project.live_base_url);
     setSelectedScreenId(project.flow.nodes[0]?.screen_id ?? '');
   }, [project.live_base_url, project.flow.nodes]);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setStageWidth(w);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const activeNode =
     project.flow.nodes.find((n) => n.screen_id === selectedScreenId) ?? project.flow.nodes[0] ?? null;
@@ -47,6 +68,15 @@ export function LiveAuditStage({ project }: LiveAuditStageProps) {
     (stress?.long_text_overflows ?? 0) +
     (stress?.large_list_overflows ?? 0) +
     (stress?.reduced_motion_violations ?? 0);
+
+  const availW = Math.max(240, stageWidth - 32);
+  const desktopScale = Math.min(1, availW / DESKTOP_W);
+  const desktopScaledW = Math.round(DESKTOP_W * desktopScale);
+  const desktopScaledH = Math.round(DESKTOP_H * desktopScale);
+
+  const mobileScale = Math.min(1, availW / MOBILE_W, 560 / MOBILE_H);
+  const mobileScaledW = Math.round(MOBILE_W * mobileScale);
+  const mobileScaledH = Math.round(MOBILE_H * mobileScale);
 
   const handleSaveLiveUrl = async () => {
     try {
@@ -106,19 +136,19 @@ export function LiveAuditStage({ project }: LiveAuditStageProps) {
             <button
               type="button"
               onClick={() => setViewport('desktop')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+              className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
                 viewport === 'desktop'
                   ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
                   : 'text-[var(--muted)] hover:text-[var(--text)]'
               }`}
             >
               <Monitor className="h-3.5 w-3.5" />
-              桌面
+              桌面 1440
             </button>
             <button
               type="button"
               onClick={() => setViewport('mobile')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+              className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
                 viewport === 'mobile'
                   ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
                   : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -142,33 +172,69 @@ export function LiveAuditStage({ project }: LiveAuditStageProps) {
         </div>
       </div>
 
-      {/* Main Split: 7 cols Live Interactive Prototype Sandbox + 5 cols Audit & Triage */}
+      {/* Main Split: 7 cols Scaled Live Prototype Sandbox + 5 cols Audit & Triage */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <section className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-sm)] lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--panel-2)]/60 px-4 py-2 text-[11.5px]">
-            <span className="font-semibold text-[var(--text)]">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--panel-2)]/60 px-4 py-2 text-[11.5px]">
+            <span className="truncate font-semibold text-[var(--text)]">
               活体原型沙盒 {activeNode ? `· ${activeNode.title}` : ''}
             </span>
-            <span className="truncate font-mono text-[10.5px] text-[var(--muted)]">
-              {iframeSrc || '未配置运行态地址'}
-            </span>
+            <div className="flex flex-none items-center gap-2 font-mono text-[10.5px] text-[var(--muted)]">
+              <span>
+                {viewport === 'desktop'
+                  ? `1440×900 (${Math.round(desktopScale * 100)}%)`
+                  : `390×844 (${Math.round(mobileScale * 100)}%)`}
+              </span>
+            </div>
           </div>
-          <div className="flex min-h-[540px] flex-1 items-center justify-center bg-[var(--bg)] p-4">
+          <div
+            ref={stageRef}
+            className="flex min-h-[480px] flex-1 items-center justify-center bg-[#161513] p-4"
+          >
             {iframeSrc ? (
-              <iframe
-                key={`${iframeSrc}-${viewport}`}
-                title={`${project.title} 活体原型预览`}
-                src={iframeSrc}
-                className={`h-[540px] rounded-xl border border-[var(--border)] bg-white shadow-[var(--shadow-md)] transition-all ${
-                  viewport === 'mobile' ? 'w-[390px]' : 'w-full'
-                }`}
-              />
+              viewport === 'desktop' ? (
+                <div
+                  style={{ width: desktopScaledW, height: desktopScaledH }}
+                  className="relative overflow-hidden rounded-xl border border-white/10 bg-white shadow-[var(--shadow-lg)]"
+                >
+                  <iframe
+                    key={`${iframeSrc}-desktop`}
+                    title={`${project.title} 桌面活体原型预览`}
+                    src={iframeSrc}
+                    style={{
+                      width: DESKTOP_W,
+                      height: DESKTOP_H,
+                      transform: `scale(${desktopScale})`,
+                      transformOrigin: 'top left',
+                    }}
+                    className="border-0"
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{ width: mobileScaledW, height: mobileScaledH }}
+                  className="relative overflow-hidden rounded-[22px] border-2 border-white/15 bg-white shadow-[var(--shadow-lg)]"
+                >
+                  <iframe
+                    key={`${iframeSrc}-mobile`}
+                    title={`${project.title} 移动端活体原型预览`}
+                    src={iframeSrc}
+                    style={{
+                      width: MOBILE_W,
+                      height: MOBILE_H,
+                      transform: `scale(${mobileScale})`,
+                      transformOrigin: 'top left',
+                    }}
+                    className="border-0"
+                  />
+                </div>
+              )
             ) : (
-              <div className="flex max-w-md flex-col items-center gap-2 text-center text-xs text-[var(--muted)]">
-                <Globe className="h-6 w-6 text-[var(--muted)]" />
+              <div className="flex max-w-md flex-col items-center gap-2 text-center text-xs text-white/70">
+                <Globe className="h-6 w-6 text-white/50" />
                 <p className="m-0 leading-relaxed">
-                  在上方输入本地或局域网运行态地址（例如
-                  `http://192.168.10.10:8780`），即可直接在产品设计工作台内实时交互验证。
+                  在上方输入本地或局域网运行态地址（例如 `http://192.168.10.10:8780`），即可在工作台内以真实
+                  1440×900 桌面视口或 390×844 移动视口实时交互验证。
                 </p>
               </div>
             )}

@@ -1,3 +1,4 @@
+import { CollabInboxDrawer } from '@/features/product-workbench/CollabInboxDrawer';
 import { ConceptMoodboardStage } from '@/features/product-workbench/ConceptMoodboardStage';
 import { CreateProductModal } from '@/features/product-workbench/CreateProductModal';
 import { FlowCanvasStage } from '@/features/product-workbench/FlowCanvasStage';
@@ -7,16 +8,15 @@ import {
   ScreenPolymorphicStudio,
 } from '@/features/product-workbench/ScreenPolymorphicStudio';
 import { SystemComponentsStage } from '@/features/product-workbench/SystemComponentsStage';
-import { copyToClipboard } from '@/shared/api/client';
 import { useProductProjectQuery, useProductProjectsQuery } from '@/shared/api/queries';
-import type { OverviewResponse, ProductProjectSnapshot } from '@/shared/api/types';
+import type { OverviewResponse } from '@/shared/api/types';
 import { Button } from '@/shared/ui/Button';
 import {
   CheckCircle2,
-  ClipboardCopy,
   Compass,
   GitBranch,
   Globe,
+  Inbox,
   Loader2,
   Palette,
   Plus,
@@ -27,21 +27,6 @@ import { useEffect, useMemo, useState } from 'react';
 type WorkbenchStage = 'concept' | 'flow' | 'system' | 'verify';
 
 const STORAGE_PRODUCT_KEY = 'genimages:v32:active-product';
-
-function buildAgentContextMarkdown(p: ProductProjectSnapshot): string {
-  const lines = [
-    `# 产品设计上下文 · ${p.title} (${p.id})`,
-    '',
-    `- 定位：${p.tagline || p.concept.vision || '—'}`,
-    `- 页面数：${p.stats.screens_count} · 流转连线：${p.stats.edges_count} · 情绪板：${p.stats.moodboard_count}`,
-  ];
-  if (p.live_base_url) lines.push(`- 活体预览：${p.live_base_url}`);
-  if (p.next_actions.length > 0) {
-    lines.push('', '## 建议下一步 CLI 指令');
-    for (const cmd of p.next_actions) lines.push(`- \`${cmd}\``);
-  }
-  return lines.join('\n');
-}
 
 export interface ProductWorkbenchShellProps {
   overview?: OverviewResponse;
@@ -62,17 +47,28 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
   });
   const [stage, setStage] = useState<WorkbenchStage>('flow');
   const [createOpen, setCreateOpen] = useState(false);
+  const [collabOpen, setCollabOpen] = useState(false);
   const [studioTarget, setStudioTarget] = useState<{
     screenId: string;
     mode: PolymorphicMode;
   } | null>(null);
 
+  const activeId = selectedId || products[0]?.id || '';
+  const projectQuery = useProductProjectQuery(activeId || null);
+  const project = projectQuery.data ?? null;
+
   useEffect(() => {
     if (listQuery.isLoading || products.length === 0) return;
-    if (!selectedId || !products.some((p) => p.id === selectedId)) {
+    if (!selectedId) {
+      setSelectedId(products[0].id);
+      return;
+    }
+    const inList = products.some((p) => p.id === selectedId);
+    const matchesLoaded = projectQuery.data?.id === selectedId;
+    if (!inList && !matchesLoaded && !projectQuery.isFetching) {
       setSelectedId(products[0].id);
     }
-  }, [products, selectedId, listQuery.isLoading]);
+  }, [products, selectedId, listQuery.isLoading, projectQuery.data?.id, projectQuery.isFetching]);
 
   useEffect(() => {
     if (!selectedId || typeof window === 'undefined') return;
@@ -83,12 +79,16 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
     }
   }, [selectedId]);
 
-  const activeId = selectedId || products[0]?.id || '';
-  const projectQuery = useProductProjectQuery(activeId || null);
-  const project = projectQuery.data ?? null;
-
   const groupOptions = useMemo(() => (overview?.groups ?? []).map((g) => g.name), [overview?.groups]);
   const dnaColors = Object.entries(project?.design_system?.tokens?.colors ?? {}).slice(0, 5);
+
+  const collabBadgeCount = useMemo(() => {
+    if (!project) return 0;
+    const pendingProposals = (project.collab?.proposals ?? []).filter((p) => p.status === 'pending').length;
+    const openThreads = (project.collab?.threads ?? []).filter((t) => t.status === 'open').length;
+    const nextActions = (project.next_actions ?? []).length;
+    return pendingProposals + openThreads + nextActions;
+  }, [project]);
 
   const STAGES: Array<{
     id: WorkbenchStage;
@@ -187,19 +187,22 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
               )}
             </div>
 
-            {/* Right: Agent Handoff + Refresh */}
+            {/* Right: Collab Inbox + Refresh */}
             <div className="flex flex-none items-center gap-1.5">
               {project && (
                 <Button
                   variant="ghost"
-                  aria-label="复制产品上下文给 Agent"
-                  onClick={() =>
-                    void copyToClipboard(buildAgentContextMarkdown(project), '已复制产品设计上下文')
-                  }
+                  aria-label="打开人机协作中心"
+                  onClick={() => setCollabOpen(true)}
                   className="min-h-8 px-2.5 text-xs"
                 >
-                  <ClipboardCopy className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">协作待办</span>
+                  <Inbox className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span className="hidden sm:inline">协作中心</span>
+                  {collabBadgeCount > 0 && (
+                    <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-[var(--accent)] tabular-nums">
+                      {collabBadgeCount}
+                    </span>
+                  )}
                 </Button>
               )}
               {onRefresh && (
@@ -294,9 +297,19 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
         onCreated={(newId) => {
           setCreateOpen(false);
           setSelectedId(newId);
+          setStudioTarget(null);
           setStage('concept');
         }}
       />
+
+      {project && (
+        <CollabInboxDrawer
+          open={collabOpen}
+          project={project}
+          activeStage={stage}
+          onClose={() => setCollabOpen(false)}
+        />
+      )}
 
       {project && studioTarget && (
         <ScreenPolymorphicStudio

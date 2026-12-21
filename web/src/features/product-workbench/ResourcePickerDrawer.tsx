@@ -16,6 +16,12 @@ const PROVIDER_TABS: Array<{ id: ProviderFilter; label: string }> = [
   { id: 'components', label: '组件配方' },
 ];
 
+function cleanItemTitle(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length <= 64) return trimmed;
+  return `${trimmed.slice(0, 62)}…`;
+}
+
 export interface ResourcePickerDrawerProps {
   open: boolean;
   title?: string;
@@ -88,11 +94,18 @@ export function ResourcePickerDrawer({
             <h2 className="m-0 truncate text-[14.5px] font-semibold text-[var(--text)]">{title}</h2>
             <p className="m-0 text-[11.5px] text-[var(--muted)]">跨工作台只读引用 · 保持各供给侧单一事实源</p>
           </div>
-          <Button variant="ghost" aria-label="关闭" onClick={onClose} className="h-8 w-8 p-0">
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="关闭"
+            onClick={onClose}
+            className="h-8 w-8 border border-[var(--border)] bg-[var(--panel-2)] p-0 text-[var(--text)] hover:bg-[var(--border)]"
+          >
             <X className="h-4 w-4" />
           </Button>
         </header>
 
+        {/* Clean Visual Hierarchy: Provider Tabs -> Primary Search -> Compact Optional Note */}
         <div className="flex flex-none flex-col gap-2.5 border-b border-[var(--border)] bg-[var(--panel-2)]/50 px-5 py-3">
           <div className="flex flex-wrap gap-1">
             {PROVIDER_TABS.map((t) => (
@@ -100,7 +113,7 @@ export function ResourcePickerDrawer({
                 key={t.id}
                 type="button"
                 onClick={() => setProvider(t.id)}
-                className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                className={`min-h-7.5 cursor-pointer rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                   provider === t.id
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'text-[var(--text-2)] hover:bg-[var(--panel)] hover:text-[var(--text)]'
@@ -119,7 +132,7 @@ export function ResourcePickerDrawer({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="搜索标题、标签、风格或材质…"
-              className="h-9 w-full rounded-[10px] border border-[var(--border)] bg-[var(--panel)] pr-3 pl-8.5 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="h-9.5 w-full rounded-[10px] border border-[var(--border)] bg-[var(--panel)] pr-3 pl-8.5 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             />
           </div>
 
@@ -128,8 +141,8 @@ export function ResourcePickerDrawer({
             aria-label="借鉴点或使用备注"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="可选：记一句借鉴点或绑定用途（如：参考留白与衬线标题）"
-            className="h-8.5 w-full rounded-[9px] border border-[var(--border)] bg-[var(--panel)] px-3 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            placeholder="可选备注：记录要借鉴的留白、字体或材质（不填直接引用）"
+            className="h-8 w-full rounded-lg border border-dashed border-[var(--border)] bg-transparent px-2.5 text-[11.5px] text-[var(--text-2)] outline-none focus:border-solid focus:border-[var(--accent)] focus:bg-[var(--panel)]"
           />
         </div>
 
@@ -147,15 +160,24 @@ export function ResourcePickerDrawer({
                 const host = formatUrlHost(item.url);
                 const already = selectedIds?.has(item.resource_id) ?? false;
                 const busy = pickingId === item.resource_id;
+                const displayTitle = cleanItemTitle(item.title);
 
                 return (
                   <div
                     key={`${item.provider}:${item.resource_id}`}
-                    className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5 transition-colors hover:border-[var(--border-strong)]"
+                    className={`group flex items-center gap-3 rounded-xl border p-2.5 transition-colors ${
+                      already
+                        ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)]/25'
+                        : 'border-[var(--border)] bg-[var(--panel)] hover:border-[var(--border-strong)]'
+                    }`}
                   >
-                    <div className="flex h-14 w-16 flex-none items-center justify-center overflow-hidden rounded-lg bg-[var(--panel-2)]">
+                    <div className="flex h-14 w-16 flex-none items-center justify-center overflow-hidden rounded-lg bg-[#161513] ring-1 ring-inset ring-black/10">
                       {imgSrc ? (
-                        <SmartImage src={imgSrc} alt={item.title} className="h-full w-full object-cover" />
+                        <SmartImage
+                          src={imgSrc}
+                          alt={displayTitle}
+                          className="h-full w-full object-contain"
+                        />
                       ) : item.provider === 'references' ? (
                         <Bookmark className="h-4 w-4 text-[var(--accent)]" />
                       ) : item.provider === 'catalog' ? (
@@ -163,18 +185,16 @@ export function ResourcePickerDrawer({
                       ) : item.provider === 'components' ? (
                         <Code2 className="h-4 w-4 text-[var(--accent)]" />
                       ) : (
-                        <ImageIcon className="h-4 w-4 text-[var(--muted)]" />
+                        <ImageIcon className="h-4 w-4 text-white/60" />
                       )}
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          title={item.title}
-                          className="truncate text-[12.5px] font-semibold text-[var(--text)]"
-                        >
-                          {item.title}
-                        </span>
+                      <div
+                        title={item.title}
+                        className="truncate text-[12.5px] font-semibold text-[var(--text)]"
+                      >
+                        {displayTitle}
                       </div>
                       <div className="mt-0.5 truncate text-[11px] text-[var(--muted)]">
                         {host || item.subtitle || item.provider}
@@ -199,8 +219,12 @@ export function ResourcePickerDrawer({
                       onClick={() => void handleSelect(item)}
                       className="min-h-8 flex-none px-2.5 text-[11.5px]"
                     >
-                      {already ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                      {already ? '已选' : '引用'}
+                      {already ? (
+                        <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      ) : (
+                        <Plus className="h-3.5 w-3.5" />
+                      )}
+                      {already ? '更新引用' : '引用'}
                     </Button>
                   </div>
                 );

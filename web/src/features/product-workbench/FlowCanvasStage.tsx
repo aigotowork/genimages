@@ -1,6 +1,12 @@
 import { WireframePreview } from '@/features/product-workbench/WireframePreview';
 import { usePatchProductFlowMutation } from '@/shared/api/queries';
-import type { FlowEdgeKind, ProductProjectSnapshot, ScreenNode, ScreenRole } from '@/shared/api/types';
+import type {
+  FlowEdge,
+  FlowEdgeKind,
+  ProductProjectSnapshot,
+  ScreenNode,
+  ScreenRole,
+} from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
 import { SmartImage } from '@/shared/ui/SmartImage';
@@ -23,9 +29,9 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, use
 
 type NodeViewMode = 'wireframe' | 'comp' | 'minimal';
 
-const NODE_W = 286;
-const NODE_H_WIREFRAME = 236;
-const NODE_H_COMP = 230;
+const NODE_W = 296;
+const NODE_H_WIREFRAME = 232;
+const NODE_H_COMP = 248;
 const NODE_H_MINIMAL = 122;
 
 const EDGE_STYLE: Record<FlowEdgeKind, { stroke: string; dash?: string; label: string }> = {
@@ -34,6 +40,77 @@ const EDGE_STYLE: Record<FlowEdgeKind, { stroke: string; dash?: string; label: s
   modal: { stroke: '#d97706', dash: '3 3', label: '弹层' },
   error: { stroke: 'var(--danger)', dash: '4 4', label: '异常' },
 };
+
+interface Pt {
+  x: number;
+  y: number;
+}
+
+interface Box {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function buildRoundedOrthogonalPath(points: Pt[], radius = 12): string {
+  if (points.length < 2) return '';
+  // Deduplicate consecutive identical points
+  const pts: Pt[] = [points[0]];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = pts[pts.length - 1];
+    if (Math.hypot(points[i].x - prev.x, points[i].y - prev.y) > 1) {
+      pts.push(points[i]);
+    }
+  }
+  if (pts.length < 2) return '';
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const p0 = pts[i - 1];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const v1x = p0.x - p1.x;
+    const v1y = p0.y - p1.y;
+    const v2x = p2.x - p1.x;
+    const v2y = p2.y - p1.y;
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+    if (l1 < 1 || l2 < 1) continue;
+    const r = Math.min(radius, l1 / 2, l2 / 2);
+    const sx = p1.x + (v1x / l1) * r;
+    const sy = p1.y + (v1y / l1) * r;
+    const ex = p1.x + (v2x / l2) * r;
+    const ey = p1.y + (v2y / l2) * r;
+    d += ` L ${sx} ${sy} Q ${p1.x} ${p1.y} ${ex} ${ey}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${last.x} ${last.y}`;
+  return d;
+}
+
+function segmentIntersectsBox(a: Pt, b: Pt, box: Box, pad = 14): boolean {
+  const minX = Math.min(a.x, b.x);
+  const maxX = Math.max(a.x, b.x);
+  const minY = Math.min(a.y, b.y);
+  const maxY = Math.max(a.y, b.y);
+  return maxX > box.x - pad && minX < box.x + box.w + pad && maxY > box.y - pad && minY < box.y + box.h + pad;
+}
+
+function pickLabelPoint(pts: Pt[]): Pt {
+  let bestLen = -1;
+  let bestPt: Pt = pts[0] ?? { x: 0, y: 0 };
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len > bestLen) {
+      bestLen = len;
+      bestPt = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+  }
+  return bestPt;
+}
 
 export interface FlowCanvasStageProps {
   project: ProductProjectSnapshot;
@@ -50,10 +127,11 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
   );
   const [nodeMode, setNodeMode] = useState<NodeViewMode>(() => (hasAnyComp ? 'comp' : 'wireframe'));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pan, setPan] = useState({ x: 36, y: 28 });
-  const [zoom, setZoom] = useState(0.92);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
+  const [pan, setPan] = useState({ x: 36, y: 36 });
+  const [zoom, setZoom] = useState(0.9);
 
-  // Local optimistic node coordinates while dragging
   const [localPositions, setLocalPositions] = useState<Record<string, { x: number; y: number }>>({});
   const dragRef = useRef<
     | { type: 'pan'; startX: number; startY: number; origPanX: number; origPanY: number }
@@ -69,7 +147,6 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
     | null
   >(null);
 
-  // Add Screen / Add Edge popovers
   const [showAddScreen, setShowAddScreen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newRoute, setNewRoute] = useState('/');
@@ -85,6 +162,8 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
     if (project.id) {
       setLocalPositions({});
       setSelectedId(null);
+      setHoveredNodeId(null);
+      setHoveredEdgeId(null);
       setNodeMode(hasAnyComp ? 'comp' : 'wireframe');
     }
   }, [project.id, hasAnyComp]);
@@ -166,11 +245,11 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
     nodes.forEach((n, idx) => {
       const col = idx % 3;
       const row = Math.floor(idx / 3);
-      positions[n.screen_id] = { x: 60 + col * 350, y: 60 + row * 310 };
+      positions[n.screen_id] = { x: 60 + col * 380, y: 70 + row * 340 };
     });
     setLocalPositions(positions);
-    setPan({ x: 32, y: 24 });
-    setZoom(0.92);
+    setPan({ x: 32, y: 32 });
+    setZoom(0.9);
     try {
       await patchFlow.mutateAsync({ projectId: project.id, payload: { node_positions: positions } });
       showToast('已自动排布画布节点');
@@ -184,7 +263,7 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
       showToast('请填写页面标题');
       return;
     }
-    const maxX = nodes.reduce((acc, n) => Math.max(acc, getPos(n).x), -280);
+    const maxX = nodes.reduce((acc, n) => Math.max(acc, getPos(n).x), -300);
     try {
       await patchFlow.mutateAsync({
         projectId: project.id,
@@ -193,7 +272,7 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
             title: newTitle.trim(),
             route: newRoute.trim() || '/',
             role: newRole,
-            x: maxX + 340,
+            x: maxX + 360,
             y: 90,
             key_blocks: ['顶部导航', '核心内容区', '主行动按钮'],
           },
@@ -258,80 +337,148 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
     }
   };
 
-  // Compute SVG bezier paths between connected nodes (supports horizontal & vertical routing)
+  // Obstacle-aware orthogonal (smoothstep) routing with port offsets
   const edgePaths = useMemo(() => {
+    const boxes: Box[] = nodes.map((n) => {
+      const p = localPositions[n.screen_id] ?? { x: n.x, y: n.y };
+      return { id: n.screen_id, x: p.x, y: p.y, w: NODE_W, h: nodeHeight };
+    });
+    const boxMap = new Map(boxes.map((b) => [b.id, b]));
+
+    const outCount = new Map<string, number>();
+    const inCount = new Map<string, number>();
+    const outSeen = new Map<string, number>();
+    const inSeen = new Map<string, number>();
+
+    for (const e of edges) {
+      outCount.set(e.from_screen, (outCount.get(e.from_screen) ?? 0) + 1);
+      inCount.set(e.to_screen, (inCount.get(e.to_screen) ?? 0) + 1);
+    }
+
+    let bypassLaneIdx = 0;
+
     return edges
-      .map((edge) => {
-        const fromNode = nodeMap.get(edge.from_screen);
-        const toNode = nodeMap.get(edge.to_screen);
-        if (!fromNode || !toNode) return null;
-        const p1 = localPositions[fromNode.screen_id] ?? { x: fromNode.x, y: fromNode.y };
-        const p2 = localPositions[toNode.screen_id] ?? { x: toNode.x, y: toNode.y };
-        const cx1 = p1.x + NODE_W / 2;
-        const cx2 = p2.x + NODE_W / 2;
+      .map((edge: FlowEdge) => {
+        const b1 = boxMap.get(edge.from_screen);
+        const b2 = boxMap.get(edge.to_screen);
+        if (!b1 || !b2) return null;
+
+        const oIdx = outSeen.get(edge.from_screen) ?? 0;
+        outSeen.set(edge.from_screen, oIdx + 1);
+        const iIdx = inSeen.get(edge.to_screen) ?? 0;
+        inSeen.set(edge.to_screen, iIdx + 1);
+        const oTotal = outCount.get(edge.from_screen) ?? 1;
+        const iTotal = inCount.get(edge.to_screen) ?? 1;
+
+        const outOffset = (oIdx - (oTotal - 1) / 2) * 26;
+        const inOffset = (iIdx - (iTotal - 1) / 2) * 26;
+
+        const cx1 = b1.x + b1.w / 2;
+        const cy1 = b1.y + b1.h / 2;
+        const cx2 = b2.x + b2.w / 2;
+        const cy2 = b2.y + b2.h / 2;
+
+        const obstacles = boxes.filter((b) => b.id !== b1.id && b.id !== b2.id);
         const isVertical = Math.abs(cx2 - cx1) < NODE_W * 0.65;
-        let sx: number;
-        let sy: number;
-        let tx: number;
-        let ty: number;
-        let path: string;
+
+        let pts: Pt[];
         if (isVertical) {
-          const down = p2.y >= p1.y;
-          sx = cx1;
-          sy = down ? p1.y + nodeHeight : p1.y;
-          tx = cx2;
-          ty = down ? p2.y : p2.y + nodeHeight;
-          const dy = Math.max(48, Math.abs(ty - sy) * 0.45);
-          const c1y = down ? sy + dy : sy - dy;
-          const c2y = down ? ty - dy : ty + dy;
-          path = `M ${sx} ${sy} C ${sx} ${c1y}, ${tx} ${c2y}, ${tx} ${ty}`;
+          const down = cy2 >= cy1;
+          const sx = cx1 + outOffset;
+          const sy = down ? b1.y + b1.h : b1.y;
+          const tx = cx2 + inOffset;
+          const ty = down ? b2.y : b2.y + b2.h;
+          const midY = (sy + ty) / 2 + (oIdx - iIdx) * 10;
+          pts = [
+            { x: sx, y: sy },
+            { x: sx, y: midY },
+            { x: tx, y: midY },
+            { x: tx, y: ty },
+          ];
         } else {
           const rightToLeft = cx2 < cx1;
-          sx = rightToLeft ? p1.x : p1.x + NODE_W;
-          sy = p1.y + nodeHeight / 2;
-          tx = rightToLeft ? p2.x + NODE_W : p2.x;
-          ty = p2.y + nodeHeight / 2;
-          const dx = Math.max(64, Math.abs(tx - sx) * 0.45);
-          const c1x = rightToLeft ? sx - dx : sx + dx;
-          const c2x = rightToLeft ? tx + dx : tx - dx;
-          path = `M ${sx} ${sy} C ${c1x} ${sy}, ${c2x} ${ty}, ${tx} ${ty}`;
+          const sx = rightToLeft ? b1.x : b1.x + b1.w;
+          const sy = cy1 + outOffset;
+          const tx = rightToLeft ? b2.x + b2.w : b2.x;
+          const ty = cy2 + inOffset;
+          const stub = 28;
+          const s1: Pt = { x: rightToLeft ? sx - stub : sx + stub, y: sy };
+          const t1: Pt = { x: rightToLeft ? tx + stub : tx - stub, y: ty };
+          const midX = (s1.x + t1.x) / 2;
+          const directPts: Pt[] = [
+            { x: sx, y: sy },
+            { x: midX, y: sy },
+            { x: midX, y: ty },
+            { x: tx, y: ty },
+          ];
+
+          const blocked = obstacles.some(
+            (ob) =>
+              segmentIntersectsBox(directPts[0], directPts[1], ob) ||
+              segmentIntersectsBox(directPts[1], directPts[2], ob) ||
+              segmentIntersectsBox(directPts[2], directPts[3], ob),
+          );
+
+          if (!blocked) {
+            pts = directPts;
+          } else {
+            // Route cleanly above or below obstacle corridor
+            const laneOffset = 34 + bypassLaneIdx * 24;
+            bypassLaneIdx += 1;
+            const minObstacleTop = Math.min(b1.y, b2.y, ...obstacles.map((o) => o.y));
+            const maxObstacleBottom = Math.max(b1.y + b1.h, b2.y + b2.h, ...obstacles.map((o) => o.y + o.h));
+            const useBottom = bypassLaneIdx % 2 === 1;
+            const channelY = useBottom ? maxObstacleBottom + laneOffset : minObstacleTop - laneOffset;
+            pts = [
+              { x: sx, y: sy },
+              s1,
+              { x: s1.x, y: channelY },
+              { x: t1.x, y: channelY },
+              t1,
+              { x: tx, y: ty },
+            ];
+          }
         }
-        const mx = (sx + tx) / 2;
-        const my = (sy + ty) / 2;
-        return { edge, path, mx, my };
+
+        const path = buildRoundedOrthogonalPath(pts, 12);
+        const lbl = pickLabelPoint(pts);
+        return { edge, path, mx: lbl.x, my: lbl.y };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
-  }, [edges, nodeMap, localPositions, nodeHeight]);
+  }, [edges, nodes, localPositions, nodeHeight]);
+
+  const focusNodeId = hoveredNodeId || selectedId;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]">
-      {/* Floating Canvas Toolbar */}
-      <div className="z-20 flex flex-none flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--panel)]/90 px-4 py-2.5 backdrop-blur-sm sm:px-7">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Clean Single-Row Responsive Canvas Toolbar */}
+      <div className="z-20 flex flex-none items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--panel)]/95 px-4 py-2 backdrop-blur-sm sm:px-7">
+        <div className="flex flex-none items-center gap-2">
           <fieldset
             aria-label="画布节点呈现形态"
-            className="m-0 inline-flex rounded-[10px] border border-[var(--border)] bg-[var(--panel-2)] p-0.5"
+            className="m-0 inline-flex flex-none rounded-[10px] border border-[var(--border)] bg-[var(--panel-2)] p-0.5"
           >
             {(
               [
-                ['wireframe', '结构线框', Layers],
-                ['comp', '高保真稿', Sparkles],
-                ['minimal', '极简架构', LayoutGrid],
+                ['wireframe', '线框', '结构线框', Layers],
+                ['comp', '高保真', '高保真稿', Sparkles],
+                ['minimal', '架构', '极简架构', LayoutGrid],
               ] as const
-            ).map(([id, label, Icon]) => (
+            ).map(([id, shortLabel, label, Icon]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={nodeMode === id}
                 onClick={() => setNodeMode(id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                   nodeMode === id
                     ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
                     : 'text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
+                <Icon className="h-3.5 w-3.5 flex-none" />
+                <span className="hidden sm:inline">{label}</span>
+                <span className="sm:hidden">{shortLabel}</span>
               </button>
             ))}
           </fieldset>
@@ -342,10 +489,11 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
               setShowAddScreen((v) => !v);
               setShowAddEdge(false);
             }}
-            className="min-h-8 px-2.5 text-xs"
+            className="min-h-8 flex-none whitespace-nowrap px-2.5 text-xs"
           >
             <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
-            新增页面
+            <span className="hidden sm:inline">新增页面</span>
+            <span className="sm:hidden">页面</span>
           </Button>
           <Button
             variant="ghost"
@@ -356,14 +504,15 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
               setShowAddEdge((v) => !v);
               setShowAddScreen(false);
             }}
-            className="min-h-8 px-2.5 text-xs"
+            className="min-h-8 flex-none whitespace-nowrap px-2.5 text-xs"
           >
             <GitBranch className="h-3.5 w-3.5 text-[var(--accent)]" />
-            添加连线
+            <span className="hidden sm:inline">添加连线</span>
+            <span className="sm:hidden">连线</span>
           </Button>
         </div>
 
-        <div className="hidden items-center gap-1.5 md:flex">
+        <div className="hidden flex-none items-center gap-1.5 md:flex">
           <Button variant="ghost" onClick={() => void handleAutoLayout()} className="min-h-8 px-2.5 text-xs">
             <Maximize2 className="h-3.5 w-3.5" />
             自动排布
@@ -502,12 +651,12 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
           }}
           className="relative h-full w-full"
         >
-          {/* Directed Flow Edges Layer */}
+          {/* Directed Orthogonal Flow Edges Layer */}
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-0 overflow-visible"
-            width={2400}
-            height={1600}
+            width={2800}
+            height={1800}
           >
             <defs>
               <marker
@@ -535,48 +684,71 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
             </defs>
             {edgePaths.map(({ edge, path }) => {
               const st = EDGE_STYLE[edge.kind] ?? EDGE_STYLE.primary;
-              const isHighlighted = selectedId === edge.from_screen || selectedId === edge.to_screen;
+              const isHighlighted =
+                hoveredEdgeId === edge.edge_id ||
+                (focusNodeId !== null &&
+                  (focusNodeId === edge.from_screen || focusNodeId === edge.to_screen));
+              const isDimmed = (focusNodeId !== null || hoveredEdgeId !== null) && !isHighlighted;
               return (
                 <path
                   key={edge.edge_id}
                   d={path}
                   fill="none"
                   stroke={st.stroke}
-                  strokeWidth={isHighlighted ? 2.4 : edge.kind === 'primary' ? 1.8 : 1.3}
+                  strokeWidth={isHighlighted ? 2.5 : edge.kind === 'primary' ? 1.8 : 1.4}
                   strokeDasharray={st.dash}
-                  opacity={selectedId && !isHighlighted ? 0.3 : 0.9}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  opacity={isDimmed ? 0.35 : 0.95}
                   markerEnd={edge.kind === 'primary' ? 'url(#flow-arrow-accent)' : 'url(#flow-arrow-muted)'}
                 />
               );
             })}
           </svg>
 
-          {/* Edge Trigger Pills */}
-          {edgePaths.map(({ edge, mx, my }) => (
-            <div
-              key={`lbl-${edge.edge_id}`}
-              style={{ left: mx, top: my }}
-              className="group pointer-events-auto absolute z-[15] -translate-x-1/2 -translate-y-1/2"
-            >
-              <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)]/95 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--text-2)] shadow-[var(--shadow-sm)]">
-                <span>{edge.trigger || '前往'}</span>
-                <button
-                  type="button"
-                  aria-label={`删除连线 ${edge.trigger}`}
-                  onClick={() => void handleRemoveEdge(edge.edge_id)}
-                  className="hidden h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] group-hover:inline-flex"
+          {/* Edge Trigger Pills with Halo & Z-Lift */}
+          {edgePaths.map(({ edge, mx, my }) => {
+            const isHighlighted =
+              hoveredEdgeId === edge.edge_id ||
+              (focusNodeId !== null && (focusNodeId === edge.from_screen || focusNodeId === edge.to_screen));
+            const isDimmed = (focusNodeId !== null || hoveredEdgeId !== null) && !isHighlighted;
+            return (
+              <div
+                key={`lbl-${edge.edge_id}`}
+                style={{ left: mx, top: my }}
+                onMouseEnter={() => setHoveredEdgeId(edge.edge_id)}
+                onMouseLeave={() => setHoveredEdgeId((prev) => (prev === edge.edge_id ? null : prev))}
+                className={`group pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-opacity ${
+                  isHighlighted ? 'z-[25]' : 'z-[15]'
+                } ${isDimmed ? 'opacity-35' : 'opacity-100'}`}
+              >
+                <div
+                  className={`inline-flex items-center gap-1 rounded-full border bg-[var(--panel)]/95 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--text-2)] ring-2 ring-[var(--bg)] shadow-[var(--shadow-sm)] ${
+                    isHighlighted ? 'border-[var(--accent)] text-[var(--text)]' : 'border-[var(--border)]'
+                  }`}
                 >
-                  <X className="h-2.5 w-2.5" />
-                </button>
+                  <span className="whitespace-nowrap">{edge.trigger || '前往'}</span>
+                  {hoveredEdgeId === edge.edge_id && (
+                    <button
+                      type="button"
+                      aria-label={`删除连线 ${edge.trigger}`}
+                      onClick={() => void handleRemoveEdge(edge.edge_id)}
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Screen Nodes */}
           {nodes.map((node, idx) => {
             const pos = getPos(node);
             const isSelected = selectedId === node.screen_id;
             const webSlot = node.slots.find((s) => s.platform === 'web') ?? node.slots[0];
+            const isPortrait = webSlot ? ['mobile', 'ios', 'android'].includes(webSlot.platform) : false;
             const thumb = webSlot?.active_revision?.thumb_url || webSlot?.active_revision?.file_url || '';
             const flags = node.representation_flags;
 
@@ -585,14 +757,16 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
                 key={node.screen_id}
                 data-flow-node={node.screen_id}
                 onPointerDown={(e) => handleNodePointerDown(e, node)}
+                onMouseEnter={() => setHoveredNodeId(node.screen_id)}
+                onMouseLeave={() => setHoveredNodeId((prev) => (prev === node.screen_id ? null : prev))}
                 onDoubleClick={() =>
                   onOpenScreen(node.screen_id, nodeMode === 'comp' && thumb ? 'comp' : 'wireframe')
                 }
                 style={{ left: pos.x, top: pos.y, width: NODE_W }}
                 className={`absolute flex cursor-move flex-col overflow-hidden rounded-2xl border bg-[var(--panel)] shadow-[var(--shadow-md)] transition-shadow ${
                   isSelected
-                    ? 'z-10 border-[var(--accent)] ring-2 ring-[var(--accent)]/25'
-                    : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                    ? 'z-20 border-[var(--accent)] ring-2 ring-[var(--accent)]/25'
+                    : 'z-10 border-[var(--border)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 {/* Node Header */}
@@ -611,13 +785,17 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
                   <span className="flex-none font-mono text-[10px] text-[var(--text-2)]">{node.route}</span>
                 </div>
 
-                {/* Polymorphic Body Preview */}
+                {/* Polymorphic Body Preview (Zero-Crop Darkroom Mat for Hi-Fi Comps) */}
                 {nodeMode === 'comp' ? (
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--panel-2)]">
+                  <div
+                    className={`relative flex w-full items-center justify-center overflow-hidden bg-[#161513] ring-1 ring-inset ring-black/10 ${
+                      isPortrait ? 'h-[172px]' : 'aspect-video'
+                    }`}
+                  >
                     {thumb ? (
-                      <SmartImage src={thumb} alt={node.title} className="h-full w-full object-cover" />
+                      <SmartImage src={thumb} alt={node.title} className="h-full w-full object-contain" />
                     ) : (
-                      <div className="p-2">
+                      <div className="w-full bg-[var(--bg)] p-2">
                         <WireframePreview blocks={node.wireframe_blocks} compact />
                       </div>
                     )}
@@ -629,12 +807,12 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
                 ) : (
                   <div className="px-3 py-2.5 text-[11.5px] leading-relaxed text-[var(--text-2)]">
                     <p className="m-0 line-clamp-2">
-                      {node.summary || node.user_goal || '点击进入编辑规约与线框'}
+                      {node.summary || node.user_goal || '双击或点击「五态」进入编辑规约与线框'}
                     </p>
                   </div>
                 )}
 
-                {/* Node Footer: 5-Representation Indicator Dots + Open Studio CTA */}
+                {/* Node Footer */}
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/60 px-3 py-1.5 text-[10.5px]">
                   <div
                     className="flex items-center gap-1"
@@ -663,7 +841,7 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
                     onClick={() =>
                       onOpenScreen(node.screen_id, nodeMode === 'comp' && thumb ? 'comp' : 'wireframe')
                     }
-                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                    className="inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     五态
@@ -676,7 +854,7 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
 
         {/* Selected Node Floating Quick Bar */}
         {selectedNode && (
-          <div className="absolute right-5 bottom-5 z-20 flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/95 px-4 py-2.5 shadow-[var(--shadow-lg)] backdrop-blur-md">
+          <div className="absolute right-5 bottom-5 z-30 flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/95 px-4 py-2.5 shadow-[var(--shadow-lg)] backdrop-blur-md">
             <div className="mr-2 flex flex-col">
               <span className="text-[12.5px] font-semibold text-[var(--text)]">{selectedNode.title}</span>
               <span className="font-mono text-[10.5px] text-[var(--muted)]">
@@ -696,7 +874,7 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
                 variant="ghost"
                 aria-label="删除此页面节点"
                 onClick={() => void handleRemoveNode(selectedNode.screen_id)}
-                className="min-h-8 px-2 text-xs text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+                className="min-h-8 min-w-8 px-2 text-xs text-[var(--danger)] hover:bg-[var(--danger-soft)]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -705,10 +883,11 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
         )}
       </div>
 
-      {/* Mobile Clean Vertical Journey Flow (< md, zero horizontal overflow) */}
+      {/* Mobile Clean Vertical Journey Flow (< md, zero horizontal overflow, zero crop) */}
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:hidden">
         {nodes.map((node, idx) => {
           const webSlot = node.slots.find((s) => s.platform === 'web') ?? node.slots[0];
+          const isPortrait = webSlot ? ['mobile', 'ios', 'android'].includes(webSlot.platform) : false;
           const thumb = webSlot?.active_revision?.thumb_url || webSlot?.active_revision?.file_url || '';
           const outgoing = edges.filter((e) => e.from_screen === node.screen_id);
           return (
@@ -728,14 +907,18 @@ export function FlowCanvasStage({ project, onOpenScreen }: FlowCanvasStageProps)
                 <Button
                   variant="ghost"
                   onClick={() => onOpenScreen(node.screen_id)}
-                  className="min-h-7.5 px-2 text-[11.5px]"
+                  className="min-h-8 px-2.5 text-[11.5px]"
                 >
                   五态审稿
                 </Button>
               </div>
               {nodeMode === 'comp' && thumb ? (
-                <div className="aspect-[16/10] w-full overflow-hidden bg-[var(--panel-2)]">
-                  <SmartImage src={thumb} alt={node.title} className="h-full w-full object-cover" />
+                <div
+                  className={`flex w-full items-center justify-center overflow-hidden bg-[#161513] ring-1 ring-inset ring-black/10 ${
+                    isPortrait ? 'max-h-[260px] py-2' : 'aspect-video'
+                  }`}
+                >
+                  <SmartImage src={thumb} alt={node.title} className="h-full w-full object-contain" />
                 </div>
               ) : (
                 <div className="p-2.5">

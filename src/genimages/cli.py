@@ -520,7 +520,7 @@ def _build_parser() -> argparse.ArgumentParser:
     hook_uninst.add_argument("--target", required=True, help="目标前端项目目录")
 
     # ---- product ----
-    prod_p = sub.add_parser("product", help="产品设计工作台（list / create / show / set-concept / set-flow / status / set-brief / set-wireframe / add-revision / adopt）")
+    prod_p = sub.add_parser("product", help="产品设计工作台（list / create / show / set-concept / set-flow / thread / decision / proposal / status / set-brief / set-wireframe / add-revision / adopt）")
     prod_sub = prod_p.add_subparsers(dest="product_action")
 
     prod_list = prod_sub.add_parser("list", help="列出所有独立产品设计项目（ProductProject）")
@@ -529,24 +529,72 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_create = prod_sub.add_parser("create", help="从 0 创建一个独立产品设计项目（零图冷启动）")
     prod_create.add_argument("--title", required=True, help="产品名称")
     prod_create.add_argument("--tagline", default="", help="一句话定位")
+    prod_create.add_argument("--concept-md", dest="concept_md", default="", help="自由想法草稿（Markdown）")
     prod_create.add_argument("--id", dest="project_id", default="", help="可选自定义 slug")
     prod_create.add_argument("--visual-group", dest="visual_group", default="", help="可选关联视觉分组")
     prod_create.add_argument("--live-url", dest="live_base_url", default="", help="可选运行态预览基地址")
     prod_create.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
-    prod_show = prod_sub.add_parser("show", help="查看指定产品项目的完整水合快照（五态呈现 + 走查证据）")
-    prod_show.add_argument("project_id", help="产品 slug")
+    prod_show = prod_sub.add_parser("show", help="查看指定产品项目的完整水合快照（五态呈现 + 走查证据 + 协作原语）")
+    prod_show.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_show.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
     prod_show.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
     prod_concept = prod_sub.add_parser("set-concept", help="更新产品 Stage 1 概念、画像与情绪板（ConceptSpace）")
-    prod_concept.add_argument("project_id", help="产品 slug")
+    prod_concept.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_concept.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
     prod_concept.add_argument("--json", dest="payload", required=True)
     prod_concept.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
     prod_flow = prod_sub.add_parser("set-flow", help="更新产品 Stage 2 页面流转画布（nodes & edges）")
-    prod_flow.add_argument("project_id", help="产品 slug")
+    prod_flow.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_flow.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
     prod_flow.add_argument("--json", dest="payload", required=True)
     prod_flow.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_thr = prod_sub.add_parser("thread", help="管理产品人机协作讨论线程（--add / --reply / --resolve）")
+    prod_thr.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_thr.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
+    prod_thr.add_argument("--add", action="store_true", help="创建新讨论线程")
+    prod_thr.add_argument("--reply", dest="reply_tid", default="", help="向指定 thread_id 追加回复")
+    prod_thr.add_argument("--resolve", dest="resolve_tid", default="", help="切换指定 thread_id 状态为 resolved（或配合 --status open）")
+    prod_thr.add_argument("--status", choices=("open", "resolved"), default="resolved")
+    prod_thr.add_argument("--title", default="", help="讨论标题")
+    prod_thr.add_argument("--target", dest="target_ref", default="concept", help="锚定目标，如 concept / screen:home#spec")
+    prod_thr.add_argument("--kind", choices=("question", "issue", "note"), default="question")
+    prod_thr.add_argument("--body", default="", help="消息 Markdown 正文")
+    prod_thr.add_argument("--author", default="agent", help="发言人名称")
+    prod_thr.add_argument("--author-kind", dest="author_kind", choices=("human", "agent"), default="agent")
+    prod_thr.add_argument("--json", dest="payload", default=None, help="可选完整 CollabThread JSON")
+    prod_thr.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_dec = prod_sub.add_parser("decision", help="记录或查看产品设计决策（--add）")
+    prod_dec.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_dec.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
+    prod_dec.add_argument("--add", action="store_true", help="记录一条设计决策")
+    prod_dec.add_argument("--title", default="", help="决策标题")
+    prod_dec.add_argument("--status", choices=("proposed", "accepted", "superseded"), default="accepted")
+    prod_dec.add_argument("--rationale", default="", help="决策理由（Markdown）")
+    prod_dec.add_argument("--affected", action="append", default=[], help="受影响对象 ref（可重复）")
+    prod_dec.add_argument("--author", default="agent", help="记录者名称")
+    prod_dec.add_argument("--author-kind", dest="author_kind", choices=("human", "agent"), default="agent")
+    prod_dec.add_argument("--json", dest="payload", default=None, help="可选完整 DesignDecision JSON")
+    prod_dec.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_prop = prod_sub.add_parser("proposal", help="提交、采纳或驳回 Agent 变更提案（--add / --apply / --reject）")
+    prod_prop.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_prop.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
+    prod_prop.add_argument("--add", action="store_true", help="提交一条新变更提案")
+    prod_prop.add_argument("--apply", dest="apply_pid", default="", help="采纳并执行指定 proposal_id")
+    prod_prop.add_argument("--reject", dest="reject_pid", default="", help="驳回指定 proposal_id")
+    prod_prop.add_argument("--title", default="", help="提案标题")
+    prod_prop.add_argument("--rationale", default="", help="提案理由（Markdown）")
+    prod_prop.add_argument("--stage", dest="target_stage", choices=("concept", "flow", "system", "verify"), default="concept")
+    prod_prop.add_argument("--patch-type", dest="patch_type", choices=("concept", "flow", "screen", "meta"), default="concept")
+    prod_prop.add_argument("--json", dest="payload", default=None, help="patch_payload JSON 或完整 AgentProposal JSON")
+    prod_prop.add_argument("--author", default="agent", help="提案者名称")
+    prod_prop.add_argument("--author-kind", dest="author_kind", choices=("human", "agent"), default="agent")
+    prod_prop.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
     prod_stat = prod_sub.add_parser("status", help="输出产品资源图谱快照、概念画像、线框、素材复用与 Agent 待办队列")
     prod_stat.add_argument("--group", required=True)
@@ -716,6 +764,12 @@ def main(argv: list[str] | None = None) -> int:
             return handle_gen(args, cfg, raw_argv)
 
         parser.print_help()
+        return 0
+    except BrokenPipeError:
+        try:
+            sys.stdout.close()
+        except Exception:
+            pass
         return 0
     except (ValueError, FileNotFoundError, OSError, RuntimeError, TimeoutError) as exc:
         print(f"错误：{exc}", file=sys.stderr)

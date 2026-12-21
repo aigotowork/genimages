@@ -11,6 +11,7 @@ import {
 } from '@/shared/api/queries';
 import type {
   CommentSeverity,
+  LifecycleStatus,
   ProductProjectSnapshot,
   ResourceCatalogItem,
   ScreenNode,
@@ -24,6 +25,7 @@ import { Button } from '@/shared/ui/Button';
 import { SmartImage } from '@/shared/ui/SmartImage';
 import { safeHref } from '@/shared/utils/safeHref';
 import {
+  AlertTriangle,
   CheckCircle2,
   ClipboardCopy,
   Columns2,
@@ -41,12 +43,18 @@ import {
   Smartphone,
   Sparkles,
   Star,
+  Terminal,
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export type PolymorphicMode = 'spec' | 'wireframe' | 'comp' | 'live' | 'audit';
+
+const DESKTOP_W = 1440;
+const DESKTOP_H = 900;
+const MOBILE_W = 390;
+const MOBILE_H = 844;
 
 const BLOCK_KINDS: Array<{ value: WireframeBlockKind; label: string }> = [
   { value: 'nav', label: '导航' },
@@ -96,10 +104,15 @@ export function ScreenPolymorphicStudio({
   const [sliderPct, setSliderPct] = useState(50);
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
 
+  const liveBoxRef = useRef<HTMLDivElement | null>(null);
+  const [liveBoxWidth, setLiveBoxWidth] = useState(860);
+
   // Spec editor state
   const [specTitle, setSpecTitle] = useState('');
   const [specRoute, setSpecRoute] = useState('/');
   const [specRole, setSpecRole] = useState<ScreenRole>('companion');
+  const [specStatus, setSpecStatus] = useState<LifecycleStatus>('draft');
+  const [specMd, setSpecMd] = useState('');
   const [specGoal, setSpecGoal] = useState('');
   const [specBlocksText, setSpecBlocksText] = useState('');
   const [specStatesText, setSpecStatesText] = useState('');
@@ -123,6 +136,8 @@ export function ScreenPolymorphicStudio({
     setSpecTitle(node.title);
     setSpecRoute(node.route);
     setSpecRole(node.role);
+    setSpecStatus(node.status ?? 'draft');
+    setSpecMd(node.spec_md ?? '');
     setSpecGoal(node.user_goal || node.summary);
     setSpecBlocksText(node.key_blocks.join('\n'));
     setSpecStatesText(node.states.join(', '));
@@ -137,6 +152,21 @@ export function ScreenPolymorphicStudio({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, assetPickerOpen]);
+
+  useEffect(() => {
+    if (mode !== 'live') return;
+    const el = liveBoxRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setLiveBoxWidth(w);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mode]);
 
   const slots = node?.slots ?? [];
   const activeSlot = slots[slotIdx] ?? slots[0] ?? null;
@@ -157,10 +187,20 @@ export function ScreenPolymorphicStudio({
 
   if (!node) return null;
 
-  const isPortraitSlot = activeSlot ? ['mobile', 'ios', 'android'].includes(activeSlot.platform) : false;
+  const isPortraitSlot = activeSlot
+    ? ['mobile', 'ios', 'android'].includes(activeSlot.platform.toLowerCase())
+    : false;
   const activeImg = activeRev?.file_url || activeRev?.thumb_url || '';
   const prevImg = prevRev?.file_url || prevRev?.thumb_url || '';
   const liveHref = safeHref(node.live_url || '');
+
+  const liveAvailW = Math.max(260, liveBoxWidth - 24);
+  const desktopScale = Math.min(1, liveAvailW / DESKTOP_W);
+  const desktopScaledW = Math.round(DESKTOP_W * desktopScale);
+  const desktopScaledH = Math.round(DESKTOP_H * desktopScale);
+  const mobileScale = Math.min(1, liveAvailW / MOBILE_W, 560 / MOBILE_H);
+  const mobileScaledW = Math.round(MOBILE_W * mobileScale);
+  const mobileScaledH = Math.round(MOBILE_H * mobileScale);
 
   const boundProductAssets = project.assets.filter(
     (a) => node.required_assets?.includes(a.asset_id) || a.used_by_screens.includes(node.screen_id),
@@ -168,6 +208,12 @@ export function ScreenPolymorphicStudio({
   const customBoundAssets = node.bound_assets ?? [];
   const outgoingEdges = project.flow.edges.filter((e) => e.from_screen === node.screen_id);
   const screenIds = new Set(project.flow.nodes.map((n) => n.screen_id));
+
+  const screenAudit = node.screen_audit;
+  const isAudited = screenAudit?.audited !== false && Boolean(screenAudit);
+  const auditFindings = screenAudit?.findings ?? [];
+  const probeUrl = liveHref || `${project.live_base_url || 'http://192.168.10.10:8780'}${node.route || '/'}`;
+  const probeCmd = `python3 scripts/ux.py probe ${probeUrl} --live --stress`;
 
   const handleSaveSpec = async () => {
     try {
@@ -178,6 +224,8 @@ export function ScreenPolymorphicStudio({
           title: specTitle.trim() || node.title,
           route: specRoute.trim() || '/',
           role: specRole,
+          status: specStatus,
+          spec_md: specMd.trim(),
           summary: specGoal.trim(),
           user_goal: specGoal.trim(),
           live_path: specLivePath.trim(),
@@ -191,7 +239,7 @@ export function ScreenPolymorphicStudio({
             .filter(Boolean),
         },
       });
-      showToast('已保存页面规约');
+      showToast('已保存页面规约与叙事');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '保存规约失败');
     }
@@ -315,7 +363,7 @@ export function ScreenPolymorphicStudio({
               type="button"
               aria-pressed={mode === id}
               onClick={() => setMode(id)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
+              className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
                 mode === id
                   ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
                   : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -327,7 +375,13 @@ export function ScreenPolymorphicStudio({
           ))}
         </fieldset>
 
-        <Button variant="ghost" aria-label="关闭单屏五态聚焦台" onClick={onClose} className="h-8 w-8 p-0">
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="关闭单屏五态聚焦台"
+          onClick={onClose}
+          className="h-8.5 w-8.5 border border-[var(--border)] bg-[var(--panel-2)] p-0 text-[var(--text)] hover:bg-[var(--border)]"
+        >
           <X className="h-4 w-4" />
         </Button>
       </header>
@@ -336,22 +390,56 @@ export function ScreenPolymorphicStudio({
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left Stage */}
         <section className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--bg)] p-5 sm:p-7">
-          {/* 1. SPEC MODE */}
+          {/* 1. SPEC MODE (Hybrid Markdown + Structured Metadata) */}
           {mode === 'spec' && (
-            <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 shadow-[var(--shadow-sm)]">
-              <div className="flex items-center justify-between">
-                <h3 className="m-0 text-[14.5px] font-semibold text-[var(--text)]">页面规约与状态机</h3>
-                <Button
-                  variant="primary"
-                  disabled={patchScreen.isPending}
-                  onClick={() => void handleSaveSpec()}
-                  className="min-h-8 px-3 text-xs"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  保存规约
-                </Button>
+            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 shadow-[var(--shadow-sm)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="m-0 text-[14.5px] font-semibold text-[var(--text)]">页面规约与状态机</h3>
+                  {node.rev != null && node.rev > 0 && (
+                    <span className="font-mono text-[11px] text-[var(--muted)]">rev.{node.rev}</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="页面规约状态"
+                    value={specStatus}
+                    onChange={(e) => setSpecStatus(e.target.value as LifecycleStatus)}
+                    className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                  >
+                    <option value="draft">草稿 draft</option>
+                    <option value="proposed">待审 proposed</option>
+                    <option value="approved">已定稿 approved</option>
+                    <option value="archived">已归档 archived</option>
+                  </select>
+                  <Button
+                    variant="primary"
+                    disabled={patchScreen.isPending}
+                    onClick={() => void handleSaveSpec()}
+                    className="min-h-8 px-3 text-xs"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    保存规约
+                  </Button>
+                </div>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+              {/* Hybrid Markdown Narrative Editor */}
+              <label className="flex flex-col gap-1.5 text-[11.5px] font-medium text-[var(--text-2)]">
+                页面规约正文（Markdown · 交互规则、微文案、状态切换与边界条件）
+                <textarea
+                  name="spec-md"
+                  rows={6}
+                  value={specMd}
+                  onChange={(e) => setSpecMd(e.target.value)}
+                  placeholder={
+                    '记录这一屏的完整交互叙事、微文案、动效节奏、空态/错态降级策略以及给协作 Agent 的实现说明…'
+                  }
+                  className="resize-none rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-[12.5px] leading-relaxed text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-3">
                 <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-2">
                   页面标题
                   <input
@@ -398,34 +486,38 @@ export function ScreenPolymorphicStudio({
                 </label>
               </div>
               <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
-                核心用户目标与页面职责
+                核心用户目标与一句话摘要
                 <textarea
                   name="spec-goal"
-                  rows={3}
+                  rows={2}
                   value={specGoal}
                   onChange={(e) => setSpecGoal(e.target.value)}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text)]"
+                  className="resize-none rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text)]"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
-                关键信息区块（每行一个，自动映射为默认线框）
-                <textarea
-                  name="spec-blocks"
-                  rows={4}
-                  value={specBlocksText}
-                  onChange={(e) => setSpecBlocksText(e.target.value)}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text)]"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
-                页面状态机（逗号分隔，如 default, empty, loading, error）
-                <input
-                  name="spec-states"
-                  value={specStatesText}
-                  onChange={(e) => setSpecStatesText(e.target.value)}
-                  className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)]"
-                />
-              </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                  关键信息区块（每行一个）
+                  <textarea
+                    name="spec-blocks"
+                    rows={3}
+                    value={specBlocksText}
+                    onChange={(e) => setSpecBlocksText(e.target.value)}
+                    className="resize-none rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 text-xs text-[var(--text)]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                  页面状态机（逗号分隔）
+                  <textarea
+                    name="spec-states"
+                    rows={3}
+                    value={specStatesText}
+                    onChange={(e) => setSpecStatesText(e.target.value)}
+                    placeholder="default, empty, loading, error"
+                    className="resize-none rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-xs text-[var(--text)]"
+                  />
+                </label>
+              </div>
             </div>
           )}
 
@@ -551,34 +643,33 @@ export function ScreenPolymorphicStudio({
             </div>
           )}
 
-          {/* 3. VISUAL COMP MODE (with v1/v2 Compare Slider & Pinned Annotations) */}
+          {/* 3. VISUAL COMP MODE (Zero-Crop Darkroom Mat + Compare + Annotate) */}
           {mode === 'comp' && (
             <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {slots.length > 0 && (
                   <div className="inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5">
-                    {slots.map((s, idx) => (
-                      <button
-                        key={s.cell_key}
-                        type="button"
-                        onClick={() => {
-                          setSlotIdx(idx);
-                          setCompSubMode('view');
-                        }}
-                        className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
-                          idx === slotIdx
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                            : 'text-[var(--muted)] hover:text-[var(--text)]'
-                        }`}
-                      >
-                        {s.platform === 'mobile' ? (
-                          <Smartphone className="h-3 w-3" />
-                        ) : (
-                          <Monitor className="h-3 w-3" />
-                        )}
-                        {s.platform === 'mobile' ? '移动端' : '桌面端'}
-                      </button>
-                    ))}
+                    {slots.map((s, idx) => {
+                      const portrait = ['mobile', 'ios', 'android'].includes(s.platform.toLowerCase());
+                      return (
+                        <button
+                          key={s.cell_key}
+                          type="button"
+                          onClick={() => {
+                            setSlotIdx(idx);
+                            setCompSubMode('view');
+                          }}
+                          className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                            idx === slotIdx
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'text-[var(--muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          {portrait ? <Smartphone className="h-3 w-3" /> : <Monitor className="h-3 w-3" />}
+                          {portrait ? '移动端' : '桌面端'}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -586,7 +677,7 @@ export function ScreenPolymorphicStudio({
                   <button
                     type="button"
                     onClick={() => setCompSubMode('view')}
-                    className={`cursor-pointer rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                    className={`min-h-7.5 cursor-pointer rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
                       compSubMode === 'view'
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -598,7 +689,7 @@ export function ScreenPolymorphicStudio({
                     type="button"
                     disabled={!prevImg || !activeImg}
                     onClick={() => setCompSubMode('compare')}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                    className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
                       compSubMode === 'compare'
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -611,7 +702,7 @@ export function ScreenPolymorphicStudio({
                     type="button"
                     disabled={!activeRev?.run_id || !activeRev.artifact_id}
                     onClick={() => setCompSubMode('annotate')}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                    className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
                       compSubMode === 'annotate'
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -640,7 +731,7 @@ export function ScreenPolymorphicStudio({
                       右侧: v{activeRev?.version}
                     </span>
                   </div>
-                  <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel-2)] shadow-[var(--shadow-md)]">
+                  <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[#161513] shadow-[var(--shadow-md)]">
                     <img
                       src={activeImg}
                       alt={`v${activeRev?.version}`}
@@ -683,20 +774,20 @@ export function ScreenPolymorphicStudio({
                   />
                 </div>
               ) : (
-                <div className="flex items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-sm)]">
+                <div className="flex items-center justify-center rounded-2xl border border-[var(--border)] bg-[#161513] p-3 ring-1 ring-inset ring-black/10 shadow-[var(--shadow-sm)]">
                   <SmartImage
                     src={activeImg}
                     alt={`${node.title} v${activeRev?.version ?? 1}`}
-                    className={`max-h-[70vh] rounded-xl object-contain ${isPortraitSlot ? 'max-w-[380px]' : 'w-full'}`}
+                    className={`max-h-[70vh] rounded-lg object-contain ${isPortraitSlot ? 'max-w-[380px]' : 'w-full'}`}
                   />
                 </div>
               )}
             </div>
           )}
 
-          {/* 4. LIVE PROTOTYPE MODE (Interactive iframe + Optional Side-by-Side Comp Diff) */}
+          {/* 4. LIVE PROTOTYPE MODE (Scaled 1440x900 Desktop / 390x844 Mobile Sandbox) */}
           {mode === 'live' && (
-            <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-3">
+            <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <fieldset
@@ -706,19 +797,19 @@ export function ScreenPolymorphicStudio({
                     <button
                       type="button"
                       onClick={() => setLiveViewport('desktop')}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                      className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
                         liveViewport === 'desktop'
                           ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                           : 'text-[var(--muted)]'
                       }`}
                     >
                       <Monitor className="h-3 w-3" />
-                      桌面
+                      桌面 1440
                     </button>
                     <button
                       type="button"
                       onClick={() => setLiveViewport('mobile')}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                      className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
                         liveViewport === 'mobile'
                           ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                           : 'text-[var(--muted)]'
@@ -755,25 +846,56 @@ export function ScreenPolymorphicStudio({
               {liveHref ? (
                 <div className={liveSplit ? 'grid grid-cols-1 gap-4 xl:grid-cols-2' : 'flex justify-center'}>
                   {liveSplit && activeImg && (
-                    <div className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3">
-                      <span className="text-[11px] font-medium text-[var(--muted)]">设计视觉稿 (Comp)</span>
+                    <div className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border)] bg-[#161513] p-3">
+                      <span className="text-[11px] font-medium text-white/70">设计视觉稿 (Comp)</span>
                       <SmartImage
                         src={activeImg}
                         alt={node.title}
-                        className="max-h-[60vh] w-full rounded-xl object-contain"
+                        className="max-h-[60vh] w-full rounded-lg object-contain"
                       />
                     </div>
                   )}
                   <div
-                    className={`overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-[var(--shadow-md)] ${
-                      !liveSplit && liveViewport === 'mobile' ? 'w-[390px]' : 'w-full'
-                    }`}
+                    ref={liveBoxRef}
+                    className="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-[var(--border)] bg-[#161513] p-3"
                   >
-                    <iframe
-                      title={`${node.title} 活体交互`}
-                      src={liveHref}
-                      className="h-[64vh] w-full border-0"
-                    />
+                    {liveViewport === 'desktop' ? (
+                      <div
+                        style={{ width: desktopScaledW, height: desktopScaledH }}
+                        className="relative overflow-hidden rounded-xl border border-white/10 bg-white shadow-[var(--shadow-md)]"
+                      >
+                        <iframe
+                          key={`${liveHref}-studio-desktop`}
+                          title={`${node.title} 桌面活体交互`}
+                          src={liveHref}
+                          style={{
+                            width: DESKTOP_W,
+                            height: DESKTOP_H,
+                            transform: `scale(${desktopScale})`,
+                            transformOrigin: 'top left',
+                          }}
+                          className="border-0"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        style={{ width: mobileScaledW, height: mobileScaledH }}
+                        className="relative overflow-hidden rounded-[22px] border-2 border-white/15 bg-white shadow-[var(--shadow-md)]"
+                      >
+                        <iframe
+                          key={`${liveHref}-studio-mobile`}
+                          title={`${node.title} 移动端活体交互`}
+                          src={liveHref}
+                          style={{
+                            width: MOBILE_W,
+                            height: MOBILE_H,
+                            transform: `scale(${mobileScale})`,
+                            transformOrigin: 'top left',
+                          }}
+                          className="border-0"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -784,53 +906,154 @@ export function ScreenPolymorphicStudio({
             </div>
           )}
 
-          {/* 5. AUDIT MODE */}
+          {/* 5. AUDIT MODE (True Per-Route Findings or Unaudited Probe Guide) */}
           {mode === 'audit' && (
-            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]">
-                <h3 className="m-0 mb-3 text-[14px] font-semibold text-[var(--text)]">
-                  本屏体验与视觉还原证据
-                </h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
-                    <div className="text-[11px] text-[var(--muted)]">项目阻断缺陷 (P0/P1)</div>
-                    <div className="mt-1 font-mono text-2xl font-bold text-[var(--tone-emerald-text)]">
-                      {node.screen_audit?.hard_defects ?? 0}
-                    </div>
+            <div className="mx-auto flex w-full max-w-[780px] flex-col gap-4">
+              {!isAudited ? (
+                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] p-6 shadow-[var(--shadow-sm)]">
+                  <div className="flex items-center gap-2">
+                    <Terminal className="h-4 w-4 text-[var(--accent)]" />
+                    <h3 className="m-0 text-[14.5px] font-semibold text-[var(--text)]">
+                      该路由尚未执行活页探针
+                    </h3>
                   </div>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
-                    <div className="text-[11px] text-[var(--muted)]">探针建议项 (P2)</div>
-                    <div className="mt-1 font-mono text-2xl font-bold text-[var(--tone-amber-text)]">
-                      {node.screen_audit?.advisory_count ?? 0}
-                    </div>
+                  <p className="m-0 text-[12.5px] leading-relaxed text-[var(--text-2)]">
+                    为避免首页探针结果误克隆到未实测页面，工作台仅展示针对{' '}
+                    <code className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[11px]">
+                      {node.route || '/'}
+                    </code>{' '}
+                    路由真实执行的走查证据。运行下方命令后刷新即可聚合本屏明细：
+                  </p>
+                  <pre className="m-0 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--text)] select-all">
+                    {probeCmd}
+                  </pre>
+                  <div className="flex justify-end">
+                    <Button
+                      variant="ghost"
+                      onClick={() => void copyToClipboard(probeCmd, '已复制探针命令')}
+                      className="min-h-8 px-3 text-xs"
+                    >
+                      <ClipboardCopy className="h-3.5 w-3.5" />
+                      复制探针命令
+                    </Button>
                   </div>
                 </div>
-
-                {(node.screen_audit?.visual_diffs?.length ?? 0) > 0 && (
-                  <div className="mt-4 flex flex-col gap-2">
-                    <div className="text-[11px] font-semibold text-[var(--muted)]">Visual Diff 基准匹配</div>
-                    {node.screen_audit?.visual_diffs.map((c) => (
-                      <div
-                        key={c.binding_id}
-                        className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-xs"
-                      >
-                        <span className="font-medium text-[var(--text)]">{c.label || c.binding_id}</span>
-                        <span className="font-mono text-[11px] text-[var(--text-2)]">
-                          综合{' '}
-                          {c.overall_similarity != null ? `${Math.round(c.overall_similarity * 100)}%` : '—'}{' '}
-                          · 色板{' '}
-                          {c.palette_similarity != null ? `${Math.round(c.palette_similarity * 100)}%` : '—'}
-                        </span>
-                      </div>
-                    ))}
+              ) : (
+                <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="m-0 text-[14px] font-semibold text-[var(--text)]">
+                      本屏体验与视觉还原证据
+                    </h3>
+                    <span className="font-mono text-[11px] text-[var(--muted)]">路由 {node.route}</span>
                   </div>
-                )}
-              </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
+                      <div className="text-[11px] text-[var(--muted)]">阻断缺陷 (P0/P1)</div>
+                      <div
+                        className={`mt-1 font-mono text-2xl font-bold ${
+                          (screenAudit?.hard_defects ?? 0) > 0
+                            ? 'text-[var(--danger)]'
+                            : 'text-[var(--tone-emerald-text)]'
+                        }`}
+                      >
+                        {screenAudit?.hard_defects ?? 0}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
+                      <div className="text-[11px] text-[var(--muted)]">探针建议项 (P2)</div>
+                      <div className="mt-1 font-mono text-2xl font-bold text-[var(--tone-amber-text)]">
+                        {screenAudit?.advisory_count ?? 0}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Findings List */}
+                  <div className="flex flex-col gap-2">
+                    <div className="text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                      本屏探针发现明细 ({auditFindings.length})
+                    </div>
+                    {auditFindings.length === 0 ? (
+                      <div className="flex items-center gap-2 rounded-xl border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)]/20 px-3.5 py-3 text-xs text-[var(--tone-emerald-text)]">
+                        <CheckCircle2 className="h-4 w-4 flex-none" />
+                        <span>本屏实测探针无阻断缺陷与违规项，交互热区、溢出与可访问性状态良好。</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {auditFindings.map((f) => {
+                          const isHard = /p0|p1|error|critical|serious/i.test(f.severity);
+                          return (
+                            <div
+                              key={`${f.rule}:${f.severity}:${f.message}`}
+                              className="flex flex-col gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <AlertTriangle
+                                    className={`h-3.5 w-3.5 flex-none ${
+                                      isHard ? 'text-[var(--danger)]' : 'text-[var(--tone-amber-text)]'
+                                    }`}
+                                  />
+                                  <span className="truncate font-mono text-[11.5px] font-semibold text-[var(--text)]">
+                                    {f.rule}
+                                  </span>
+                                  {f.engine && (
+                                    <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.2 font-mono text-[9.5px] text-[var(--muted)]">
+                                      {f.engine}
+                                    </span>
+                                  )}
+                                </div>
+                                <span
+                                  className={`flex-none rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                    isHard
+                                      ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                                      : 'bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]'
+                                  }`}
+                                >
+                                  {f.severity}
+                                </span>
+                              </div>
+                              <p className="m-0 text-[12px] leading-relaxed text-[var(--text-2)]">
+                                {f.message}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {(screenAudit?.visual_diffs?.length ?? 0) > 0 && (
+                    <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+                      <div className="text-[11px] font-semibold text-[var(--muted)]">
+                        Visual Diff 基准匹配
+                      </div>
+                      {screenAudit?.visual_diffs.map((c) => (
+                        <div
+                          key={c.binding_id}
+                          className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-xs"
+                        >
+                          <span className="font-medium text-[var(--text)]">{c.label || c.binding_id}</span>
+                          <span className="font-mono text-[11px] text-[var(--text-2)]">
+                            综合{' '}
+                            {c.overall_similarity != null
+                              ? `${Math.round(c.overall_similarity * 100)}%`
+                              : '—'}{' '}
+                            · 色板{' '}
+                            {c.palette_similarity != null
+                              ? `${Math.round(c.palette_similarity * 100)}%`
+                              : '—'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </section>
 
-        {/* Right 320px Context Rail */}
+        {/* Right 340px Context Rail */}
         <aside className="flex w-full flex-none flex-col gap-5 overflow-y-auto border-t border-[var(--border)] bg-[var(--panel)] p-5 lg:w-[340px] lg:border-t-0 lg:border-l">
           {/* Flow Jumps */}
           {outgoingEdges.length > 0 && (
@@ -847,7 +1070,7 @@ export function ScreenPolymorphicStudio({
                       type="button"
                       disabled={!exists}
                       onClick={() => exists && onSelectScreen(edge.to_screen)}
-                      className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11.5px] text-[var(--text-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
+                      className="min-h-7.5 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11.5px] text-[var(--text-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
                     >
                       {edge.trigger || '前往'} → {edge.to_screen}
                     </button>
@@ -867,7 +1090,7 @@ export function ScreenPolymorphicStudio({
               <button
                 type="button"
                 onClick={() => setAssetPickerOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[var(--accent)] hover:underline"
+                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
               >
                 <Plus className="h-3 w-3" />
                 挑选绑定
@@ -880,8 +1103,12 @@ export function ScreenPolymorphicStudio({
                   className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2"
                 >
                   {a.thumb_url && (
-                    <div className="h-9 w-9 flex-none overflow-hidden rounded-lg bg-[var(--panel-2)]">
-                      <SmartImage src={a.thumb_url} alt={a.asset_id} className="h-full w-full object-cover" />
+                    <div className="h-9 w-9 flex-none overflow-hidden rounded-lg bg-[#161513]">
+                      <SmartImage
+                        src={a.thumb_url}
+                        alt={a.asset_id}
+                        className="h-full w-full object-contain"
+                      />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
@@ -952,7 +1179,7 @@ export function ScreenPolymorphicStudio({
                             variant="primary"
                             disabled={adoptMutation.isPending}
                             onClick={() => void handleAdopt(rev.revision_id)}
-                            className="min-h-7 px-2 text-[11px]"
+                            className="min-h-7.5 px-2 text-[11px]"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             采纳定稿
@@ -964,7 +1191,7 @@ export function ScreenPolymorphicStudio({
                             onClick={() => {
                               if (rev.run_id) openDetail(rev.run_id, rev.artifact_id || null);
                             }}
-                            className="min-h-7 px-2 text-[11px]"
+                            className="min-h-7.5 px-2 text-[11px]"
                           >
                             <ExternalLink className="h-3 w-3" />
                             原图
@@ -985,7 +1212,7 @@ export function ScreenPolymorphicStudio({
                                 showToast(err instanceof Error ? err.message : '复制失败');
                               }
                             }}
-                            className="min-h-7 px-2 text-[11px]"
+                            className="min-h-7.5 px-2 text-[11px]"
                           >
                             <ClipboardCopy className="h-3 w-3" />给 Agent
                           </Button>

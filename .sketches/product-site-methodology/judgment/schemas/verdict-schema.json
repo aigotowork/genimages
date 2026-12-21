@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-09/schema",
   "$id": "verdict-schema.json",
-  "title": "Product Taste & Judgment Verdict Report",
+  "title": "Product Taste & Judgment Verdict Report (v2)",
+  "description": "Do NOT hand-fill weighted_score or status; engine.py check-verdict computes them deterministically.",
   "type": "object",
   "required": [
     "schema_version",
@@ -10,6 +11,7 @@
     "archetypes",
     "expectation_id",
     "benchmark_refs",
+    "evidence_artifacts",
     "dimension_scores",
     "expectation_checks",
     "mediocrity_findings",
@@ -18,12 +20,23 @@
   ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "type": "integer", "const": 1 },
+    "schema_version": { "type": "integer", "const": 2 },
     "target": { "type": "string", "minLength": 2 },
     "mode": { "type": "string", "enum": ["audit", "teardown", "design"] },
     "archetypes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
     "expectation_id": { "type": ["string", "null"] },
     "benchmark_refs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "evidence_artifacts": {
+      "type": "object",
+      "required": ["url", "viewports", "screenshots", "interactive_checks"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "minLength": 4 },
+        "viewports": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "screenshots": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 3 } },
+        "interactive_checks": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 4 } }
+      }
+    },
     "dimension_scores": {
       "type": "array",
       "minItems": 8,
@@ -45,14 +58,27 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["clause", "kind", "passed", "evidence"],
+        "required": ["clause_id", "kind", "passed", "evidence"],
         "additionalProperties": false,
         "properties": {
-          "clause": { "type": "string", "minLength": 3 },
+          "clause_id": { "type": "string", "pattern": "^[A-Z0-9-]+$" },
+          "clause": { "type": "string" },
           "kind": { "type": "string", "enum": ["must_have", "hard_taboo"] },
           "passed": { "type": "boolean" },
           "evidence": { "type": "string", "minLength": 8 }
         }
+      }
+    },
+    "teardown_synthesis": {
+      "description": "Required when mode == 'teardown'.",
+      "type": "object",
+      "required": ["top_dimensions", "core_techniques", "intentional_tradeoffs", "intentional_deviations"],
+      "additionalProperties": false,
+      "properties": {
+        "top_dimensions": { "type": "array", "minItems": 1, "items": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] } },
+        "core_techniques": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 8 } },
+        "intentional_tradeoffs": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 8 } },
+        "intentional_deviations": { "type": "array", "items": { "type": "string", "minLength": 4 } }
       }
     },
     "mediocrity_findings": {
@@ -65,7 +91,7 @@
           "dimension": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] },
           "symptom": { "type": "string", "minLength": 6 },
           "evidence": { "type": "string", "minLength": 10 },
-          "upgrade_ref": { "type": "string" }
+          "upgrade_ref": { "type": "string", "pattern": "^(AP|UP)-[A-Z0-9-]+$" }
         }
       }
     },
@@ -79,22 +105,32 @@
           "current_expression": { "type": "string", "minLength": 4 },
           "upgraded_expression": { "type": "string", "minLength": 6 },
           "impact": { "type": "string", "enum": ["high", "medium", "low"] },
-          "pattern_id": { "type": "string" }
+          "pattern_id": { "type": "string", "pattern": "^(AP|UP)-[A-Z0-9-]+$" }
         }
       }
     },
     "ledger_proposals": {
+      "description": "Directly ingestible into ledgers/proposals.jsonl via engine.py ingest-proposals.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["kind", "id", "title", "archetypes", "rationale"],
+        "required": ["kind", "id", "title", "archetypes", "dimensions", "severity_or_impact", "source"],
         "additionalProperties": false,
         "properties": {
           "kind": { "type": "string", "enum": ["anti-pattern", "upgrade-pattern"] },
           "id": { "type": "string", "pattern": "^(AP|UP)-[A-Z0-9-]+$" },
           "title": { "type": "string", "minLength": 3 },
           "archetypes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-          "rationale": { "type": "string", "minLength": 8 }
+          "dimensions": { "type": "array", "minItems": 1, "items": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] } },
+          "severity_or_impact": { "type": "string", "enum": ["high", "medium", "low"] },
+          "source": { "type": "string", "minLength": 2 },
+          "observable_signal": { "type": "string" },
+          "root_cause": { "type": "string" },
+          "fix_direction": { "type": "string" },
+          "mediocre_default": { "type": "string" },
+          "upgraded_expression": { "type": "string" },
+          "why_better": { "type": "string" },
+          "avoid_when": { "type": "string" }
         }
       }
     }

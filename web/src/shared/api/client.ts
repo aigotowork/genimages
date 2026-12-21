@@ -21,6 +21,9 @@ import type {
   CatalogWorldsResponse,
   ConceptSpace,
   ConceptWorld,
+  CreateProductDecisionPayload,
+  CreateProductProposalPayload,
+  CreateProductThreadPayload,
   DesignSystemSpec,
   DesignTokensExport,
   ExternalReference,
@@ -33,6 +36,7 @@ import type {
   ProductProjectListResponse,
   ProductProjectSnapshot,
   ProductWorkspaceSnapshot,
+  ReplyProductThreadPayload,
   ResourceCatalogResponse,
   RunAnnotateResponse,
   ScreenNodePatchPayload,
@@ -41,6 +45,7 @@ import type {
   SuitePlan,
   SuitePlanPayload,
   TagGovernanceResponse,
+  ToggleProductThreadPayload,
   TokenExportFormat,
   VisualBindingPayload,
   VisualContract,
@@ -413,6 +418,7 @@ export function fetchProductProjects(): Promise<ProductProjectListResponse> {
 export function createProductProject(payload: {
   title: string;
   tagline?: string;
+  concept_md?: string;
   id?: string;
   visual_group?: string;
   live_base_url?: string;
@@ -473,6 +479,81 @@ export function patchProductScreen(
       method: 'PATCH',
       body: JSON.stringify(payload),
     },
+  );
+}
+
+export function createProductThread(
+  projectId: string,
+  payload: CreateProductThreadPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/threads`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replyProductThread(
+  projectId: string,
+  threadId: string,
+  payload: ReplyProductThreadPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/threads/${encodeURIComponent(threadId)}/messages`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function toggleProductThread(
+  projectId: string,
+  threadId: string,
+  payload: ToggleProductThreadPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/threads/${encodeURIComponent(threadId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function createProductDecision(
+  projectId: string,
+  payload: CreateProductDecisionPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/decisions`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createProductProposal(
+  projectId: string,
+  payload: CreateProductProposalPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/proposals`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function applyProductProposal(projectId: string, proposalId: string): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/proposals/${encodeURIComponent(proposalId)}/apply`,
+    { method: 'POST' },
+  );
+}
+
+export function rejectProductProposal(
+  projectId: string,
+  proposalId: string,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/proposals/${encodeURIComponent(proposalId)}/reject`,
+    { method: 'POST' },
   );
 }
 

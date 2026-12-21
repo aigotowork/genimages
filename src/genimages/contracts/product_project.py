@@ -1,21 +1,30 @@
-"""Product-centric domain contracts for the V3.2 Product Design Workbench (ADR-015).
+"""Product-centric domain contracts for the V4 Unified Product Design Workbench (ADR-015 / ADR-016).
 
-Defines `ProductProject` as an independent aggregate root (decoupled from image
-generation Groups) spanning the 4 design convergence stages:
-  1. ConceptSpace (vision, personas, moodboard references)
-  2. FlowGraph (positioned ScreenNodes with specs/wireframes + typed FlowEdges)
+Defines `ProductProject` as the single aggregate root spanning the 4 design convergence stages
+plus first-class Human-Agent collaboration primitives:
+  1. ConceptSpace (hybrid Markdown body_md + vision, personas, moodboard, lifecycle)
+  2. FlowGraph (positioned ScreenNodes with spec_md/wireframes/lifecycle + typed FlowEdges)
   3. DesignSystemLink & ComponentSpecs (tokens, visual system, components)
   4. Verification / Live Prototype link (live_base_url + walkthrough evidence)
+  5. Collaboration (CollabThread, DesignDecision, AgentProposal)
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from .collab import (
+    VALID_LIFECYCLE_STATUSES,
+    AgentProposal,
+    CollabThread,
+    DesignDecision,
+)
 from .product_workbench import (
     Persona,
     ProductBrief,
@@ -33,6 +42,11 @@ _SLUG_RE = re.compile(r"[^a-z0-9-]+")
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _short_sha256(payload: Any) -> str:
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:12]
 
 
 def _clean_list(items: Any) -> list[str]:
@@ -112,8 +126,9 @@ class MoodboardItem:
 
 @dataclass
 class ConceptSpace:
-    """Stage 1: Product vision, audience, personas, and curated visual moodboard."""
+    """Stage 1: Hybrid Markdown narrative + structured vision, personas, moodboard, and lifecycle."""
 
+    body_md: str = ""
     vision: str = ""
     value_proposition: str = ""
     audience: str = ""
@@ -121,9 +136,37 @@ class ConceptSpace:
     anti_goals: list[str] = field(default_factory=list)
     personas: list[Persona] = field(default_factory=list)
     moodboard: list[MoodboardItem] = field(default_factory=list)
+    status: str = "draft"
+    rev: int = 1
+    content_hash: str = ""
     updated_at: str = field(default_factory=_now_iso)
 
+    def compute_hash(self) -> str:
+        return _short_sha256(
+            {
+                "body_md": self.body_md,
+                "vision": self.vision,
+                "value_proposition": self.value_proposition,
+                "audience": self.audience,
+                "experience_principles": list(self.experience_principles),
+                "anti_goals": list(self.anti_goals),
+                "personas": [p.to_dict() for p in self.personas],
+                "moodboard": [m.to_dict() for m in self.moodboard],
+            }
+        )
+
+    def refresh_hash(self, *, bump_rev: bool = False) -> str:
+        new_hash = self.compute_hash()
+        if bump_rev and self.content_hash and new_hash != self.content_hash:
+            self.rev += 1
+        self.content_hash = new_hash
+        return new_hash
+
     def validate(self) -> None:
+        if self.status not in VALID_LIFECYCLE_STATUSES:
+            raise ValueError(f"无效的 ConceptSpace.status: {self.status}")
+        if self.rev < 1:
+            raise ValueError(f"ConceptSpace.rev 必须 >= 1，收到：{self.rev}")
         for p in self.personas:
             p.validate()
         for m in self.moodboard:
@@ -140,7 +183,9 @@ class ConceptSpace:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        chash = self.content_hash or self.compute_hash()
         return {
+            "body_md": self.body_md,
             "vision": self.vision,
             "value_proposition": self.value_proposition,
             "audience": self.audience,
@@ -148,13 +193,18 @@ class ConceptSpace:
             "anti_goals": list(self.anti_goals),
             "personas": [p.to_dict() for p in self.personas],
             "moodboard": [m.to_dict() for m in self.moodboard],
+            "status": self.status,
+            "rev": self.rev,
+            "content_hash": chash,
             "updated_at": self.updated_at,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None, *, lenient: bool = False) -> "ConceptSpace":
         if not isinstance(data, dict) or not data:
-            return cls()
+            c = cls()
+            c.content_hash = c.compute_hash()
+            return c
         raw_personas = data.get("personas") or []
         personas: list[Persona] = []
         for p in raw_personas:
@@ -175,7 +225,14 @@ class ConceptSpace:
             if lenient and not str(m.get("title") or "").strip():
                 continue
             moodboard.append(MoodboardItem.from_dict(m, lenient=lenient))
+        status = str(data.get("status") or "draft").strip().lower()
+        if lenient and status not in VALID_LIFECYCLE_STATUSES:
+            status = "draft"
+        rev = int(data.get("rev") or 1)
+        if lenient and rev < 1:
+            rev = 1
         c = cls(
+            body_md=str(data.get("body_md") or ""),
             vision=str(data.get("vision") or "").strip(),
             value_proposition=str(data.get("value_proposition") or "").strip(),
             audience=str(data.get("audience") or "").strip(),
@@ -183,8 +240,13 @@ class ConceptSpace:
             anti_goals=_clean_list(data.get("anti_goals")),
             personas=personas,
             moodboard=moodboard,
+            status=status,
+            rev=rev,
+            content_hash=str(data.get("content_hash") or "").strip(),
             updated_at=str(data.get("updated_at") or _now_iso()),
         )
+        if not c.content_hash:
+            c.content_hash = c.compute_hash()
         if not lenient:
             c.validate()
         return c
@@ -246,6 +308,10 @@ class ScreenNode:
     y: float = 0.0
     summary: str = ""
     user_goal: str = ""
+    spec_md: str = ""
+    status: str = "draft"
+    rev: int = 1
+    content_hash: str = ""
     ux_scene_id: str = ""
     platforms: list[str] = field(default_factory=lambda: ["web"])
     states: list[str] = field(default_factory=lambda: ["default"])
@@ -255,6 +321,30 @@ class ScreenNode:
     bound_assets: list[ResourceRef] = field(default_factory=list)
     bound_components: list[ResourceRef] = field(default_factory=list)
 
+    def compute_hash(self) -> str:
+        return _short_sha256(
+            {
+                "screen_id": self.screen_id,
+                "title": self.title,
+                "route": self.route,
+                "role": self.role,
+                "summary": self.summary,
+                "user_goal": self.user_goal,
+                "spec_md": self.spec_md,
+                "platforms": list(self.platforms),
+                "states": list(self.states),
+                "key_blocks": list(self.key_blocks),
+                "wireframe": [wb.to_dict() for wb in self.wireframe],
+            }
+        )
+
+    def refresh_hash(self, *, bump_rev: bool = False) -> str:
+        new_hash = self.compute_hash()
+        if bump_rev and self.content_hash and new_hash != self.content_hash:
+            self.rev += 1
+        self.content_hash = new_hash
+        return new_hash
+
     def validate(self) -> None:
         if not self.screen_id.strip():
             raise ValueError("ScreenNode.screen_id 不能为空")
@@ -262,6 +352,10 @@ class ScreenNode:
             raise ValueError("ScreenNode.title 不能为空")
         if self.role not in VALID_SCREEN_ROLES:
             raise ValueError(f"无效的 ScreenNode.role: {self.role}")
+        if self.status not in VALID_LIFECYCLE_STATUSES:
+            raise ValueError(f"无效的 ScreenNode.status: {self.status}")
+        if self.rev < 1:
+            raise ValueError(f"ScreenNode.rev 必须 >= 1，收到：{self.rev}")
         for wb in self.wireframe:
             wb.validate()
 
@@ -271,6 +365,7 @@ class ScreenNode:
         return derive_default_wireframe(self.screen_id, self.key_blocks, title=self.title), False
 
     def to_dict(self) -> dict[str, Any]:
+        chash = self.content_hash or self.compute_hash()
         return {
             "screen_id": self.screen_id,
             "title": self.title,
@@ -280,6 +375,10 @@ class ScreenNode:
             "y": round(float(self.y), 1),
             "summary": self.summary,
             "user_goal": self.user_goal,
+            "spec_md": self.spec_md,
+            "status": self.status,
+            "rev": self.rev,
+            "content_hash": chash,
             "ux_scene_id": self.ux_scene_id,
             "platforms": list(self.platforms),
             "states": list(self.states),
@@ -297,6 +396,12 @@ class ScreenNode:
         role = str(data.get("role") or "companion").strip().lower()
         if lenient and role not in VALID_SCREEN_ROLES:
             role = "companion"
+        status = str(data.get("status") or "draft").strip().lower()
+        if lenient and status not in VALID_LIFECYCLE_STATUSES:
+            status = "draft"
+        rev = int(data.get("rev") or 1)
+        if lenient and rev < 1:
+            rev = 1
         raw_wf = data.get("wireframe") or data.get("wireframe_blocks") or []
         wf: list[WireframeBlock] = []
         for item in raw_wf:
@@ -313,6 +418,10 @@ class ScreenNode:
             y=float(data.get("y") or 0.0),
             summary=str(data.get("summary") or "").strip(),
             user_goal=str(data.get("user_goal") or "").strip(),
+            spec_md=str(data.get("spec_md") or ""),
+            status=status,
+            rev=rev,
+            content_hash=str(data.get("content_hash") or "").strip(),
             ux_scene_id=str(data.get("ux_scene_id") or "").strip(),
             platforms=_clean_list(data.get("platforms")) or ["web"],
             states=_clean_list(data.get("states")) or ["default"],
@@ -322,6 +431,8 @@ class ScreenNode:
             bound_assets=_parse_resource_refs(data.get("bound_assets")),
             bound_components=_parse_resource_refs(data.get("bound_components")),
         )
+        if not node.content_hash:
+            node.content_hash = node.compute_hash()
         if not lenient:
             node.validate()
         return node
@@ -394,7 +505,7 @@ class ComponentSpec:
 
 @dataclass
 class ProductProject:
-    """Independent V3.2 product design aggregate root."""
+    """Unified V4 product design aggregate root."""
 
     id: str
     title: str
@@ -406,6 +517,9 @@ class ProductProject:
     nodes: list[ScreenNode] = field(default_factory=list)
     edges: list[FlowEdge] = field(default_factory=list)
     components: list[ComponentSpec] = field(default_factory=list)
+    threads: list[CollabThread] = field(default_factory=list)
+    decisions: list[DesignDecision] = field(default_factory=list)
+    proposals: list[AgentProposal] = field(default_factory=list)
     created_at: str = field(default_factory=_now_iso)
     updated_at: str = field(default_factory=_now_iso)
 
@@ -425,6 +539,12 @@ class ProductProject:
             seen_ids.add(n.screen_id)
         for e in self.edges:
             e.validate()
+        for t in self.threads:
+            t.validate()
+        for d in self.decisions:
+            d.validate()
+        for p in self.proposals:
+            p.validate()
 
     def get_node(self, screen_id: str) -> ScreenNode | None:
         target = screen_id.strip().lower()
@@ -433,9 +553,184 @@ class ProductProject:
                 return n
         return None
 
+    def get_thread(self, thread_id: str) -> CollabThread | None:
+        target = thread_id.strip()
+        for t in self.threads:
+            if t.thread_id == target:
+                return t
+        return None
+
+    def get_proposal(self, proposal_id: str) -> AgentProposal | None:
+        target = proposal_id.strip()
+        for p in self.proposals:
+            if p.proposal_id == target:
+                return p
+        return None
+
+    def apply_flow_patch(self, body: dict[str, Any]) -> None:
+        """Apply a full or targeted flow patch (nodes, edges, positions, add/remove)."""
+        if "nodes" in body:
+            raw_nodes = body.get("nodes")
+            if not isinstance(raw_nodes, list):
+                raise ValueError("nodes 必须是数组")
+            self.nodes = [ScreenNode.from_dict(n, lenient=False) for n in raw_nodes]
+        if "edges" in body:
+            raw_edges = body.get("edges")
+            if not isinstance(raw_edges, list):
+                raise ValueError("edges 必须是数组")
+            self.edges = [FlowEdge.from_dict(e, lenient=False) for e in raw_edges]
+        if isinstance(body.get("node_positions"), dict):
+            pos_map = body["node_positions"]
+            for node in self.nodes:
+                if node.screen_id in pos_map and isinstance(pos_map[node.screen_id], dict):
+                    pt = pos_map[node.screen_id]
+                    if "x" in pt:
+                        node.x = float(pt["x"])
+                    if "y" in pt:
+                        node.y = float(pt["y"])
+        if isinstance(body.get("add_node"), dict):
+            new_node = ScreenNode.from_dict(body["add_node"], lenient=False)
+            if self.get_node(new_node.screen_id) is not None:
+                raise ValueError(f"页面已存在：{new_node.screen_id}")
+            self.nodes.append(new_node)
+        if body.get("remove_node_id"):
+            rid = str(body["remove_node_id"]).strip().lower()
+            self.nodes = [n for n in self.nodes if n.screen_id != rid]
+            self.edges = [e for e in self.edges if e.from_screen != rid and e.to_screen != rid]
+        if isinstance(body.get("add_edge"), dict):
+            new_edge = FlowEdge.from_dict(body["add_edge"], lenient=False)
+            self.edges.append(new_edge)
+        if body.get("remove_edge_id"):
+            eid = str(body["remove_edge_id"]).strip()
+            self.edges = [e for e in self.edges if e.edge_id != eid]
+
+    def apply_screen_patch(self, screen_id: str, body: dict[str, Any]) -> ScreenNode:
+        """Apply targeted updates to an existing ScreenNode and refresh its rev/hash."""
+        node = self.get_node(screen_id)
+        if node is None:
+            raise FileNotFoundError(f"产品 {self.id} 中未找到页面：{screen_id}")
+        if "title" in body:
+            t = str(body.get("title") or "").strip()
+            if not t:
+                raise ValueError("页面标题不能为空")
+            node.title = t
+        if "route" in body:
+            node.route = str(body.get("route") or "/").strip() or "/"
+        if "role" in body:
+            node.role = str(body.get("role") or "companion").strip().lower()
+        if "summary" in body:
+            node.summary = str(body.get("summary") or "").strip()
+        if "user_goal" in body:
+            node.user_goal = str(body.get("user_goal") or "").strip()
+        if "spec_md" in body:
+            node.spec_md = str(body.get("spec_md") or "")
+        if "status" in body:
+            node.status = str(body.get("status") or "draft").strip().lower()
+        if "ux_scene_id" in body:
+            node.ux_scene_id = str(body.get("ux_scene_id") or "").strip()
+        if "live_path" in body:
+            node.live_path = str(body.get("live_path") or "").strip()
+        if "platforms" in body and isinstance(body["platforms"], list):
+            node.platforms = _clean_list(body["platforms"]) or ["web"]
+        if "states" in body and isinstance(body["states"], list):
+            node.states = _clean_list(body["states"]) or ["default"]
+        if "key_blocks" in body and isinstance(body["key_blocks"], list):
+            node.key_blocks = _clean_list(body["key_blocks"])
+        if "wireframe" in body or "wireframe_blocks" in body:
+            raw_wf = body.get("wireframe") if "wireframe" in body else body.get("wireframe_blocks")
+            if not isinstance(raw_wf, list):
+                raise ValueError("wireframe 必须是数组")
+            node.wireframe = [WireframeBlock.from_dict(item, lenient=False) for item in raw_wf]
+        if "bound_assets" in body:
+            node.bound_assets = _parse_resource_refs(body.get("bound_assets"))
+        if "bound_components" in body:
+            node.bound_components = _parse_resource_refs(body.get("bound_components"))
+        node.refresh_hash(bump_rev=True)
+        node.validate()
+        return node
+
+    def apply_meta_patch(self, body: dict[str, Any]) -> None:
+        """Apply targeted updates to product metadata and components."""
+        if "title" in body:
+            t = str(body.get("title") or "").strip()
+            if not t:
+                raise ValueError("产品名称 title 不能为空")
+            self.title = t
+        if "tagline" in body:
+            self.tagline = str(body.get("tagline") or "").strip()
+        if "visual_group" in body:
+            self.visual_group = str(body.get("visual_group") or "").strip()
+        if "live_base_url" in body:
+            raw_url = str(body.get("live_base_url") or "").strip()
+            if raw_url:
+                validate_safe_url(raw_url, field_name="live_base_url", allow_local_media=False)
+            self.live_base_url = raw_url
+        if "ux_scene_graph_path" in body:
+            self.ux_scene_graph_path = str(body.get("ux_scene_graph_path") or "").strip()
+        if "components" in body:
+            raw_comps = body.get("components")
+            if not isinstance(raw_comps, list):
+                raise ValueError("components 必须是数组")
+            self.components = [ComponentSpec.from_dict(c) for c in raw_comps if isinstance(c, dict)]
+
+    def apply_concept_patch(self, body: dict[str, Any], *, merge: bool = False) -> ConceptSpace:
+        """Replace or merge ConceptSpace, refreshing rev & content_hash."""
+        prev_hash = self.concept.content_hash or self.concept.compute_hash()
+        prev_rev = self.concept.rev
+        if merge:
+            merged = {**self.concept.to_dict(), **body}
+            merged.pop("content_hash", None)
+            concept = ConceptSpace.from_dict(merged, lenient=False)
+        else:
+            payload = dict(body)
+            payload.pop("content_hash", None)
+            concept = ConceptSpace.from_dict(payload, lenient=False)
+        concept.rev = prev_rev + 1 if concept.compute_hash() != prev_hash else prev_rev
+        concept.content_hash = concept.compute_hash()
+        concept.updated_at = _now_iso()
+        self.concept = concept
+        return concept
+
+    def apply_proposal(self, proposal_id: str) -> AgentProposal:
+        """Adopt an AgentProposal, executing its patch_payload atomically on this aggregate."""
+        prop = self.get_proposal(proposal_id)
+        if prop is None:
+            raise FileNotFoundError(f"未找到提案：{proposal_id}")
+        if prop.status != "pending":
+            raise ValueError(f"提案 {proposal_id} 当前状态为 {prop.status}，无法重复采纳")
+        payload = prop.patch_payload
+        if prop.patch_type == "concept":
+            self.apply_concept_patch(payload, merge=True)
+        elif prop.patch_type == "flow":
+            self.apply_flow_patch(payload)
+        elif prop.patch_type == "screen":
+            sid = str(payload.get("screen_id") or "").strip().lower()
+            if not sid:
+                raise ValueError("screen 类型提案的 patch_payload 必须包含 screen_id")
+            self.apply_screen_patch(sid, payload)
+        elif prop.patch_type == "meta":
+            self.apply_meta_patch(payload)
+        else:
+            raise ValueError(f"不支持的 patch_type: {prop.patch_type}")
+        prop.status = "applied"
+        prop.resolved_at = _now_iso()
+        self.validate()
+        return prop
+
+    def reject_proposal(self, proposal_id: str) -> AgentProposal:
+        """Reject a pending AgentProposal."""
+        prop = self.get_proposal(proposal_id)
+        if prop is None:
+            raise FileNotFoundError(f"未找到提案：{proposal_id}")
+        if prop.status != "pending":
+            raise ValueError(f"提案 {proposal_id} 当前状态为 {prop.status}，无法驳回")
+        prop.status = "rejected"
+        prop.resolved_at = _now_iso()
+        return prop
+
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema_version": "3.2",
+            "schema_version": "4.0",
             "id": self.id,
             "title": self.title,
             "tagline": self.tagline,
@@ -448,6 +743,11 @@ class ProductProject:
                 "edges": [e.to_dict() for e in self.edges],
             },
             "components": [c.to_dict() for c in self.components],
+            "collab": {
+                "threads": [t.to_dict() for t in self.threads],
+                "decisions": [d.to_dict() for d in self.decisions],
+                "proposals": [p.to_dict() for p in self.proposals],
+            },
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -457,6 +757,22 @@ class ProductProject:
         flow_raw = data.get("flow") if isinstance(data.get("flow"), dict) else {}
         raw_nodes = flow_raw.get("nodes") if isinstance(flow_raw.get("nodes"), list) else (data.get("nodes") or [])
         raw_edges = flow_raw.get("edges") if isinstance(flow_raw.get("edges"), list) else (data.get("edges") or [])
+        collab_raw = data.get("collab") if isinstance(data.get("collab"), dict) else {}
+        raw_threads = (
+            collab_raw.get("threads")
+            if isinstance(collab_raw.get("threads"), list)
+            else (data.get("threads") or [])
+        )
+        raw_decisions = (
+            collab_raw.get("decisions")
+            if isinstance(collab_raw.get("decisions"), list)
+            else (data.get("decisions") or [])
+        )
+        raw_proposals = (
+            collab_raw.get("proposals")
+            if isinstance(collab_raw.get("proposals"), list)
+            else (data.get("proposals") or [])
+        )
         title = str(data.get("title") or data.get("id") or "").strip()
         pid = slugify_product_id(str(data.get("id") or title))
         proj = cls(
@@ -470,6 +786,9 @@ class ProductProject:
             nodes=[ScreenNode.from_dict(n, lenient=lenient) for n in raw_nodes if isinstance(n, dict)],
             edges=[FlowEdge.from_dict(e, lenient=lenient) for e in raw_edges if isinstance(e, dict)],
             components=[ComponentSpec.from_dict(c) for c in (data.get("components") or []) if isinstance(c, dict)],
+            threads=[CollabThread.from_dict(t, lenient=lenient) for t in raw_threads if isinstance(t, dict)],
+            decisions=[DesignDecision.from_dict(d, lenient=lenient) for d in raw_decisions if isinstance(d, dict)],
+            proposals=[AgentProposal.from_dict(p, lenient=lenient) for p in raw_proposals if isinstance(p, dict)],
             created_at=str(data.get("created_at") or _now_iso()),
             updated_at=str(data.get("updated_at") or _now_iso()),
         )
