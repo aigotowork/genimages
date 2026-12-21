@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "name": "product-site-playbook",
+  "version": "0.4.0",
+  "scope": "internal-only",
+  "charter": "00-principles-and-antipatterns.md",
+  "taste_judgment_charter": "judgment/charter.md",
+  "architecture": "ARCHITECTURE.md",
+  "reference_architecture": "patterns/REFERENCE-ARCHITECTURE.md",
+  "pattern_catalog": "patterns/catalog.json",
+  "execution_protocol": {
+    "clean_room_per_stage": true,
+    "step0_method_calibration": true,
+    "step0_max_lines": 25
+  },
+  "tools": {
+    "judgment_engine": "judgment/engine.py",
+    "pattern_query": "patterns/validate_catalog.py",
+    "specimen_store": "scripts/specimen_store.py",
+    "specimen_capture": "scripts/capture_specimen.mjs",
+    "specimen_workbench": "scripts/serve_workbench.py",
+    "gate_check": "scripts/gate_check.py",
+    "style_atlas": "genimages",
+    "ux_walkthrough": "ui-ux-walkthrough"
+  },
+  "auxiliary_agents": [
+    {
+      "id": "specimen-teardown",
+      "agent": "specimen-teardown-agent",
+      "handbook": "stages/specimen-teardown-agent.md",
+      "inputs": ["patterns/specimens/<slug>/capture/", "patterns/specimens/teardown-template.md", "patterns/catalog.json"],
+      "outputs": ["patterns/specimens/<slug>/teardown.md", "patterns/specimens/<slug>/curation.json"]
+    }
+  ],
+  "stages": [
+    {
+      "id": "stage-1",
+      "agent": "positioning-strategist",
+      "handbook": "stages/01-positioning-strategist.md",
+      "context_firewall": {
+        "allowed": ["product-repo", "real-capabilities", "competitive-alternatives"],
+        "forbidden": ["page-layout-proposals", "visual-mockups", "css-or-animation-ideas"]
+      },
+      "inputs": ["product-repo", "real-capabilities", "competitive-alternatives"],
+      "outputs": ["01-product-truth.md"],
+      "nested_tools": ["scripts/gate_check.py"],
+      "gate": "Gate 1: 5s plain positioning, non-strawman alternatives, Only-We differentiators, zero L2/L3 leak in hero/value claims"
+    },
+    {
+      "id": "stage-2",
+      "agent": "narrative-copywriter",
+      "handbook": "stages/02-narrative-copywriter.md",
+      "context_firewall": {
+        "allowed": ["01-product-truth.md", "references/no-ai-tells.md", "references/screen-simplification.md"],
+        "forbidden": ["raw-source-code", "stage-1-research-transcript", "internal-architecture-notes"]
+      },
+      "inputs": ["01-product-truth.md", "references/no-ai-tells.md", "references/screen-simplification.md"],
+      "outputs": ["02-copy-wireframe.md"],
+      "nested_tools": ["scripts/gate_check.py"],
+      "gate": "Gate 2 & 3: single claim per section, Claim>Contrast>Example, static-first, No-AI-Tells clean, Strip-Test passed"
+    },
+    {
+      "id": "stage-3",
+      "agent": "visual-director",
+      "handbook": "stages/03-visual-director.md",
+      "context_firewall": {
+        "allowed": ["02-copy-wireframe.md", "patterns/catalog.json", "patterns/REFERENCE-ARCHITECTURE.md", "patterns/specimens/"],
+        "forbidden": ["stage-1-transcript", "stage-2-drafting-debates"]
+      },
+      "inputs": ["02-copy-wireframe.md", "patterns/catalog.json", "patterns/specimens/"],
+      "outputs": ["03-visual-handoff.md", ".pm/ux-scene-graph.yaml", "visual-assets-and-real-proof"],
+      "nested_tools": ["patterns/validate_catalog.py", "scripts/specimen_store.py", "genimages", "ui-ux-walkthrough:lint"],
+      "gate": "Gate 4: visual does not swallow claims, real proof unfabricated, 390px fold verified, ux.py lint 0 errors"
+    },
+    {
+      "id": "stage-4",
+      "agent": "frontend-craftsman",
+      "handbook": "stages/04-frontend-craftsman.md",
+      "context_firewall": {
+        "allowed": ["02-copy-wireframe.md", "03-visual-handoff.md", ".pm/ux-scene-graph.yaml", "patterns/primitives/README.md"],
+        "forbidden": ["stage-1-2-3-discussion-history"]
+      },
+      "inputs": ["02-copy-wireframe.md", "03-visual-handoff.md", ".pm/ux-scene-graph.yaml"],
+      "outputs": ["site-source", "preview-url", "04-build-receipt.md"],
+      "nested_tools": ["ui-ux-walkthrough:probe", "playwright"],
+      "gate": "Gate 5: typecheck+contracts+build green, static & live probe 0 hard defects, dual-viewport captures verified"
+    },
+    {
+      "id": "stage-5",
+      "agent": "blind-auditor",
+      "handbook": "stages/05-blind-auditor.md",
+      "isolation": "strict-clean-room-no-source",
+      "context_firewall": {
+        "allowed": ["preview-url", "public-docs-only"],
+        "forbidden": ["source-code", "01-product-truth.md", "02-copy-wireframe.md", "03-visual-handoff.md", "prior-audit-history"]
+      },
+      "tracks": ["5A-cognitive-conversion", "5B-ux-engineering"],
+      "inputs": ["preview-url", "public-docs-only"],
+      "outputs": ["05-audit-report.md"],
+      "nested_tools": ["ui-ux-walkthrough", "references/screen-simplification.md"],
+      "gate": "Ship Gate: Track 5A P0/P1=0 AND Track 5B P0/P1=0 (Orchestrator runs post-audit catalog feedback via validate_catalog.py)"
+    },
+    {
+      "id": "stage-6",
+      "agent": "release-operator",
+      "handbook": "stages/06-release-operator.md",
+      "context_firewall": {
+        "allowed": ["clean-candidate-commit", "05-audit-report.md"],
+        "forbidden": ["uncommitted-unrelated-worktree-changes"]
+      },
+      "inputs": ["clean-candidate-commit", "05-audit-report.md"],
+      "outputs": ["public-commit-sha", "deployment-version", "live-verification-receipt"],
+      "nested_tools": ["git-archive", "wrangler"],
+      "gate": "Live Gate: clean archive matches candidate, live bilingual site & discovery files verified"
+    }
+  ],
+  "rollback_routing": {
+    "positioning_or_category_unclear": "stage-1",
+    "narrative_case_swallows_claim_or_ai_tells": "stage-2",
+    "visual_template_slop_or_fake_proof": "stage-3",
+    "layout_overflow_a11y_or_runtime_bug": "stage-4"
+  }
+}

@@ -7,7 +7,6 @@ import { useUiStore } from '@/shared/store/uiStore';
 import { Menu, MenuDivider, MenuItem } from '@/shared/ui/Menu';
 import {
   Archive,
-  Boxes,
   CheckCircle2,
   Circle,
   Compass,
@@ -326,12 +325,6 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
                 icon={<Compass className="h-3.5 w-3.5 text-[var(--accent)]" />}
                 label="美学图谱"
                 onClick={() => setView('style-atlas')}
-              />
-              <NavItem
-                active={view === 'product-workspace'}
-                icon={<Boxes className="h-3.5 w-3.5 text-[var(--accent)]" />}
-                label="产品工作台"
-                onClick={() => setView('product-workspace')}
               />
             </div>
           </section>

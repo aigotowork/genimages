@@ -20,8 +20,10 @@ from ..pipeline import GenerationPipeline
 from ..storage.asset_index import AssetIndex
 from ..storage.canvas import CanvasGraphBuilder
 from ..storage.design_store import DesignSystemStore
+from ..storage.product_store import ProductProjectStore
+from ..storage.reference_store import ReferenceStore
 from ..storage.workspace import WorkspaceStore
-from .routes import asset_routes, catalog_routes, design_routes
+from .routes import asset_routes, catalog_routes, design_routes, product_routes, reference_routes, walkthrough_routes
 from .routes.asset_routes import _run_card_summary, _run_version
 from .tasks import StudioTaskManager
 
@@ -49,6 +51,8 @@ class GalleryServer:
         self.store = WorkspaceStore(root_dir)
         self.store.ensure_dirs()
         self.design_store = DesignSystemStore(root_dir)
+        self.product_store = ProductProjectStore(root_dir)
+        self.reference_store = ReferenceStore(root_dir)
         self.catalog_store = StyleCatalogStore(self.store.root_dir / "_catalog")
         self.asset_index = AssetIndex(self.store.root_dir)
         self.canvas_builder = CanvasGraphBuilder(self.store)
@@ -239,6 +243,25 @@ class GalleryServer:
                                     "POST /api/boards/<board_id>/items",
                                     "DELETE /api/boards/<board_id>/items/<run_id>/<artifact_id>",
                                     "GET /api/boards/<board_id>",
+                                    "GET /api/products",
+                                    "POST /api/products",
+                                    "GET /api/products/<id>",
+                                    "PATCH /api/products/<id>/meta",
+                                    "PATCH /api/products/<id>/concept",
+                                    "PATCH /api/products/<id>/flow",
+                                    "PATCH /api/products/<id>/screens/<screen_id>",
+                                    "DELETE /api/products/<id>",
+                                    "GET /api/resources/catalog?provider=all&q=",
+                                    "GET /api/design",
+                                    "GET /api/design/<group>/workspace",
+                                    "PATCH /api/design/<group>/brief",
+                                    "PATCH /api/design/<group>/screens/<screen_id>/wireframe",
+                                    "POST /api/design/<group>/screens/<screen_id>/revisions",
+                                    "POST /api/design/<group>/screens/<screen_id>/adopt",
+                                    "GET /api/references?group=&kind=",
+                                    "POST /api/references",
+                                    "DELETE /api/references/<ref_id>",
+                                    "GET /api/walkthrough/overview",
                                 ],
                             }
                         )
@@ -264,7 +287,7 @@ class GalleryServer:
                     if path == "/api/tasks":
                         self._send_json({"tasks": task_manager.list_tasks()})
                         return
-                    for mod in (design_routes, catalog_routes, asset_routes):
+                    for mod in (product_routes, design_routes, catalog_routes, asset_routes, reference_routes, walkthrough_routes):
                         if mod.handle_get(self, server_ref, path, query):
                             return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
@@ -315,7 +338,7 @@ class GalleryServer:
                         task = task_manager.submit(body)
                         self._send_json(task.to_dict(), HTTPStatus.ACCEPTED)
                         return
-                    for mod in (design_routes, catalog_routes, asset_routes):
+                    for mod in (product_routes, design_routes, catalog_routes, asset_routes, reference_routes):
                         if mod.handle_post(self, server_ref, path, body):
                             return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
@@ -348,7 +371,7 @@ class GalleryServer:
                         task = task_manager.update_position(tid, float(body["x"]), float(body["y"]))
                         self._send_json(task.to_dict())
                         return
-                    for mod in (design_routes, asset_routes):
+                    for mod in (product_routes, design_routes, asset_routes):
                         if mod.handle_patch(self, server_ref, path, body):
                             return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
@@ -362,7 +385,7 @@ class GalleryServer:
             def do_DELETE(self) -> None:  # noqa: N802
                 path = urlparse(self.path).path
                 try:
-                    for mod in (design_routes, asset_routes):
+                    for mod in (product_routes, design_routes, asset_routes, reference_routes):
                         if mod.handle_delete(self, server_ref, path):
                             return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
@@ -370,6 +393,8 @@ class GalleryServer:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
         return Handler
 

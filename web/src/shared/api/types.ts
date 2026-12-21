@@ -737,6 +737,7 @@ export interface GroupDesignBundle {
   design_system: DesignSystemSpec;
   visual_contract: VisualContract;
   prd?: ProductPRD | null;
+  brief?: ProductBrief | null;
 }
 
 export type ScreenRole = 'anchor' | 'companion' | 'modal' | 'edge-state';
@@ -758,7 +759,9 @@ export interface PrdScreenSpec {
   summary: string;
   key_blocks: string[];
   required_assets: string[];
+  transitions_to?: string[];
   binding_ids: Record<string, string>;
+  wireframe_blocks?: WireframeBlock[];
 }
 
 export interface ProductPRD {
@@ -769,6 +772,7 @@ export interface ProductPRD {
   journeys: string[];
   screens: PrdScreenSpec[];
   ux_scene_graph_path: string;
+  brief?: ProductBrief | null;
   updated_at: string;
 }
 
@@ -1104,17 +1108,175 @@ export interface WorkspaceSlot {
   revisions: HydratedRevision[];
 }
 
+export type RepresentationKind =
+  | 'spec'
+  | 'wireframe'
+  | 'visual_comp'
+  | 'live_component'
+  | 'external_ref'
+  | 'audit_report';
+
+export interface ResourceRef {
+  resource_id: string;
+  provider: string;
+  kind: RepresentationKind;
+  role: string;
+  uri?: string;
+  title?: string;
+  version?: string;
+  source_hash?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface Persona {
+  persona_id: string;
+  name: string;
+  role: string;
+  goals: string[];
+  pain_points: string[];
+  context: string;
+}
+
+export interface ProductBrief {
+  vision: string;
+  value_proposition: string;
+  experience_principles: string[];
+  personas: Persona[];
+  anti_goals: string[];
+  updated_at?: string;
+}
+
+export type WireframeBlockKind =
+  | 'nav'
+  | 'hero'
+  | 'media'
+  | 'form'
+  | 'list'
+  | 'grid'
+  | 'panel'
+  | 'rail'
+  | 'player'
+  | 'cta'
+  | 'footer';
+
+export interface WireframeBlock {
+  id: string;
+  label: string;
+  kind: WireframeBlockKind;
+  span: number;
+  note?: string;
+}
+
+export type ExternalReferenceKind = 'image' | 'website' | 'snippet';
+
+export interface ExternalReference {
+  ref_id: string;
+  kind: ExternalReferenceKind;
+  title: string;
+  url: string;
+  image_url: string;
+  notes: string;
+  tags: string[];
+  product_groups: string[];
+  created_at: string;
+}
+
+export interface ExternalReferenceListResponse {
+  total: number;
+  references: ExternalReference[];
+}
+
+export interface WalkthroughAdvisoryGroup {
+  rule: string;
+  severity: string;
+  category: string;
+  count: number;
+  sample_message: string;
+}
+
+export interface WalkthroughAdvisoryItem {
+  rule: string;
+  severity: string;
+  category: string;
+  message: string;
+  viewport: string;
+}
+
+export interface WalkthroughProbeSummary {
+  file: string;
+  path: string;
+  target: string;
+  generated_at: string;
+  hard_defect_count: number;
+  advisory_count: number;
+  p0: number;
+  p1: number;
+  p2: number;
+  stress_summary?: {
+    enabled?: boolean;
+    cls_score?: number;
+    long_text_overflows?: number;
+    reduced_motion_violations?: number;
+    large_list_overflows?: number;
+    empty_collapses?: number;
+    scenarios_run?: string[];
+  } | null;
+  advisory_groups?: WalkthroughAdvisoryGroup[];
+  top_advisories?: WalkthroughAdvisoryItem[];
+}
+
+export interface WalkthroughVisualDiffItem {
+  binding_id: string;
+  label: string;
+  overall_similarity?: number | null;
+  structure_similarity?: number | null;
+  palette_similarity?: number | null;
+  regions_count: number;
+}
+
+export interface WalkthroughVisualDiffSummary {
+  file: string;
+  path: string;
+  run_id: string;
+  comparable: number;
+  unassessed: number;
+  out_of_scope: number;
+  comparisons: WalkthroughVisualDiffItem[];
+}
+
+export interface WalkthroughProjectSummary {
+  project_id: string;
+  group: string;
+  project_dir: string;
+  has_ontology: boolean;
+  probes: WalkthroughProbeSummary[];
+  visual_diffs: WalkthroughVisualDiffSummary[];
+  latest_probe: WalkthroughProbeSummary | null;
+  total_hard_defects: number;
+}
+
+export interface WalkthroughOverviewResponse {
+  atlas_url: string;
+  total_projects: number;
+  projects: WalkthroughProjectSummary[];
+}
+
 export interface WorkspaceScreen {
   screen_id: string;
   title: string;
   route: string;
   role: ScreenRole;
   ux_scene_id: string;
+  platforms?: string[];
+  states?: string[];
   summary: string;
   key_blocks: string[];
   required_assets: string[];
   transitions_to: string[];
   current_screen_hash: string;
+  wireframe_authored?: boolean;
+  wireframe_blocks?: WireframeBlock[];
+  representations?: ResourceRef[];
   slots: WorkspaceSlot[];
 }
 
@@ -1137,6 +1299,8 @@ export interface ProductWorkspaceSnapshot {
   group: string;
   has_prd: boolean;
   product: ProductProfile;
+  design_system?: DesignSystemSpec;
+  brief?: ProductBrief;
   design_system_hash: string;
   anchor_revision_id: string;
   prd: ProductPRD | null;
@@ -1155,6 +1319,8 @@ export interface ProductWorkspaceSnapshot {
   screens: WorkspaceScreen[];
   flow_edges: WorkspaceFlowEdge[];
   assets: WorkspaceAssetItem[];
+  references?: ExternalReference[];
+  audit_summary?: WalkthroughProjectSummary | null;
   todos: {
     missing_slots: Array<{ screen_id: string; cell_key: string; route: string }>;
     stale_slots: Array<{ screen_id: string; cell_key: string; reasons: string[] }>;
@@ -1255,4 +1421,176 @@ export interface CatalogIngestResponse {
   world: ConceptWorld;
   similar_worlds?: Array<Record<string, unknown>>;
   observed_palette?: ObservedPalette;
+}
+
+export type MoodboardProvider = 'references' | 'genimages' | 'catalog' | 'components' | 'external';
+
+export interface MoodboardItem {
+  item_id: string;
+  provider: MoodboardProvider | string;
+  resource_id: string;
+  title: string;
+  url: string;
+  image_url: string;
+  note: string;
+  tags: string[];
+}
+
+export interface ConceptSpace {
+  vision: string;
+  value_proposition: string;
+  audience: string;
+  experience_principles: string[];
+  anti_goals: string[];
+  personas: Persona[];
+  moodboard: MoodboardItem[];
+  updated_at?: string;
+}
+
+export type FlowEdgeKind = 'primary' | 'branch' | 'modal' | 'error';
+
+export interface FlowEdge {
+  edge_id: string;
+  from_screen: string;
+  to_screen: string;
+  trigger: string;
+  kind: FlowEdgeKind;
+}
+
+export interface ComponentSpec {
+  component_id: string;
+  name: string;
+  purpose: string;
+  states: string[];
+  recipe_id: string;
+  used_by_screens: string[];
+}
+
+export interface ScreenNode {
+  screen_id: string;
+  title: string;
+  route: string;
+  role: ScreenRole;
+  x: number;
+  y: number;
+  summary: string;
+  user_goal: string;
+  ux_scene_id: string;
+  platforms: string[];
+  states: string[];
+  key_blocks: string[];
+  wireframe: WireframeBlock[];
+  wireframe_authored?: boolean;
+  wireframe_blocks: WireframeBlock[];
+  live_path: string;
+  live_url?: string;
+  bound_assets: ResourceRef[];
+  bound_components: ResourceRef[];
+  required_assets?: string[];
+  slots: WorkspaceSlot[];
+  screen_audit?: {
+    visual_diffs: WalkthroughVisualDiffItem[];
+    hard_defects: number;
+    advisory_count: number;
+  };
+  representation_flags?: {
+    spec: boolean;
+    wireframe: boolean;
+    visual_comp: boolean;
+    live: boolean;
+    audit: boolean;
+  };
+}
+
+export interface ProductProjectSummary {
+  id: string;
+  title: string;
+  tagline: string;
+  visual_group: string;
+  live_base_url: string;
+  screens_count: number;
+  edges_count: number;
+  moodboard_count: number;
+  updated_at: string;
+}
+
+export interface ProductProjectListResponse {
+  total: number;
+  products: ProductProjectSummary[];
+}
+
+export interface ProductProjectSnapshot {
+  id: string;
+  title: string;
+  tagline: string;
+  visual_group: string;
+  live_base_url: string;
+  ux_scene_graph_path: string;
+  concept: ConceptSpace;
+  flow: {
+    nodes: ScreenNode[];
+    edges: FlowEdge[];
+  };
+  components: ComponentSpec[];
+  design_system: DesignSystemSpec | null;
+  assets: WorkspaceAssetItem[];
+  recipes: CodeRecipe[];
+  audit_summary: WalkthroughProjectSummary | null;
+  stage_progress: {
+    concept: boolean;
+    flow: boolean;
+    system: boolean;
+    verify: boolean;
+  };
+  stats: {
+    screens_count: number;
+    edges_count: number;
+    moodboard_count: number;
+    adopted_slots: number;
+    total_slots: number;
+    assets_count: number;
+  };
+  next_actions: string[];
+  updated_at: string;
+}
+
+export interface ResourceCatalogItem {
+  provider: string;
+  kind: string;
+  resource_id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  image_url: string;
+  tags: string[];
+  note: string;
+}
+
+export interface ResourceCatalogResponse {
+  total: number;
+  items: ResourceCatalogItem[];
+}
+
+export interface FlowPatchPayload {
+  nodes?: Array<Partial<ScreenNode>>;
+  edges?: FlowEdge[];
+  node_positions?: Record<string, { x: number; y: number }>;
+  add_node?: Partial<ScreenNode> & { title: string };
+  remove_node_id?: string;
+  add_edge?: Partial<FlowEdge> & { from_screen: string; to_screen: string };
+  remove_edge_id?: string;
+}
+
+export interface ScreenNodePatchPayload {
+  title?: string;
+  route?: string;
+  role?: ScreenRole;
+  summary?: string;
+  user_goal?: string;
+  live_path?: string;
+  states?: string[];
+  key_blocks?: string[];
+  wireframe?: WireframeBlock[];
+  bound_assets?: ResourceRef[];
+  bound_components?: ResourceRef[];
 }

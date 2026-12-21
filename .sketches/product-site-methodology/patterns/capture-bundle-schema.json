@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Specimen CaptureBundle Contract Schema",
+  "description": "Executable contract for patterns/specimens/<slug>/capture/ (manifest.json + semantics.json). Any capture tool (Playwright, ego-browser, etc.) producing this bundle interoperates with teardown, workbench, and Stage 3.",
+  "type": "object",
+  "required": ["manifest", "semantics"],
+  "properties": {
+    "manifest": { "$ref": "#/$defs/manifest" },
+    "semantics": { "$ref": "#/$defs/semantics" }
+  },
+  "$defs": {
+    "manifest": {
+      "type": "object",
+      "required": ["schema_version", "slug", "url", "captured_at", "tool", "viewports", "files"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "final_url": { "type": "string" },
+        "title": { "type": "string" },
+        "captured_at": { "type": "string", "minLength": 10 },
+        "tool": { "type": "string", "minLength": 1 },
+        "viewports": { "type": "object" },
+        "files": { "type": "object", "additionalProperties": { "type": "string" } },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "tag", "heading", "y", "height"],
+            "properties": {
+              "id": { "type": "string" },
+              "tag": { "type": "string" },
+              "heading": { "type": "string" },
+              "y": { "type": "integer" },
+              "height": { "type": "integer" },
+              "image": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "semantics": {
+      "type": "object",
+      "required": ["title", "headings", "landmarks", "primary_actions", "telemetry"],
+      "properties": {
+        "title": { "type": "string" },
+        "lang": { "type": "string" },
+        "meta_description": { "type": "string" },
+        "headings": { "type": "array" },
+        "landmarks": { "type": "array" },
+        "primary_actions": { "type": "array" },
+        "aria_snapshot": { "type": "string" },
+        "telemetry": {
+          "type": "object",
+          "properties": {
+            "polarity": { "type": "string", "enum": ["light", "dark", "unknown"] },
+            "body_font": { "type": "string" },
+            "body_font_size": { "type": "string" },
+            "body_bg": { "type": "string" },
+            "body_color": { "type": "string" },
+            "h1_font": { "type": "string" },
+            "h1_font_size": { "type": "string" },
+            "accent_colors": { "type": "array", "items": { "type": "string" } },
+            "first_fold_word_count": { "type": "integer" },
+            "first_fold_cta_count": { "type": "integer" },
+            "has_reduced_motion_css": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

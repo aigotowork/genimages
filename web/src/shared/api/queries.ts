@@ -4,26 +4,40 @@ import {
   addTaxonomyTerm,
   adoptScreenRevision,
   apiFetch,
+  createProductProject,
+  deleteExternalReference,
   deleteGroupBinding,
   fetchCatalogFamilies,
   fetchCatalogRecipes,
   fetchCatalogWorlds,
   fetchDesignBundles,
+  fetchExternalReferences,
   fetchGroupDesign,
+  fetchProductProject,
+  fetchProductProjects,
   fetchProductWorkspace,
+  fetchResourceCatalog,
   fetchSuiteAudit,
   fetchTagGovernance,
+  fetchWalkthroughOverview,
   ingestCatalogReference,
   patchArtifactAnnotation,
   patchGroupDesignSystem,
   patchGroupPrd,
   patchGroupProduct,
+  patchProductBrief,
+  patchProductConcept,
+  patchProductFlow,
+  patchProductMeta,
+  patchProductScreen,
+  patchScreenWireframe,
   rollCatalogDirections,
   saveCatalogWorld,
   searchIndexedAssets,
   synthesizeCatalogWorlds,
   triggerDesignExplore,
   triggerRunAnnotate,
+  upsertExternalReference,
   upsertGroupBinding,
 } from '@/shared/api/client';
 import type {
@@ -43,26 +57,33 @@ import type {
   CatalogRollPayload,
   CatalogSaveScope,
   CatalogSynthesizePayload,
+  ConceptSpace,
   ConceptWorld,
   ConnectionTestResult,
   DesignSystemSpec,
+  ExternalReference,
+  FlowPatchPayload,
   GeneratePayload,
   GroupDesignBundle,
   GroupRecord,
   MediaStreamResponse,
   OverviewResponse,
   PendingAnnotationsResponse,
+  ProductBrief,
   ProductPRD,
   ProductProfile,
+  ProductProjectSnapshot,
   ReprocessPayload,
   ResolvedBoardDetail,
   ReviewStatus,
   RunManifestDetail,
   RunReviewPatchPayload,
+  ScreenNodePatchPayload,
   ServerConfigPatch,
   ServerConfigResponse,
   StudioTask,
   VisualBindingPayload,
+  WireframeBlock,
 } from '@/shared/api/types';
 import { useUiStore } from '@/shared/store/uiStore';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -116,6 +137,13 @@ export const queryKeys = {
   assetSearch: (params?: AssetSearchParams) => ['assets', 'search', params ?? {}] as const,
   pendingAnnotationsAll: ['assets', 'pending'] as const,
   pendingAnnotations: (limit: number) => ['assets', 'pending', limit] as const,
+  referencesAll: ['references'] as const,
+  references: (group?: string, kind?: string) => ['references', group ?? '', kind ?? ''] as const,
+  walkthroughOverview: ['walkthrough', 'overview'] as const,
+  productsAll: ['products'] as const,
+  product: (id: string) => ['products', id] as const,
+  resourceCatalog: (provider?: string, q?: string) =>
+    ['resources', 'catalog', provider ?? 'all', q ?? ''] as const,
 };
 
 export function useOverviewQuery(view: string, search: string, limit = 60) {
@@ -518,6 +546,196 @@ export function useAdoptScreenRevisionMutation() {
       qc.invalidateQueries({ queryKey: queryKeys.designGroup(group) });
       qc.invalidateQueries({ queryKey: queryKeys.designAll });
     },
+  });
+}
+
+export function usePatchProductBriefMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, payload }: { group: string; payload: Partial<ProductBrief> }) =>
+      patchProductBrief(group, payload),
+    onSuccess: (workspace, { group }) => {
+      qc.setQueryData(queryKeys.productWorkspace(group), workspace);
+      qc.invalidateQueries({ queryKey: queryKeys.designGroup(group) });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function usePatchScreenWireframeMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      group,
+      screenId,
+      blocks,
+    }: {
+      group: string;
+      screenId: string;
+      blocks: WireframeBlock[];
+    }) => patchScreenWireframe(group, screenId, blocks),
+    onSuccess: (workspace, { group }) => {
+      qc.setQueryData(queryKeys.productWorkspace(group), workspace);
+      qc.invalidateQueries({ queryKey: queryKeys.designGroup(group) });
+    },
+  });
+}
+
+export function useExternalReferencesQuery(params?: { group?: string; kind?: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.references(params?.group, params?.kind),
+    queryFn: () => fetchExternalReferences(params),
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+export function useUpsertExternalReferenceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Partial<ExternalReference> & { title: string }) => upsertExternalReference(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function useDeleteExternalReferenceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (refId: string) => deleteExternalReference(refId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function useWalkthroughOverviewQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.walkthroughOverview,
+    queryFn: fetchWalkthroughOverview,
+    staleTime: 20_000,
+    enabled,
+  });
+}
+
+export function useProductProjectsQuery() {
+  return useQuery({
+    queryKey: queryKeys.productsAll,
+    queryFn: fetchProductProjects,
+    staleTime: 20_000,
+  });
+}
+
+export function useProductProjectQuery(projectId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.product(projectId ?? ''),
+    queryFn: () => fetchProductProject(projectId ?? ''),
+    enabled: Boolean(projectId),
+    staleTime: 15_000,
+  });
+}
+
+export function useCreateProductProjectMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      title: string;
+      tagline?: string;
+      id?: string;
+      visual_group?: string;
+      live_base_url?: string;
+    }) => createProductProject(payload),
+    onSuccess: (created) => {
+      qc.setQueryData(queryKeys.product(created.id), created);
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function usePatchProductMetaMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: Partial<
+        Pick<
+          ProductProjectSnapshot,
+          'title' | 'tagline' | 'visual_group' | 'live_base_url' | 'ux_scene_graph_path' | 'components'
+        >
+      >;
+    }) => patchProductMeta(projectId, payload),
+    onSuccess: (updated, { projectId }) => {
+      qc.setQueryData(queryKeys.product(projectId), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function usePatchProductConceptMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: Partial<ConceptSpace>;
+    }) => patchProductConcept(projectId, payload),
+    onSuccess: (updated, { projectId }) => {
+      qc.setQueryData(queryKeys.product(projectId), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function usePatchProductFlowMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: FlowPatchPayload;
+    }) => patchProductFlow(projectId, payload),
+    onSuccess: (updated, { projectId }) => {
+      qc.setQueryData(queryKeys.product(projectId), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function usePatchProductScreenMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      screenId,
+      payload,
+    }: {
+      projectId: string;
+      screenId: string;
+      payload: ScreenNodePatchPayload;
+    }) => patchProductScreen(projectId, screenId, payload),
+    onSuccess: (updated, { projectId }) => {
+      qc.setQueryData(queryKeys.product(projectId), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+    },
+  });
+}
+
+export function useResourceCatalogQuery(params?: { provider?: string; q?: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.resourceCatalog(params?.provider, params?.q),
+    queryFn: () => fetchResourceCatalog(params),
+    staleTime: 20_000,
+    enabled,
   });
 }
 

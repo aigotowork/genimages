@@ -19,14 +19,23 @@ import type {
   CatalogSynthesizePayload,
   CatalogSynthesizeResult,
   CatalogWorldsResponse,
+  ConceptSpace,
   ConceptWorld,
   DesignSystemSpec,
   DesignTokensExport,
+  ExternalReference,
+  ExternalReferenceListResponse,
+  FlowPatchPayload,
   GroupDesignBundle,
+  ProductBrief,
   ProductPRD,
   ProductProfile,
+  ProductProjectListResponse,
+  ProductProjectSnapshot,
   ProductWorkspaceSnapshot,
+  ResourceCatalogResponse,
   RunAnnotateResponse,
+  ScreenNodePatchPayload,
   ScreenRevisionMutationResult,
   SuiteConsistencyReport,
   SuitePlan,
@@ -35,6 +44,8 @@ import type {
   TokenExportFormat,
   VisualBindingPayload,
   VisualContract,
+  WalkthroughOverviewResponse,
+  WireframeBlock,
 } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
@@ -339,6 +350,141 @@ export function triggerDesignExplore(
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export function patchProductBrief(
+  group: string,
+  payload: Partial<ProductBrief>,
+): Promise<ProductWorkspaceSnapshot> {
+  return apiFetch<ProductWorkspaceSnapshot>(`/api/design/${encodeURIComponent(group)}/brief`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchScreenWireframe(
+  group: string,
+  screenId: string,
+  blocks: WireframeBlock[],
+): Promise<ProductWorkspaceSnapshot> {
+  return apiFetch<ProductWorkspaceSnapshot>(
+    `/api/design/${encodeURIComponent(group)}/screens/${encodeURIComponent(screenId)}/wireframe`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ blocks }),
+    },
+  );
+}
+
+export function fetchExternalReferences(params?: {
+  group?: string;
+  kind?: string;
+}): Promise<ExternalReferenceListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.group?.trim()) qs.set('group', params.group.trim());
+  if (params?.kind?.trim()) qs.set('kind', params.kind.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch<ExternalReferenceListResponse>(`/api/references${suffix}`);
+}
+
+export function upsertExternalReference(
+  payload: Partial<ExternalReference> & { title: string },
+): Promise<ExternalReference> {
+  return apiFetch<ExternalReference>('/api/references', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteExternalReference(refId: string): Promise<{ deleted: string }> {
+  return apiFetch<{ deleted: string }>(`/api/references/${encodeURIComponent(refId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchWalkthroughOverview(): Promise<WalkthroughOverviewResponse> {
+  return apiFetch<WalkthroughOverviewResponse>('/api/walkthrough/overview');
+}
+
+export function fetchProductProjects(): Promise<ProductProjectListResponse> {
+  return apiFetch<ProductProjectListResponse>('/api/products');
+}
+
+export function createProductProject(payload: {
+  title: string;
+  tagline?: string;
+  id?: string;
+  visual_group?: string;
+  live_base_url?: string;
+}): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>('/api/products', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchProductProject(projectId: string): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}`);
+}
+
+export function patchProductMeta(
+  projectId: string,
+  payload: Partial<
+    Pick<
+      ProductProjectSnapshot,
+      'title' | 'tagline' | 'visual_group' | 'live_base_url' | 'ux_scene_graph_path' | 'components'
+    >
+  >,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/meta`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchProductConcept(
+  projectId: string,
+  payload: Partial<ConceptSpace>,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/concept`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchProductFlow(
+  projectId: string,
+  payload: FlowPatchPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/flow`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchProductScreen(
+  projectId: string,
+  screenId: string,
+  payload: ScreenNodePatchPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/screens/${encodeURIComponent(screenId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchResourceCatalog(params?: {
+  provider?: string;
+  q?: string;
+}): Promise<ResourceCatalogResponse> {
+  const qs = new URLSearchParams();
+  if (params?.provider) qs.set('provider', params.provider);
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch<ResourceCatalogResponse>(`/api/resources/catalog${suffix}`);
 }
 
 export async function copyToClipboard(text: string, okMsg = '已复制'): Promise<void> {

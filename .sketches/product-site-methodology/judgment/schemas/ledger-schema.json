@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-09/schema",
+  "$id": "ledger-schema.json",
+  "title": "Self-Maintaining Judgment Ledgers (Anti-Patterns & Upgrade Patterns)",
+  "type": "object",
+  "required": ["schema_version", "kind", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "kind": { "type": "string", "enum": ["anti-pattern", "upgrade-pattern"] },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "archetypes",
+          "dimensions",
+          "severity_or_impact",
+          "status",
+          "added_at",
+          "source"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^(AP|UP)-[A-Z0-9-]+$" },
+          "title": { "type": "string", "minLength": 3 },
+          "archetypes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "dimensions": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] }
+          },
+          "severity_or_impact": { "type": "string", "enum": ["high", "medium", "low"] },
+          "status": { "type": "string", "enum": ["proposed", "approved", "canonical", "deprecated"] },
+          "added_at": { "type": "string", "minLength": 8 },
+          "source": { "type": "string", "minLength": 2 },
+          "observable_signal": { "type": "string" },
+          "root_cause": { "type": "string" },
+          "fix_direction": { "type": "string" },
+          "mediocre_default": { "type": "string" },
+          "upgraded_expression": { "type": "string" },
+          "why_better": { "type": "string" },
+          "avoid_when": { "type": "string" }
+        }
+      }
+    }
+  }
+}

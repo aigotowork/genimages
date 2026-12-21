@@ -9,6 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from .product_workbench import ProductBrief, WireframeBlock
 from .resource_graph import DesignRevision, RevisionStatus
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -85,6 +86,7 @@ class PrdScreenSpec:
     transitions_to: list[str] = field(default_factory=list)  # target screen_ids for flow graph
     binding_ids: dict[str, str] = field(default_factory=dict)  # "<platform>:<state>" -> binding_id
     revisions: dict[str, list[DesignRevision]] = field(default_factory=dict)  # "<platform>:<state>" -> version chain
+    wireframe_blocks: list[WireframeBlock] = field(default_factory=list)
 
     def validate(self) -> None:
         if not SLUG_RE.match(self.screen_id):
@@ -111,6 +113,8 @@ class PrdScreenSpec:
                     adopted_count += 1
             if adopted_count > 1:
                 raise ValueError(f"SurfaceSlot {self.screen_id}[{ck}] 同时存在多个 adopted 版本（最多允许 1 个）")
+        for wb in self.wireframe_blocks:
+            wb.validate()
 
     def cell_key(self, platform: str, state: str = "default") -> str:
         return f"{platform.strip().lower()}:{state.strip().lower()}"
@@ -167,6 +171,8 @@ class PrdScreenSpec:
         }
         if self.revisions:
             out["revisions"] = {ck: [r.to_dict() for r in chain] for ck, chain in self.revisions.items() if chain}
+        if self.wireframe_blocks:
+            out["wireframe_blocks"] = [wb.to_dict() for wb in self.wireframe_blocks]
         return out
 
     @classmethod
@@ -192,6 +198,12 @@ class PrdScreenSpec:
                 ks = str(k).strip().lower()
                 if ks and isinstance(v, list):
                     revisions[ks] = [DesignRevision.from_dict(item) for item in v if isinstance(item, dict)]
+        raw_wf = data.get("wireframe_blocks")
+        wireframe_blocks = (
+            [WireframeBlock.from_dict(item) for item in raw_wf if isinstance(item, dict)]
+            if isinstance(raw_wf, list)
+            else []
+        )
         spec = cls(
             screen_id=str(data.get("screen_id", "")).strip().lower(),
             title=str(data.get("title", "")).strip(),
@@ -206,6 +218,7 @@ class PrdScreenSpec:
             transitions_to=[t.lower() for t in _clean_list(data.get("transitions_to"))],
             binding_ids=bindings,
             revisions=revisions,
+            wireframe_blocks=wireframe_blocks,
         )
         spec.validate()
         return spec
@@ -222,11 +235,14 @@ class ProductPRD:
     journeys: list[str] = field(default_factory=list)
     screens: list[PrdScreenSpec] = field(default_factory=list)
     ux_scene_graph_path: str = ""
+    brief: ProductBrief | None = None
     updated_at: str = field(default_factory=_now_iso)
 
     def validate(self) -> None:
         if not self.group.strip():
             raise ValueError("ProductPRD.group 不能为空")
+        if self.brief is not None:
+            self.brief.validate()
         for e in self.entities:
             e.validate()
         seen_ids: set[str] = set()
@@ -246,7 +262,7 @@ class ProductPRD:
         return None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "group": self.group,
             "version": self.version,
             "summary": self.summary,
@@ -256,6 +272,9 @@ class ProductPRD:
             "ux_scene_graph_path": self.ux_scene_graph_path,
             "updated_at": self.updated_at,
         }
+        if self.brief is not None:
+            out["brief"] = self.brief.to_dict()
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> "ProductPRD | None":
@@ -269,6 +288,7 @@ class ProductPRD:
             journeys=_clean_list(data.get("journeys")),
             screens=[PrdScreenSpec.from_dict(s) for s in (data.get("screens") or []) if isinstance(s, dict)],
             ux_scene_graph_path=str(data.get("ux_scene_graph_path", "")).strip(),
+            brief=ProductBrief.from_dict(data.get("brief")),
             updated_at=str(data.get("updated_at") or _now_iso()),
         )
         prd.validate()

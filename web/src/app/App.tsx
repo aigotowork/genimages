@@ -4,16 +4,19 @@ import { CompareModal } from '@/features/compare/CompareModal';
 import { DesignDrawer } from '@/features/design-system/DesignDrawer';
 import { VisualRoleModal } from '@/features/design-system/VisualRoleModal';
 import { GalleryViewer } from '@/features/gallery-viewer/GalleryViewer';
+import { LibraryWorkbenchView } from '@/features/library-workbench/LibraryWorkbenchView';
 import { BoardPickerModal } from '@/features/modals/BoardPickerModal';
 import { EntityModal } from '@/features/modals/EntityModal';
-import { ProductWorkspaceView } from '@/features/product-workspace/ProductWorkspaceView';
+import { ProductWorkbenchShell } from '@/features/product-workbench/ProductWorkbenchShell';
 import { RunDetailModal } from '@/features/run-detail/RunDetailModal';
 import { RunGridView } from '@/features/run-grid/RunGridView';
 import { SettingsModal } from '@/features/settings/SettingsModal';
+import { WorkbenchRail } from '@/features/shell/WorkbenchRail';
 import { Sidebar } from '@/features/sidebar/Sidebar';
 import { StyleAtlasView } from '@/features/style-atlas/StyleAtlasView';
 import { BatchBar } from '@/features/topbar/BatchBar';
 import { Topbar } from '@/features/topbar/Topbar';
+import { WalkthroughWorkbenchView } from '@/features/walkthrough-workbench/WalkthroughWorkbenchView';
 import { apiFetch } from '@/shared/api/client';
 import { queryKeys, useOverviewQuery } from '@/shared/api/queries';
 import type { OverviewResponse } from '@/shared/api/types';
@@ -28,6 +31,8 @@ import { useEffect, useRef } from 'react';
 
 export function App() {
   const qc = useQueryClient();
+  const workbench = useUiStore((s) => s.workbench);
+  const setWorkbench = useUiStore((s) => s.setWorkbench);
   const view = useUiStore((s) => s.view);
   const layoutMode = useUiStore((s) => s.layoutMode);
   const search = useUiStore((s) => s.search);
@@ -56,13 +61,23 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openSettings]);
 
-  // Sync initial URL params (?view=canvas&run=xxx)
+  // Sync initial URL params (?workbench=visual&view=canvas&run=xxx)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('view') === 'canvas') setLayoutMode('canvas');
+    const wb = params.get('workbench');
+    if (wb === 'product' || wb === 'visual' || wb === 'library' || wb === 'walkthrough') {
+      setWorkbench(wb);
+    }
+    if (params.get('view') === 'canvas') {
+      setWorkbench('visual');
+      setLayoutMode('canvas');
+    }
     const runParam = params.get('run');
-    if (runParam) openDetail(runParam);
-  }, [setLayoutMode, openDetail]);
+    if (runParam) {
+      setWorkbench('visual');
+      openDetail(runParam);
+    }
+  }, [setWorkbench, setLayoutMode, openDetail]);
 
   // Track overview fingerprint
   useEffect(() => {
@@ -82,6 +97,7 @@ export function App() {
           lastFingerprintRef.current = fp;
           qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
           qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
+          qc.invalidateQueries({ queryKey: queryKeys.designAll });
         }
       } catch {
         /* ignore transient poll errors */
@@ -98,28 +114,44 @@ export function App() {
       qc.invalidateQueries({ queryKey: queryKeys.boardsAll }),
       qc.invalidateQueries({ queryKey: queryKeys.catalogWorldsAll }),
       qc.invalidateQueries({ queryKey: queryKeys.designAll }),
+      qc.invalidateQueries({ queryKey: queryKeys.referencesAll }),
+      qc.invalidateQueries({ queryKey: queryKeys.walkthroughOverview }),
     ]);
     showToast('已刷新');
   };
 
-  const isBoardView = view.startsWith('board:');
-  const isStyleAtlas = view === 'style-atlas';
-  const isProductWorkspace = view === 'product-workspace';
-  const isCanvas = layoutMode === 'canvas' && !isBoardView && !isStyleAtlas && !isProductWorkspace;
+  const isVisual = workbench === 'visual';
+  const isBoardView = isVisual && view.startsWith('board:');
+  const isStyleAtlas = isVisual && view === 'style-atlas';
+  const isCanvas = isVisual && layoutMode === 'canvas' && !isBoardView && !isStyleAtlas;
 
   return (
-    <div className="grid h-dvh grid-cols-1 overflow-hidden md:grid-cols-[256px_1fr]">
-      <Sidebar overview={overview} />
-      <main className="flex h-dvh min-w-0 flex-col overflow-hidden">
-        <Topbar overview={overview} onRefresh={handleRefresh} />
-        {!isCanvas && !isStyleAtlas && !isProductWorkspace && <BatchBar overview={overview} />}
+    <div
+      className={`flex h-dvh flex-col overflow-hidden md:grid ${
+        isVisual ? 'md:grid-cols-[68px_256px_1fr]' : 'md:grid-cols-[68px_1fr]'
+      }`}
+    >
+      <WorkbenchRail />
+      {isVisual && <Sidebar overview={overview} />}
 
-        {isCanvas ? (
-          <CanvasStudio active={isCanvas} />
-        ) : isProductWorkspace ? (
-          <ErrorBoundary label="产品工作台">
-            <ProductWorkspaceView overview={overview} />
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {isVisual && <Topbar overview={overview} onRefresh={handleRefresh} />}
+        {isVisual && !isCanvas && !isStyleAtlas && <BatchBar overview={overview} />}
+
+        {workbench === 'product' ? (
+          <ErrorBoundary label="产品设计工作台">
+            <ProductWorkbenchShell overview={overview} onRefresh={handleRefresh} />
           </ErrorBoundary>
+        ) : workbench === 'library' ? (
+          <ErrorBoundary label="参考与组件工作台">
+            <LibraryWorkbenchView overview={overview} />
+          </ErrorBoundary>
+        ) : workbench === 'walkthrough' ? (
+          <ErrorBoundary label="体验走查工作台">
+            <WalkthroughWorkbenchView />
+          </ErrorBoundary>
+        ) : isCanvas ? (
+          <CanvasStudio active={isCanvas} />
         ) : isStyleAtlas ? (
           <ErrorBoundary label="美学图谱">
             <StyleAtlasView />

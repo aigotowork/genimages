@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-09/schema",
+  "$id": "verdict-schema.json",
+  "title": "Product Taste & Judgment Verdict Report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "target",
+    "mode",
+    "archetypes",
+    "expectation_id",
+    "benchmark_refs",
+    "dimension_scores",
+    "expectation_checks",
+    "mediocrity_findings",
+    "upgrade_opportunities",
+    "ledger_proposals"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "target": { "type": "string", "minLength": 2 },
+    "mode": { "type": "string", "enum": ["audit", "teardown", "design"] },
+    "archetypes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "expectation_id": { "type": ["string", "null"] },
+    "benchmark_refs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "dimension_scores": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "score", "band", "evidence", "gap_or_signature"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] },
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "band": { "type": "string", "enum": ["broken", "mediocre", "crafted"] },
+          "evidence": { "type": "string", "minLength": 12 },
+          "gap_or_signature": { "type": "string", "minLength": 8 }
+        }
+      }
+    },
+    "expectation_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["clause", "kind", "passed", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "clause": { "type": "string", "minLength": 3 },
+          "kind": { "type": "string", "enum": ["must_have", "hard_taboo"] },
+          "passed": { "type": "boolean" },
+          "evidence": { "type": "string", "minLength": 8 }
+        }
+      }
+    },
+    "mediocrity_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["dimension", "symptom", "evidence", "upgrade_ref"],
+        "additionalProperties": false,
+        "properties": {
+          "dimension": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] },
+          "symptom": { "type": "string", "minLength": 6 },
+          "evidence": { "type": "string", "minLength": 10 },
+          "upgrade_ref": { "type": "string" }
+        }
+      }
+    },
+    "upgrade_opportunities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["current_expression", "upgraded_expression", "impact", "pattern_id"],
+        "additionalProperties": false,
+        "properties": {
+          "current_expression": { "type": "string", "minLength": 4 },
+          "upgraded_expression": { "type": "string", "minLength": 6 },
+          "impact": { "type": "string", "enum": ["high", "medium", "low"] },
+          "pattern_id": { "type": "string" }
+        }
+      }
+    },
+    "ledger_proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "id", "title", "archetypes", "rationale"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "type": "string", "enum": ["anti-pattern", "upgrade-pattern"] },
+          "id": { "type": "string", "pattern": "^(AP|UP)-[A-Z0-9-]+$" },
+          "title": { "type": "string", "minLength": 3 },
+          "archetypes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "rationale": { "type": "string", "minLength": 8 }
+        }
+      }
+    }
+  }
+}

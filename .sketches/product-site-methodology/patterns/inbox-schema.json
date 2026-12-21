@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Specimen Explore Inbox Item Schema",
+  "description": "One JSON object per line in patterns/specimens/inbox.jsonl representing a URL queued for capture and teardown.",
+  "type": "object",
+  "required": ["id", "url", "slug", "status", "created_at", "updated_at"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^inq-[a-z0-9-]+$" },
+    "url": { "type": "string", "pattern": "^https?://", "minLength": 8 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "focus": { "type": "string" },
+    "note": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "capture_failed", "captured", "analyzed", "curated", "skipped"]
+    },
+    "capture_error": {
+      "type": ["object", "null"],
+      "properties": {
+        "message": { "type": "string" },
+        "attempts": { "type": "integer", "minimum": 1 },
+        "last_attempt_at": { "type": "string", "minLength": 10 }
+      }
+    },
+    "created_at": { "type": "string", "minLength": 10 },
+    "updated_at": { "type": "string", "minLength": 10 }
+  }
+}

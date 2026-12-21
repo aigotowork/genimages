@@ -4,7 +4,6 @@ import { type GridDensity, usePrefsStore } from '@/shared/store/prefsStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Button, LinkButton } from '@/shared/ui/Button';
 import {
-  Boxes,
   Compass,
   Download,
   Grid2x2,
@@ -72,8 +71,7 @@ export function Topbar({
 
   const isGroupView = view.startsWith('group:');
   const isStyleAtlas = view === 'style-atlas';
-  const isProductWorkspace = view === 'product-workspace';
-  const isDedicatedView = isStyleAtlas || isProductWorkspace;
+  const isDedicatedView = isStyleAtlas;
   const activeGroupName = isGroupView ? view.slice(6) : '';
   const groupCount = activeGroupName ? (overview?.stats?.by_group?.[activeGroupName] ?? 0) : 0;
   const isCanvasMode = layoutMode === 'canvas';
@@ -96,13 +94,6 @@ export function Topbar({
               <Compass className="h-4 w-4 flex-none text-[var(--accent)]" />
               <h1 className="m-0 truncate text-[14px] font-semibold tracking-tight text-[var(--text)]">
                 美学图谱
-              </h1>
-            </div>
-          ) : isProductWorkspace ? (
-            <div className="flex min-w-0 items-center gap-2">
-              <Boxes className="h-4 w-4 flex-none text-[var(--accent)]" />
-              <h1 className="m-0 truncate text-[14px] font-semibold tracking-tight text-[var(--text)]">
-                产品工作台
               </h1>
             </div>
           ) : (

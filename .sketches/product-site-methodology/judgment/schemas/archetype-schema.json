@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-09/schema",
+  "$id": "archetype-schema.json",
+  "title": "Product Page Archetype Profiles",
+  "type": "object",
+  "required": ["schema_version", "dimensions", "archetypes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "dimensions": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "layer", "name", "en_name"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "enum": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] },
+          "layer": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "en_name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "archetypes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "surface_family",
+          "summary",
+          "primary_user_job",
+          "weights",
+          "density_target",
+          "signature_opportunities",
+          "blind_spots",
+          "anti_pattern_ids",
+          "upgrade_pattern_ids",
+          "benchmark_anchors"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+          "name": { "type": "string", "minLength": 2 },
+          "surface_family": {
+            "type": "string",
+            "enum": ["persuade", "operate", "analyze", "create", "browse", "read", "configure", "collaborate"]
+          },
+          "summary": { "type": "string", "minLength": 8 },
+          "primary_user_job": { "type": "string", "minLength": 6 },
+          "weights": {
+            "type": "object",
+            "required": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"],
+            "additionalProperties": false,
+            "properties": {
+              "D1": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D2": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D3": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D4": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D5": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D6": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D7": { "type": "integer", "minimum": 4, "maximum": 35 },
+              "D8": { "type": "integer", "minimum": 4, "maximum": 35 }
+            }
+          },
+          "density_target": { "type": "string", "enum": ["airy", "balanced", "compact", "canvas-first"] },
+          "signature_opportunities": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 4 } },
+          "blind_spots": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 4 } },
+          "anti_pattern_ids": { "type": "array", "items": { "type": "string", "pattern": "^AP-[A-Z0-9-]+$" } },
+          "upgrade_pattern_ids": { "type": "array", "items": { "type": "string", "pattern": "^UP-[A-Z0-9-]+$" } },
+          "benchmark_anchors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "why"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "minLength": 2 },
+                "why": { "type": "string", "minLength": 6 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1012 @@
+import { ResourcePickerDrawer } from '@/features/product-workbench/ResourcePickerDrawer';
+import { WireframePreview } from '@/features/product-workbench/WireframePreview';
+import { PinnedCommentCanvas } from '@/features/reviews/PinnedCommentCanvas';
+import { copyToClipboard } from '@/shared/api/client';
+import {
+  fetchRunFeedback,
+  useAdoptScreenRevisionMutation,
+  usePatchArtifactReviewMutation,
+  usePatchProductScreenMutation,
+  useRunDetailQuery,
+} from '@/shared/api/queries';
+import type {
+  CommentSeverity,
+  ProductProjectSnapshot,
+  ResourceCatalogItem,
+  ScreenNode,
+  ScreenRole,
+  WireframeBlock,
+  WireframeBlockKind,
+} from '@/shared/api/types';
+import { useToastStore } from '@/shared/store/toastStore';
+import { useUiStore } from '@/shared/store/uiStore';
+import { Button } from '@/shared/ui/Button';
+import { SmartImage } from '@/shared/ui/SmartImage';
+import { safeHref } from '@/shared/utils/safeHref';
+import {
+  CheckCircle2,
+  ClipboardCopy,
+  Columns2,
+  Crosshair,
+  Edit3,
+  ExternalLink,
+  FileText,
+  Globe,
+  Layers,
+  Monitor,
+  Package,
+  Plus,
+  Save,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+
+export type PolymorphicMode = 'spec' | 'wireframe' | 'comp' | 'live' | 'audit';
+
+const BLOCK_KINDS: Array<{ value: WireframeBlockKind; label: string }> = [
+  { value: 'nav', label: '导航' },
+  { value: 'hero', label: '主视觉' },
+  { value: 'media', label: '媒体' },
+  { value: 'player', label: '舞台/播放器' },
+  { value: 'form', label: '表单' },
+  { value: 'list', label: '列表' },
+  { value: 'grid', label: '网格' },
+  { value: 'panel', label: '面板' },
+  { value: 'rail', label: '侧栏' },
+  { value: 'cta', label: '行动区' },
+  { value: 'footer', label: '底栏' },
+];
+
+export interface ScreenPolymorphicStudioProps {
+  project: ProductProjectSnapshot;
+  screenId: string;
+  initialMode?: PolymorphicMode;
+  onSelectScreen: (screenId: string) => void;
+  onClose: () => void;
+}
+
+export function ScreenPolymorphicStudio({
+  project,
+  screenId,
+  initialMode = 'wireframe',
+  onSelectScreen,
+  onClose,
+}: ScreenPolymorphicStudioProps) {
+  const showToast = useToastStore((s) => s.showToast);
+  const openDetail = useUiStore((s) => s.openDetail);
+  const patchScreen = usePatchProductScreenMutation();
+  const adoptMutation = useAdoptScreenRevisionMutation();
+  const reviewMutation = usePatchArtifactReviewMutation();
+
+  const node: ScreenNode | null = useMemo(
+    () => project.flow.nodes.find((n) => n.screen_id === screenId) ?? null,
+    [project.flow.nodes, screenId],
+  );
+
+  const [mode, setMode] = useState<PolymorphicMode>(initialMode);
+  const [compSubMode, setCompSubMode] = useState<'view' | 'compare' | 'annotate'>('view');
+  const [liveSplit, setLiveSplit] = useState(false);
+  const [liveViewport, setLiveViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [slotIdx, setSlotIdx] = useState(0);
+  const [sliderPct, setSliderPct] = useState(50);
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
+
+  // Spec editor state
+  const [specTitle, setSpecTitle] = useState('');
+  const [specRoute, setSpecRoute] = useState('/');
+  const [specRole, setSpecRole] = useState<ScreenRole>('companion');
+  const [specGoal, setSpecGoal] = useState('');
+  const [specBlocksText, setSpecBlocksText] = useState('');
+  const [specStatesText, setSpecStatesText] = useState('');
+  const [specLivePath, setSpecLivePath] = useState('');
+
+  // Wireframe editor state
+  const [editingWf, setEditingWf] = useState(false);
+  const [wfDraft, setWfDraft] = useState<WireframeBlock[]>([]);
+
+  useEffect(() => {
+    if (screenId) {
+      setMode(initialMode);
+      setCompSubMode('view');
+      setSlotIdx(0);
+      setEditingWf(false);
+    }
+  }, [screenId, initialMode]);
+
+  useEffect(() => {
+    if (!node) return;
+    setSpecTitle(node.title);
+    setSpecRoute(node.route);
+    setSpecRole(node.role);
+    setSpecGoal(node.user_goal || node.summary);
+    setSpecBlocksText(node.key_blocks.join('\n'));
+    setSpecStatesText(node.states.join(', '));
+    setSpecLivePath(node.live_path);
+    setWfDraft(node.wireframe_blocks ?? []);
+  }, [node]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !assetPickerOpen) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, assetPickerOpen]);
+
+  const slots = node?.slots ?? [];
+  const activeSlot = slots[slotIdx] ?? slots[0] ?? null;
+  const revisions = activeSlot?.revisions ?? [];
+  const activeRev = activeSlot?.active_revision ?? revisions[0] ?? null;
+  const prevRev = useMemo(() => {
+    if (!activeRev) return null;
+    return revisions.find((r) => r.revision_id !== activeRev.revision_id) ?? null;
+  }, [activeRev, revisions]);
+
+  const runDetailQuery = useRunDetailQuery(
+    mode === 'comp' && compSubMode === 'annotate' && activeRev?.run_id ? activeRev.run_id : null,
+  );
+  const matchedArtifact = useMemo(() => {
+    if (!runDetailQuery.data || !activeRev?.artifact_id) return null;
+    return runDetailQuery.data.artifacts.find((a) => a.id === activeRev.artifact_id) ?? null;
+  }, [runDetailQuery.data, activeRev?.artifact_id]);
+
+  if (!node) return null;
+
+  const isPortraitSlot = activeSlot ? ['mobile', 'ios', 'android'].includes(activeSlot.platform) : false;
+  const activeImg = activeRev?.file_url || activeRev?.thumb_url || '';
+  const prevImg = prevRev?.file_url || prevRev?.thumb_url || '';
+  const liveHref = safeHref(node.live_url || '');
+
+  const boundProductAssets = project.assets.filter(
+    (a) => node.required_assets?.includes(a.asset_id) || a.used_by_screens.includes(node.screen_id),
+  );
+  const customBoundAssets = node.bound_assets ?? [];
+  const outgoingEdges = project.flow.edges.filter((e) => e.from_screen === node.screen_id);
+  const screenIds = new Set(project.flow.nodes.map((n) => n.screen_id));
+
+  const handleSaveSpec = async () => {
+    try {
+      await patchScreen.mutateAsync({
+        projectId: project.id,
+        screenId: node.screen_id,
+        payload: {
+          title: specTitle.trim() || node.title,
+          route: specRoute.trim() || '/',
+          role: specRole,
+          summary: specGoal.trim(),
+          user_goal: specGoal.trim(),
+          live_path: specLivePath.trim(),
+          key_blocks: specBlocksText
+            .split('\n')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          states: specStatesText
+            .split(/[,，\s]+/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+      });
+      showToast('已保存页面规约');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存规约失败');
+    }
+  };
+
+  const handleSaveWireframe = async () => {
+    try {
+      await patchScreen.mutateAsync({
+        projectId: project.id,
+        screenId: node.screen_id,
+        payload: {
+          wireframe: wfDraft.filter((b) => b.label.trim()),
+        },
+      });
+      setEditingWf(false);
+      showToast('已保存结构线框');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存线框失败');
+    }
+  };
+
+  const handleAdopt = async (revisionId: string) => {
+    if (!project.visual_group || !activeSlot) return;
+    try {
+      await adoptMutation.mutateAsync({
+        group: project.visual_group,
+        screenId: node.screen_id,
+        payload: {
+          platform: activeSlot.platform,
+          state: activeSlot.state,
+          revision_id: revisionId,
+        },
+      });
+      showToast('已采纳定稿版本');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '采纳失败');
+    }
+  };
+
+  const handleAddComment = async (payload: {
+    text: string;
+    bbox?: [number, number, number, number];
+    point?: [number, number];
+    severity: CommentSeverity;
+  }) => {
+    if (!activeRev?.run_id || !activeRev.artifact_id) return;
+    try {
+      await reviewMutation.mutateAsync({
+        runId: activeRev.run_id,
+        artifactId: activeRev.artifact_id,
+        patch: {
+          decision: payload.severity === 'issue' ? 'revise' : undefined,
+          add_comment: payload,
+        },
+      });
+      showToast('已保存图上定点批注');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '批注失败');
+    }
+  };
+
+  const handlePickAsset = async (item: ResourceCatalogItem, note: string) => {
+    const nextRef = {
+      resource_id: item.resource_id,
+      provider: item.provider,
+      kind: 'external_ref' as const,
+      role: 'asset',
+      uri: item.image_url || item.url,
+      title: item.title,
+      metadata: { note },
+    };
+    const merged = [...customBoundAssets.filter((r) => r.resource_id !== item.resource_id), nextRef];
+    try {
+      await patchScreen.mutateAsync({
+        projectId: project.id,
+        screenId: node.screen_id,
+        payload: { bound_assets: merged },
+      });
+      showToast(`已绑定素材到「${node.title}」`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '绑定失败');
+    }
+  };
+
+  return (
+    <dialog
+      open
+      aria-modal="true"
+      aria-label={`${node.title} 单屏五态聚焦台`}
+      className="fixed inset-0 z-[70] m-0 flex h-full max-h-none w-full max-w-none flex-col border-0 bg-[var(--bg)] p-0"
+    >
+      {/* Top Bar: Screen Identity + 5-State Polymorphic Switcher */}
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--panel)] px-4 py-2.5 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="m-0 truncate text-[15px] font-semibold tracking-tight text-[var(--text)]">
+                {node.title}
+              </h2>
+              <span className="font-mono text-[11.5px] text-[var(--muted)]">{node.route}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 5-State Polymorphic Switcher */}
+        <fieldset
+          aria-label="切换页面五态呈现"
+          className="m-0 inline-flex flex-wrap rounded-[10px] border border-[var(--border)] bg-[var(--panel-2)] p-0.5"
+        >
+          {(
+            [
+              ['spec', '规约 Spec', FileText],
+              ['wireframe', '线框', Layers],
+              ['comp', '视觉稿', Sparkles],
+              ['live', '活体 Live', Globe],
+              ['audit', '走查 Audit', ShieldCheck],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                mode === id
+                  ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
+                  : 'text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </fieldset>
+
+        <Button variant="ghost" aria-label="关闭单屏五态聚焦台" onClick={onClose} className="h-8 w-8 p-0">
+          <X className="h-4 w-4" />
+        </Button>
+      </header>
+
+      {/* Main Split: 70% Stage + 30% Screen Context Rail */}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* Left Stage */}
+        <section className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--bg)] p-5 sm:p-7">
+          {/* 1. SPEC MODE */}
+          {mode === 'spec' && (
+            <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 shadow-[var(--shadow-sm)]">
+              <div className="flex items-center justify-between">
+                <h3 className="m-0 text-[14.5px] font-semibold text-[var(--text)]">页面规约与状态机</h3>
+                <Button
+                  variant="primary"
+                  disabled={patchScreen.isPending}
+                  onClick={() => void handleSaveSpec()}
+                  className="min-h-8 px-3 text-xs"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  保存规约
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-2">
+                  页面标题
+                  <input
+                    name="spec-title"
+                    value={specTitle}
+                    onChange={(e) => setSpecTitle(e.target.value)}
+                    className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text)]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                  路由路径
+                  <input
+                    name="spec-route"
+                    value={specRoute}
+                    onChange={(e) => setSpecRoute(e.target.value)}
+                    className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)]"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                  页面角色
+                  <select
+                    name="spec-role"
+                    value={specRole}
+                    onChange={(e) => setSpecRole(e.target.value as ScreenRole)}
+                    className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+                  >
+                    <option value="anchor">主锚点 (anchor)</option>
+                    <option value="companion">伴随页 (companion)</option>
+                    <option value="modal">弹层 (modal)</option>
+                    <option value="edge-state">边界态 (edge-state)</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                  活体覆盖路径（可选）
+                  <input
+                    name="spec-live-path"
+                    value={specLivePath}
+                    onChange={(e) => setSpecLivePath(e.target.value)}
+                    placeholder={node.route}
+                    className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)]"
+                  />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                核心用户目标与页面职责
+                <textarea
+                  name="spec-goal"
+                  rows={3}
+                  value={specGoal}
+                  onChange={(e) => setSpecGoal(e.target.value)}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text)]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                关键信息区块（每行一个，自动映射为默认线框）
+                <textarea
+                  name="spec-blocks"
+                  rows={4}
+                  value={specBlocksText}
+                  onChange={(e) => setSpecBlocksText(e.target.value)}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text)]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                页面状态机（逗号分隔，如 default, empty, loading, error）
+                <input
+                  name="spec-states"
+                  value={specStatesText}
+                  onChange={(e) => setSpecStatesText(e.target.value)}
+                  className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)]"
+                />
+              </label>
+            </div>
+          )}
+
+          {/* 2. WIREFRAME MODE */}
+          {mode === 'wireframe' && (
+            <div className="mx-auto flex w-full max-w-[820px] flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-[var(--muted)]">
+                  12 列结构线框 · 不依赖视觉稿即可独立推演布局层级
+                </span>
+                {editingWf ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setWfDraft(node.wireframe_blocks ?? []);
+                        setEditingWf(false);
+                      }}
+                      className="min-h-8 px-2.5 text-xs"
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={patchScreen.isPending}
+                      onClick={() => void handleSaveWireframe()}
+                      className="min-h-8 px-3 text-xs"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      保存线框
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setEditingWf(true)}
+                    className="min-h-8 px-2.5 text-xs"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    编辑区块
+                  </Button>
+                )}
+              </div>
+
+              <WireframePreview
+                blocks={editingWf ? wfDraft : node.wireframe_blocks}
+                title={`${node.title} (${node.route})`}
+              />
+
+              {editingWf && (
+                <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4">
+                  {wfDraft.map((b, idx) => (
+                    <div key={b.id} className="flex flex-wrap items-center gap-2">
+                      <input
+                        aria-label={`区块 ${idx + 1} 名称`}
+                        value={b.label}
+                        onChange={(e) =>
+                          setWfDraft((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)),
+                          )
+                        }
+                        className="h-8 min-w-[160px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+                      />
+                      <select
+                        aria-label={`区块 ${idx + 1} 类型`}
+                        value={b.kind}
+                        onChange={(e) =>
+                          setWfDraft((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, kind: e.target.value as WireframeBlockKind } : x,
+                            ),
+                          )
+                        }
+                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                      >
+                        {BLOCK_KINDS.map((k) => (
+                          <option key={k.value} value={k.value}>
+                            {k.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label={`区块 ${idx + 1} 栅格列宽`}
+                        value={b.span}
+                        onChange={(e) =>
+                          setWfDraft((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, span: Number(e.target.value) } : x)),
+                          )
+                        }
+                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 font-mono text-xs text-[var(--text)]"
+                      >
+                        {[3, 4, 6, 8, 9, 12].map((sp) => (
+                          <option key={sp} value={sp}>
+                            {sp}/12 列
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        aria-label="删除区块"
+                        onClick={() => setWfDraft((prev) => prev.filter((_, i) => i !== idx))}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      setWfDraft((prev) => [
+                        ...prev,
+                        { id: `wf-${Date.now().toString(36)}`, label: '新区块', kind: 'panel', span: 6 },
+                      ])
+                    }
+                    className="mt-1 min-h-8 self-start px-2.5 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    添加线框区块
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 3. VISUAL COMP MODE (with v1/v2 Compare Slider & Pinned Annotations) */}
+          {mode === 'comp' && (
+            <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {slots.length > 0 && (
+                  <div className="inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5">
+                    {slots.map((s, idx) => (
+                      <button
+                        key={s.cell_key}
+                        type="button"
+                        onClick={() => {
+                          setSlotIdx(idx);
+                          setCompSubMode('view');
+                        }}
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                          idx === slotIdx
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'text-[var(--muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {s.platform === 'mobile' ? (
+                          <Smartphone className="h-3 w-3" />
+                        ) : (
+                          <Monitor className="h-3 w-3" />
+                        )}
+                        {s.platform === 'mobile' ? '移动端' : '桌面端'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCompSubMode('view')}
+                    className={`cursor-pointer rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                      compSubMode === 'view'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    单图审阅
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!prevImg || !activeImg}
+                    onClick={() => setCompSubMode('compare')}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                      compSubMode === 'compare'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Columns2 className="h-3 w-3" />
+                    版本对比
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeRev?.run_id || !activeRev.artifact_id}
+                    onClick={() => setCompSubMode('annotate')}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                      compSubMode === 'annotate'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Crosshair className="h-3 w-3" />
+                    图上批注
+                  </button>
+                </div>
+              </div>
+
+              {!activeImg ? (
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] py-20 text-center text-xs text-[var(--muted)]">
+                  该页面尚未产出 4K 视觉稿，可先在「线框」阶段推演结构，或使用 `genimages suite run` 生产。
+                </div>
+              ) : compSubMode === 'compare' && prevImg ? (
+                <div
+                  className={`mx-auto flex flex-col gap-3 ${isPortraitSlot ? 'w-full max-w-[380px]' : 'w-full'}`}
+                >
+                  <div className="flex items-center justify-between text-[11.5px] font-medium">
+                    <span className="rounded-md bg-[var(--panel)] px-2 py-0.5 text-[var(--muted)]">
+                      左侧: v{prevRev?.version}
+                    </span>
+                    <span className="text-[11px] text-[var(--muted)]">拖动滑块对照</span>
+                    <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)]">
+                      右侧: v{activeRev?.version}
+                    </span>
+                  </div>
+                  <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel-2)] shadow-[var(--shadow-md)]">
+                    <img
+                      src={activeImg}
+                      alt={`v${activeRev?.version}`}
+                      className="block max-h-[68vh] w-full object-contain"
+                    />
+                    <div
+                      style={{ clipPath: `inset(0 ${100 - sliderPct}% 0 0)` }}
+                      className="pointer-events-none absolute inset-0"
+                    >
+                      <img
+                        src={prevImg}
+                        alt={`v${prevRev?.version}`}
+                        className="block h-full w-full object-contain"
+                      />
+                    </div>
+                    <div
+                      style={{ left: `${sliderPct}%` }}
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-[var(--accent)]"
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={sliderPct}
+                      aria-label="版本对比滑块"
+                      onChange={(e) => setSliderPct(Number(e.target.value))}
+                      className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+                    />
+                  </div>
+                </div>
+              ) : compSubMode === 'annotate' && activeRev?.run_id && activeRev.path ? (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 shadow-[var(--shadow-sm)]">
+                  <PinnedCommentCanvas
+                    runId={activeRev.run_id}
+                    artifactPath={activeRev.path}
+                    artifactLabel={`${node.title} v${activeRev.version}`}
+                    comments={matchedArtifact?.review?.comments ?? []}
+                    busy={reviewMutation.isPending}
+                    onAddComment={handleAddComment}
+                  />
+                </div>
+              ) : (
+                <div className="flex items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-sm)]">
+                  <SmartImage
+                    src={activeImg}
+                    alt={`${node.title} v${activeRev?.version ?? 1}`}
+                    className={`max-h-[70vh] rounded-xl object-contain ${isPortraitSlot ? 'max-w-[380px]' : 'w-full'}`}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4. LIVE PROTOTYPE MODE (Interactive iframe + Optional Side-by-Side Comp Diff) */}
+          {mode === 'live' && (
+            <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <fieldset
+                    aria-label="活体视口"
+                    className="m-0 inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setLiveViewport('desktop')}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                        liveViewport === 'desktop'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--muted)]'
+                      }`}
+                    >
+                      <Monitor className="h-3 w-3" />
+                      桌面
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLiveViewport('mobile')}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                        liveViewport === 'mobile'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--muted)]'
+                      }`}
+                    >
+                      <Smartphone className="h-3 w-3" />
+                      移动 390
+                    </button>
+                  </fieldset>
+                  {activeImg && (
+                    <Button
+                      variant={liveSplit ? 'primary' : 'ghost'}
+                      onClick={() => setLiveSplit((v) => !v)}
+                      className="min-h-8 px-2.5 text-xs"
+                    >
+                      <Columns2 className="h-3.5 w-3.5" />
+                      {liveSplit ? '退出对照' : '与 4K 视觉稿并排对照'}
+                    </Button>
+                  )}
+                </div>
+                {liveHref && (
+                  <a
+                    href={liveHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--accent)] hover:underline"
+                  >
+                    {liveHref}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+
+              {liveHref ? (
+                <div className={liveSplit ? 'grid grid-cols-1 gap-4 xl:grid-cols-2' : 'flex justify-center'}>
+                  {liveSplit && activeImg && (
+                    <div className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3">
+                      <span className="text-[11px] font-medium text-[var(--muted)]">设计视觉稿 (Comp)</span>
+                      <SmartImage
+                        src={activeImg}
+                        alt={node.title}
+                        className="max-h-[60vh] w-full rounded-xl object-contain"
+                      />
+                    </div>
+                  )}
+                  <div
+                    className={`overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-[var(--shadow-md)] ${
+                      !liveSplit && liveViewport === 'mobile' ? 'w-[390px]' : 'w-full'
+                    }`}
+                  >
+                    <iframe
+                      title={`${node.title} 活体交互`}
+                      src={liveHref}
+                      className="h-[64vh] w-full border-0"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] py-20 text-center text-xs text-[var(--muted)]">
+                  尚未配置产品的运行态地址，可在「04 活体与验证」顶部填入本地服务 URL 后实时预览。
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 5. AUDIT MODE */}
+          {mode === 'audit' && (
+            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]">
+                <h3 className="m-0 mb-3 text-[14px] font-semibold text-[var(--text)]">
+                  本屏体验与视觉还原证据
+                </h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
+                    <div className="text-[11px] text-[var(--muted)]">项目阻断缺陷 (P0/P1)</div>
+                    <div className="mt-1 font-mono text-2xl font-bold text-[var(--tone-emerald-text)]">
+                      {node.screen_audit?.hard_defects ?? 0}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
+                    <div className="text-[11px] text-[var(--muted)]">探针建议项 (P2)</div>
+                    <div className="mt-1 font-mono text-2xl font-bold text-[var(--tone-amber-text)]">
+                      {node.screen_audit?.advisory_count ?? 0}
+                    </div>
+                  </div>
+                </div>
+
+                {(node.screen_audit?.visual_diffs?.length ?? 0) > 0 && (
+                  <div className="mt-4 flex flex-col gap-2">
+                    <div className="text-[11px] font-semibold text-[var(--muted)]">Visual Diff 基准匹配</div>
+                    {node.screen_audit?.visual_diffs.map((c) => (
+                      <div
+                        key={c.binding_id}
+                        className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-xs"
+                      >
+                        <span className="font-medium text-[var(--text)]">{c.label || c.binding_id}</span>
+                        <span className="font-mono text-[11px] text-[var(--text-2)]">
+                          综合{' '}
+                          {c.overall_similarity != null ? `${Math.round(c.overall_similarity * 100)}%` : '—'}{' '}
+                          · 色板{' '}
+                          {c.palette_similarity != null ? `${Math.round(c.palette_similarity * 100)}%` : '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Right 320px Context Rail */}
+        <aside className="flex w-full flex-none flex-col gap-5 overflow-y-auto border-t border-[var(--border)] bg-[var(--panel)] p-5 lg:w-[340px] lg:border-t-0 lg:border-l">
+          {/* Flow Jumps */}
+          {outgoingEdges.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                下游流转
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {outgoingEdges.map((edge) => {
+                  const exists = screenIds.has(edge.to_screen);
+                  return (
+                    <button
+                      key={edge.edge_id}
+                      type="button"
+                      disabled={!exists}
+                      onClick={() => exists && onSelectScreen(edge.to_screen)}
+                      className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11.5px] text-[var(--text-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
+                    >
+                      {edge.trigger || '前往'} → {edge.to_screen}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Screen Assets with Resource Picker */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                <Package className="h-3.5 w-3.5" />
+                本屏素材 ({boundProductAssets.length + customBoundAssets.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setAssetPickerOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[var(--accent)] hover:underline"
+              >
+                <Plus className="h-3 w-3" />
+                挑选绑定
+              </button>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {boundProductAssets.map((a) => (
+                <div
+                  key={a.asset_id}
+                  className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2"
+                >
+                  {a.thumb_url && (
+                    <div className="h-9 w-9 flex-none overflow-hidden rounded-lg bg-[var(--panel-2)]">
+                      <SmartImage src={a.thumb_url} alt={a.asset_id} className="h-full w-full object-cover" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div
+                      title={a.label || a.asset_id}
+                      className="truncate text-[11.5px] font-semibold text-[var(--text)]"
+                    >
+                      {a.label || a.asset_id}
+                    </div>
+                    <div className="truncate font-mono text-[10px] text-[var(--muted)]">{a.asset_id}</div>
+                  </div>
+                </div>
+              ))}
+              {customBoundAssets.map((ref) => (
+                <div
+                  key={ref.resource_id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-[11.5px]"
+                >
+                  <span className="truncate font-medium text-[var(--text)]">
+                    {ref.title || ref.resource_id}
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--muted)]">{ref.provider}</span>
+                </div>
+              ))}
+              {boundProductAssets.length === 0 && customBoundAssets.length === 0 && (
+                <div className="rounded-xl border border-dashed border-[var(--border)] py-4 text-center text-[11px] text-[var(--muted)]">
+                  尚未绑定本屏专属素材
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Visual Version Chain */}
+          {revisions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                视觉版本链 ({revisions.length})
+              </span>
+              <div className="flex flex-col gap-2">
+                {revisions.map((rev) => {
+                  const isAdopted = rev.status === 'adopted';
+                  return (
+                    <div
+                      key={rev.revision_id}
+                      className={`flex flex-col gap-2 rounded-xl border p-2.5 ${
+                        isAdopted
+                          ? 'border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)]/20'
+                          : 'border-[var(--border)] bg-[var(--bg)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                        <span className="font-mono font-bold text-[var(--text)]">v{rev.version}</span>
+                        <div className="flex items-center gap-1.5">
+                          {rev.review_score != null && (
+                            <span className="inline-flex items-center gap-0.5 font-mono text-[10.5px] text-[var(--tone-amber-text)]">
+                              <Star className="h-3 w-3 fill-current" />
+                              {rev.review_score}/5
+                            </span>
+                          )}
+                          <span className="text-[10.5px] text-[var(--muted)]">
+                            {isAdopted ? '已定稿' : rev.status === 'superseded' ? '历史版' : '候选'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {!isAdopted && project.visual_group && (
+                          <Button
+                            variant="primary"
+                            disabled={adoptMutation.isPending}
+                            onClick={() => void handleAdopt(rev.revision_id)}
+                            className="min-h-7 px-2 text-[11px]"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            采纳定稿
+                          </Button>
+                        )}
+                        {rev.run_id && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              if (rev.run_id) openDetail(rev.run_id, rev.artifact_id || null);
+                            }}
+                            className="min-h-7 px-2 text-[11px]"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            原图
+                          </Button>
+                        )}
+                        {rev.run_id && (
+                          <Button
+                            variant="ghost"
+                            onClick={async () => {
+                              if (!rev.run_id) return;
+                              try {
+                                const pkt = await fetchRunFeedback(rev.run_id, rev.artifact_id || undefined);
+                                await copyToClipboard(
+                                  pkt.markdown || JSON.stringify(pkt, null, 2),
+                                  '已复制 Agent 修改指令',
+                                );
+                              } catch (err) {
+                                showToast(err instanceof Error ? err.message : '复制失败');
+                              }
+                            }}
+                            className="min-h-7 px-2 text-[11px]"
+                          >
+                            <ClipboardCopy className="h-3 w-3" />给 Agent
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <ResourcePickerDrawer
+        open={assetPickerOpen}
+        title={`为「${node.title}」绑定跨工作台素材`}
+        defaultProvider="genimages"
+        onClose={() => setAssetPickerOpen(false)}
+        onPick={handlePickAsset}
+      />
+    </dialog>
+  );
+}

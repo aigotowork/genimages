@@ -1,0 +1,9 @@
+# Local capture binaries & lockfiles stay out of Git; JSON/Markdown contracts remain tracked
+patterns/specimens/*/capture/screens/
+patterns/specimens/*/capture/rendered.html
+patterns/specimens/**/.curation.lock
+patterns/specimens/.inbox.jsonl.lock
+patterns/.usage.json.lock
+patterns/.catalog.json.lock
+__pycache__/
+*.pyc

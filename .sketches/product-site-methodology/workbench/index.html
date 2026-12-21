@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>标本审阅台 · Specimen Curation Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='1.5' y='1.5' width='17' height='17' rx='2' fill='%23FAF7F2' stroke='%230F172A' stroke-width='1.5'/%3E%3Cline x1='7.5' y1='1.5' x2='7.5' y2='18.5' stroke='%230F172A' stroke-width='1.2'/%3E%3Ccircle cx='13' cy='6' r='2' fill='%231D4ED8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg class="brand-mark" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="17" height="17" rx="2" stroke="currentColor" stroke-width="1.4"/>
+        <line x1="7.5" y1="1.5" x2="7.5" y2="18.5" stroke="currentColor" stroke-width="1.2"/>
+        <line x1="7.5" y1="10" x2="18.5" y2="10" stroke="currentColor" stroke-width="1.2"/>
+        <circle cx="13" cy="5.75" r="1.5" fill="#1D4ED8"/>
+      </svg>
+      <h1 class="brand-title">标本审阅台</h1>
+      <span class="brand-sub">SPECIMEN CURATION</span>
+    </div>
+
+    <div class="topbar-stats" id="topbar-stats" aria-label="标本统计">
+      <span class="stat-item"><span class="stat-label">待探索</span><strong id="stat-inbox">0</strong></span>
+      <span class="stat-sep" aria-hidden="true"></span>
+      <span class="stat-item stat-teal"><span class="stat-label">抽签池</span><strong id="stat-in-pool">0</strong></span>
+      <span class="stat-sep" aria-hidden="true"></span>
+      <span class="stat-item stat-amber"><span class="stat-label">仅存档</span><strong id="stat-archive">0</strong></span>
+      <span class="stat-sep" aria-hidden="true"></span>
+      <span class="stat-item stat-danger"><span class="stat-label">反面教材</span><strong id="stat-anti">0</strong></span>
+      <span class="stat-sep" aria-hidden="true"></span>
+      <span class="stat-item"><span class="stat-label">总计</span><strong id="stat-total">0</strong></span>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn-ghost" id="btn-compare-mode" aria-pressed="false">并排对比</button>
+      <button type="button" class="btn-ghost" id="btn-roll-preview">抽签预览</button>
+      <button type="button" class="btn-ghost" id="btn-refresh" title="刷新数据">刷新</button>
+    </div>
+  </header>
+
+  <nav aria-label="移动端面板切换">
+    <div class="mobile-pane-nav" id="mobile-pane-nav" role="tablist" aria-label="移动端面板切换">
+      <button type="button" class="mobile-pane-btn is-active" data-pane="list" role="tab" aria-selected="true">列表</button>
+      <button type="button" class="mobile-pane-btn" data-pane="stage" role="tab" aria-selected="false">审阅舞台</button>
+      <button type="button" class="mobile-pane-btn" data-pane="inspector" role="tab" aria-selected="false">人工治理</button>
+    </div>
+  </nav>
+
+  <main class="workspace" id="workspace" data-active-pane="list">
+    <!-- Left Sidebar: 3s Capture + Queue + Specimen Retrieval -->
+    <aside class="sidebar-left" aria-label="收件箱与标本列表">
+      <section class="panel-section inbox-add-section">
+        <div class="section-head">
+          <span class="section-kicker">01 · 快速收集</span>
+          <span class="inline-status" id="inbox-feedback" aria-live="polite"></span>
+        </div>
+        <form id="inbox-form" class="inbox-form" autocomplete="off">
+          <label class="sr-only" for="inbox-url">网站 URL</label>
+          <input
+            id="inbox-url"
+            data-testid="inbox-url"
+            type="text"
+            name="url"
+            placeholder="https://example.com"
+            required
+          >
+          <label class="sr-only" for="inbox-note">为什么值得看？</label>
+          <input
+            id="inbox-note"
+            type="text"
+            name="note"
+            placeholder="为什么值得看？例如：首屏极佳、对比清晰"
+          >
+          <button type="submit" class="btn-primary btn-full" data-testid="inbox-submit">加入待探索</button>
+        </form>
+      </section>
+
+      <section class="panel-section inbox-queue-section">
+        <div class="section-head">
+          <span class="section-kicker">02 · 待探索队列 <span class="count-pill" id="queue-count">0</span></span>
+          <div class="section-head-actions">
+            <button type="button" class="btn-link" id="btn-copy-agent-queue" title="复制给 Agent 执行采集与解剖">复制给 Agent</button>
+            <button type="button" class="btn-link" id="toggle-inbox-all" hidden>显示全部</button>
+          </div>
+        </div>
+        <ul class="inbox-list" id="inbox-list"></ul>
+      </section>
+
+      <section class="panel-section specimen-list-section">
+        <div class="section-head">
+          <span class="section-kicker">03 · 标本库</span>
+          <span class="count-meta" id="specimen-visible-count">0</span>
+        </div>
+        <div class="filter-tabs" id="pool-filter-tabs" role="tablist" aria-label="按抽签池筛选">
+          <button type="button" class="filter-tab is-active" data-pool="all" role="tab" aria-selected="true">全部</button>
+          <button type="button" class="filter-tab" data-pool="in_pool" role="tab" aria-selected="false">抽签池</button>
+          <button type="button" class="filter-tab" data-pool="archive_only" role="tab" aria-selected="false">仅存档</button>
+          <button type="button" class="filter-tab" data-pool="anti_specimen" role="tab" aria-selected="false">反面教材</button>
+          <button type="button" class="filter-tab" data-pool="discarded" role="tab" aria-selected="false">已丢弃</button>
+        </div>
+        <div class="search-filter-row">
+          <div class="search-wrap">
+            <label class="sr-only" for="specimen-search">搜索标本</label>
+            <input
+              id="specimen-search"
+              type="search"
+              placeholder="搜索名称、slug、标签或备注…"
+              autocomplete="off"
+            >
+          </div>
+          <div class="facet-wrap">
+            <label class="sr-only" for="specimen-facet-filter">按标签或关联模式筛选</label>
+            <select id="specimen-facet-filter" aria-label="按标签或关联模式筛选">
+              <option value="">全部标签 / 模式</option>
+            </select>
+          </div>
+        </div>
+        <ul class="specimen-list" id="specimen-list"></ul>
+      </section>
+    </aside>
+
+    <!-- Center Stage: Visual & Structural Inspection / Side-by-Side Compare -->
+    <section class="stage-center" id="stage-center" aria-label="标本审阅舞台">
+      <div class="stage-empty" id="stage-empty">
+        <svg class="empty-glyph" width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="4" y="8" width="40" height="32" rx="2" stroke="currentColor" stroke-width="1.4"/>
+          <line x1="4" y1="16" x2="44" y2="16" stroke="currentColor" stroke-width="1.2"/>
+          <circle cx="9" cy="12" r="1.3" fill="currentColor"/>
+          <circle cx="14" cy="12" r="1.3" fill="currentColor"/>
+          <line x1="12" y1="24" x2="26" y2="24" stroke="currentColor" stroke-width="1.4"/>
+          <line x1="12" y1="29" x2="22" y2="29" stroke="currentColor" stroke-width="1.2" opacity="0.55"/>
+          <rect x="30" y="22" width="9" height="11" stroke="#1D4ED8" stroke-width="1.2"/>
+        </svg>
+        <h2>选择左侧标本开始审阅</h2>
+        <p>或在左侧输入任意官网 URL 加入待探索队列。</p>
+      </div>
+
+      <div class="stage-active" id="stage-active" hidden>
+        <div class="stage-header">
+          <div class="stage-identity">
+            <div class="stage-title-row">
+              <h2 id="stage-title">—</h2>
+              <span class="slug-chip" id="stage-slug"></span>
+            </div>
+            <div class="stage-meta-row">
+              <a id="stage-url" class="external-link" href="#" target="_blank" rel="noopener noreferrer">—</a>
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <span id="stage-capture-meta" class="meta-text"></span>
+            </div>
+          </div>
+
+          <div class="stage-header-controls">
+            <div class="pool-decision-bar" role="group" aria-label="抽签池拍板决定">
+              <button type="button" class="pool-btn" data-decision="in_pool" data-testid="pool-btn-in_pool">进入抽签池</button>
+              <button type="button" class="pool-btn" data-decision="archive_only" data-testid="pool-btn-archive_only">仅存档</button>
+              <button type="button" class="pool-btn" data-decision="anti_specimen" data-testid="pool-btn-anti_specimen">反面教材</button>
+              <button type="button" class="pool-btn" data-decision="discarded" data-testid="pool-btn-discarded">丢弃</button>
+            </div>
+            <div class="stage-quick-actions">
+              <button type="button" class="btn-ghost" id="btn-copy-agent-brief" title="复制当前标本摘要给 Stage 3 Agent">复制给 Agent 参考</button>
+              <button type="button" class="btn-ghost" id="btn-next-specimen" title="快捷键 J 下一条，K 上一条">下一条 (J)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="view-tabs-bar">
+          <div class="view-tabs" id="view-tabs" role="tablist" aria-label="视图切换">
+            <button type="button" class="view-tab is-active" data-view="desktop-folds" role="tab" aria-selected="true">1440 分屏</button>
+            <button type="button" class="view-tab" data-view="desktop-full" role="tab" aria-selected="false">1440 长图</button>
+            <button type="button" class="view-tab" data-view="mobile-folds" role="tab" aria-selected="false">390 手机分屏</button>
+            <button type="button" class="view-tab" data-view="mobile-full" role="tab" aria-selected="false">390 长图</button>
+            <button type="button" class="view-tab" data-view="semantics" role="tab" aria-selected="false">语义结构</button>
+            <button type="button" class="view-tab" data-view="teardown" role="tab" aria-selected="false">Agent 解剖</button>
+          </div>
+          <span class="inline-status" id="pool-feedback" aria-live="polite"></span>
+        </div>
+
+        <div class="stage-body" id="stage-body"></div>
+      </div>
+
+      <div class="stage-compare" id="stage-compare" hidden>
+        <div class="compare-header">
+          <div class="compare-title-wrap">
+            <h2>并排对比</h2>
+            <span class="meta-text">1440 首屏 · 人工判断 · 关联模式</span>
+          </div>
+          <button type="button" class="btn-ghost" id="btn-exit-compare">退出对比</button>
+        </div>
+        <div class="compare-grid">
+          <div class="compare-col">
+            <div class="compare-picker">
+              <label class="sr-only" for="compare-select-a">选择对比标本 A</label>
+              <span class="compare-slot-badge">A</span>
+              <select id="compare-select-a"></select>
+            </div>
+            <div class="compare-col-body" id="compare-body-a"></div>
+          </div>
+          <div class="compare-col">
+            <div class="compare-picker">
+              <label class="sr-only" for="compare-select-b">选择对比标本 B</label>
+              <span class="compare-slot-badge">B</span>
+              <select id="compare-select-b"></select>
+            </div>
+            <div class="compare-col-body" id="compare-body-b"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Progressive Disclosure Human Curation Inspector -->
+    <aside class="inspector-right" id="inspector-right" aria-label="人工治理检视器">
+      <div class="inspector-empty" id="inspector-empty">
+        <p>选中标本后可在此记录判断、打标签与关联模式。</p>
+      </div>
+
+      <form class="inspector-form" id="curation-form" hidden>
+        <div class="inspector-scroll">
+          <div class="section-head inspector-head">
+            <span class="section-kicker">人工治理 · CURATION</span>
+            <span class="usage-meta" id="inspector-usage"></span>
+          </div>
+
+          <div class="curation-missing-note" id="curation-missing-note" hidden>
+            当前标本缺少 <code>curation.json</code>，请先运行 <code>specimen init</code> 初始化后再进行人工治理与拍板。
+          </div>
+
+          <!-- Tier 1: Always visible 10-second curation flow -->
+          <div class="field-group">
+            <label class="field-label" for="notes-input">一句话判断</label>
+            <textarea
+              id="notes-input"
+              data-testid="notes-input"
+              name="human_notes"
+              rows="3"
+              placeholder="记录核心判断、可迁移基因或避坑红线…"
+            ></textarea>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">快捷标签</span>
+            <div class="active-tags" id="active-tags"></div>
+            <div class="preset-tags" id="preset-tags" aria-label="快捷标签"></div>
+            <div class="tag-add-row">
+              <label class="sr-only" for="tag-input">添加自定义标签</label>
+              <input
+                id="tag-input"
+                data-testid="tag-input"
+                type="text"
+                placeholder="输入自定义标签，回车添加"
+                autocomplete="off"
+              >
+              <button type="button" class="btn-ghost" id="btn-add-tag">添加</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <span class="field-label">关联模式</span>
+              <span class="count-meta" id="patterns-selected-count">0 项</span>
+            </div>
+            <div class="active-patterns" id="active-patterns"></div>
+            <div class="pattern-picker" id="pattern-picker">
+              <label class="sr-only" for="pattern-search-input">添加关联模式</label>
+              <input
+                id="pattern-search-input"
+                type="text"
+                placeholder="+ 添加模式（搜索名称或 ID）"
+                autocomplete="off"
+              >
+              <div class="pattern-dropdown" id="pattern-dropdown" role="listbox" aria-label="可选模式" hidden></div>
+            </div>
+          </div>
+
+          <!-- Tier 2: Collapsed advanced options -->
+          <details class="advanced-curation" id="advanced-curation">
+            <summary>高级治理选项</summary>
+            <div class="advanced-curation-body">
+              <div class="field-group">
+                <label class="field-label" for="field-quality">综合质量</label>
+                <select id="field-quality" name="quality_profile">
+                  <option value="unassessed">未评估</option>
+                  <option value="all-round">全能标杆</option>
+                  <option value="structure-only">仅学结构</option>
+                  <option value="visual-only">仅学视觉</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="field-lifecycle">治理阶段</label>
+                <select id="field-lifecycle" name="lifecycle">
+                  <option value="candidate">候选</option>
+                  <option value="verified">已实证</option>
+                  <option value="canonical">典范标杆</option>
+                  <option value="deprecated">已废弃</option>
+                </select>
+              </div>
+
+              <div class="field-group toggle-row">
+                <label class="toggle-label" for="field-allow-ref">
+                  <input id="field-allow-ref" type="checkbox" name="allow_as_explore_ref">
+                  <span>允许发散期参考原图</span>
+                </label>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="inspector-footer">
+          <span class="save-status" id="save-feedback" aria-live="polite"></span>
+          <div class="inspector-footer-actions">
+            <span class="dirty-badge" id="dirty-badge" hidden>未保存</span>
+            <button type="submit" class="btn-primary" data-testid="save-curation" id="btn-save-curation">保存治理</button>
+          </div>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <!-- Lightbox Dialog for Screenshot Inspection -->
+  <dialog class="lightbox" id="lightbox" aria-label="大图预览">
+    <div class="lightbox-bar">
+      <span id="lightbox-caption"></span>
+      <button type="button" class="btn-ghost" id="lightbox-close">关闭 (Esc)</button>
+    </div>
+    <div class="lightbox-canvas" id="lightbox-canvas"></div>
+  </dialog>
+
+  <!-- Roll Preview Dialog -->
+  <dialog class="roll-dialog" id="roll-dialog" aria-label="抽签池预览">
+    <div class="dialog-head">
+      <h2>抽签池模拟结果</h2>
+      <button type="button" class="btn-ghost" id="roll-close">关闭</button>
+    </div>
+    <div class="roll-body" id="roll-body"></div>
+  </dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

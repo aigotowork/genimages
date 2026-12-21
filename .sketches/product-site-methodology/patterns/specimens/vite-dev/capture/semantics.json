@@ -1,0 +1,338 @@
+{
+  "title": "Vite | Next Generation Frontend Tooling",
+  "lang": "en-US",
+  "meta_description": "Next Generation Frontend Tooling",
+  "headings": [
+    {
+      "level": "H1",
+      "text": "The Build Tool for the Web",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Redefining developer experience",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "A shared foundation to build upon",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Powering your favorite frameworks and tools",
+      "visible": true
+    },
+    {
+      "level": "H3",
+      "text": "Loved by the community",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "80k+",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "80m+",
+      "visible": true
+    },
+    {
+      "level": "H3",
+      "text": "Free & open source",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Start building with Vite",
+      "visible": true
+    }
+  ],
+  "landmarks": [
+    {
+      "tag": "header",
+      "role": "header",
+      "aria_label": ""
+    },
+    {
+      "tag": "nav",
+      "role": "nav",
+      "aria_label": "main-nav-aria-label"
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": ""
+    },
+    {
+      "tag": "footer",
+      "role": "footer",
+      "aria_label": ""
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": "GitHub"
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": "Discord"
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": "Bluesky"
+    },
+    {
+      "tag": "svg",
+      "role": "img",
+      "aria_label": "X.com"
+    }
+  ],
+  "primary_actions": [
+    {
+      "tag": "a",
+      "text": "Guide",
+      "href": "/guide/",
+      "role": "",
+      "rect": {
+        "x": 158,
+        "y": 20,
+        "w": 67,
+        "h": 40
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Config",
+      "href": "/config/",
+      "role": "",
+      "rect": {
+        "x": 225,
+        "y": 20,
+        "w": 73,
+        "h": 40
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Plugins",
+      "href": "/plugins/",
+      "role": "",
+      "rect": {
+        "x": 298,
+        "y": 20,
+        "w": 77,
+        "h": 40
+      }
+    },
+    {
+      "tag": "button",
+      "text": "Resources",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 375,
+        "y": 20,
+        "w": 119,
+        "h": 40
+      }
+    },
+    {
+      "tag": "button",
+      "text": "v8.4.2",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 494,
+        "y": 20,
+        "w": 87,
+        "h": 40
+      }
+    },
+    {
+      "tag": "button",
+      "text": "Search Ctrl K",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 999,
+        "y": 21,
+        "w": 144,
+        "h": 38
+      }
+    },
+    {
+      "tag": "button",
+      "text": "Change language",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 1159,
+        "y": 24,
+        "w": 60,
+        "h": 32
+      }
+    },
+    {
+      "tag": "a",
+      "text": "bluesky",
+      "href": "https://bsky.app/profile/vite.dev",
+      "role": "",
+      "rect": {
+        "x": 1235,
+        "y": 22,
+        "w": 36,
+        "h": 36
+      }
+    },
+    {
+      "tag": "a",
+      "text": "mastodon",
+      "href": "https://elk.zone/m.webtoo.ls/@vite",
+      "role": "",
+      "rect": {
+        "x": 1271,
+        "y": 22,
+        "w": 36,
+        "h": 36
+      }
+    },
+    {
+      "tag": "a",
+      "text": "x",
+      "href": "https://x.com/vite_js",
+      "role": "",
+      "rect": {
+        "x": 1307,
+        "y": 22,
+        "w": 36,
+        "h": 36
+      }
+    },
+    {
+      "tag": "a",
+      "text": "discord",
+      "href": "https://chat.vite.dev",
+      "role": "",
+      "rect": {
+        "x": 1343,
+        "y": 22,
+        "w": 36,
+        "h": 36
+      }
+    },
+    {
+      "tag": "a",
+      "text": "github",
+      "href": "https://github.com/vitejs/vite",
+      "role": "",
+      "rect": {
+        "x": 1379,
+        "y": 22,
+        "w": 36,
+        "h": 36
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Get Started",
+      "href": "/guide/",
+      "role": "",
+      "rect": {
+        "x": 41,
+        "y": 419,
+        "w": 119,
+        "h": 38
+      }
+    },
+    {
+      "tag": "a",
+      "text": "View on GitHub",
+      "href": "https://github.com/vitejs/vite",
+      "role": "",
+      "rect": {
+        "x": 180,
+        "y": 419,
+        "w": 150,
+        "h": 38
+      }
+    }
+  ],
+  "aria_snapshot": "- banner:\n  - link \"Vite\":\n    - /url: /\n    - img \"Vite\"\n  - navigation \"Main Navigation\":\n    - text: Main Navigation\n    - link \"Guide\":\n      - /url: /guide/\n    - link \"Config\":\n      - /url: /config/\n    - link \"Plugins\":\n      - /url: /plugins/\n    - button \"Resources\"\n    - button \"v8.4.2\"\n  - button \"Search\"\n  - button \"Change language\"\n  - link \"bluesky\":\n    - /url: https://bsky.app/profile/vite.dev\n  - link \"mastodon\":\n    - /url: https://elk.zone/m.webtoo.ls/@vite\n  - link \"x\":\n    - /url: https://x.com/vite_js\n  - link \"discord\":\n    - /url: https://chat.vite.dev\n  - link \"github\":\n    - /url: https://github.com/vitejs/vite\n- link \"By VoidZero\":\n  - /url: https://voidzero.dev\n  - text: By\n  - img \"VoidZero\"\n- heading \"The Build Tool for the Web\" [level=1]\n- paragraph: Vite is a blazing fast frontend build tool powering the next generation of web applications.\n- link \"Get Started\":\n  - /url: /guide/\n- link \"View on GitHub\":\n  - /url: https://github.com/vitejs/vite\n- radio \"npm\" [checked]\n- text: npm\n- radio \"Yarn\"\n- text: Yarn\n- radio \"pnpm\"\n- text: pnpm\n- radio \"Bun\"\n- text: Bun\n- radio \"Deno\"\n- text: Deno\n- button \"Copy code\"\n- text: bash\n- code: $ npm create vite@latest\n- heading \"Trusted by the world's best software teams\" [level=6]\n- img \"openai\"\n- img \"shopify\"\n- img \"stripe\"\n- img \"linear\"\n- img \"clickup\"\n- img \"wiz\"\n- heading \"Redefining developer experience\" [level=2]\n- paragraph: Vite makes web development enjoyable again\n- heading \"Instant Server Start\" [level=5]\n- paragraph: On demand source file serving over native ESM, with blazing fast dependency pre-bundling.\n- img \"Terminal\"\n- heading \"Lightning Fast HMR\" [level=5]\n- paragraph: Instantly reflect changes as you save, no matter how big your app is.\n- img \"lightning fast hot module replacement\"\n- heading \"Rich Features Out of the Box\" [level=5]\n- paragraph: TypeScript, JSX, CSS, Workers, WebAssembly... and more just a plugin away.\n- heading \"Optimized Build\" [level=5]\n- paragraph: Advanced tree-shaking, built-in minification, fine-grained chunking control powered by Rolldown.\n- img \"optimized build\"\n- heading \"A shared foundation to build upon\" [level=2]\n- heading \"Flexible Plugin System\" [level=5]\n- paragraph: Vite plugins extends Rollup's well-designed plugin interface with a few extra Vite-specific options.\n- heading \"Fully Typed API\" [level=5]\n- paragraph: Designed to be built on top of.\n- img \"typed api\"\n- heading \"First class SSR Support\" [level=5]\n- paragraph: It's never been easier to setup custom SSR (Server-Side Rendering), or build your own SSR framework.\n- img \"SSR Support\"\n- heading \"Continuous ecosystem integration\" [level=5]\n- paragraph: Our CI continuously tests Vite changes against downstream projects, allowing us to improve Vite with stability and confidence.\n- img \"continuous ecosystem integration\"\n- heading \"Powering your favorite frameworks and tools\" [level=2]\n- img \"Frameworks powered by Vite\"\n- heading \"Loved by the community\" [level=3]\n- paragraph: Don't take our word for it - listen to what Vite community members have to say.\n- heading \"80k+\" [level=2]\n- paragraph: Github Stars\n- heading \"80m+\" [level=2]\n- paragraph: Weekly NPM downloads\n- paragraph: I'm loving what Vite enables. We've found building SolidStart that it is less a metaframework but a system of symbiotic Vite plugins. While built with SolidJS in mind, they should scale from our simplest template to opinionated starter. We're building an ecosystem on Vite.\n- img \"Ryan Carniato\"\n- text: Ryan Carniato @RyanCarniato\n- paragraph: Vite is basically the united nations of JavaScript at this point. I'll be there as a representative of Sveltelandia\n- img \"Rich Harris\"\n- text: Rich Harris @Rich_Harris\n- paragraph: Each and every time I use Vite, I feel a true sense of pure and unbridled joy.\n- img \"David East\"\n- text: David East @_davideast\n- paragraph: It's also a great platform to build a framework on since it provides a pluggable dev environment.\n- paragraph: Community is amazing too.\n- img \"Mark Dalgleish\"\n- text: Mark Dalgleish @markdalgleish\n- paragraph: Every time I suspect I've hit the bounds of what Vite can do, I end up being wrong.\n- img \"Jason Miller\"\n- text: Jason Miller @_developit\n- paragraph: Vite has been a game changer for the industry.\n- img \"David Cramer\"\n- text: David Cramer @zeeg\n- paragraph: I am so excited to see so many great frameworks teaming up on top of vite. So many will benefit. ❤️ to the vite team.\n- img \"Dion Almaer\"\n- text: Dion Almaer @dalmaer\n- paragraph: Vite is gonna eat the (JavaScript) world.\n- img \"Christoph Nakazawa\"\n- text: Christoph Nakazawa @cpojer\n- paragraph: Wow, wow, wow, wow, wow, wow, Vite is..... Vite is.... Wow 🤤🤯🙏\n- img \"Nikolaj\"\n- text: Nikolaj @lopugit\n- heading \"Free & open source\" [level=3]\n- paragraph: \"Vite is MIT Licensed and will always be free and open source. This is made possible by our contributors and these companies:\"\n- link \"Become a Sponsor\":\n  - /url: https://github.com/sponsors/vitejs\n- link \"Brought to you by VoidZero\":\n  - /url: https://voidzero.dev\n  - img \"Brought to you by VoidZero\"\n- text: In partnership with\n- link \"Cloudflare\":\n  - /url: https://www.cloudflare.com\n  - img \"Cloudflare\"\n- link \"Bolt\":\n  - /url: https://bolt.new\n  - img \"Bolt\"\n- link \"NuxtLabs\":\n  - /url: https://nuxtlabs.com\n  - img \"NuxtLabs\"\n- text: Platinum Sponsors\n- link \"Storyblok\":\n  - /url: https://www.storyblok.com\n  - img \"Storyblok\"\n- link \"CodeRabbit\":\n  - /url: https://www.coderabbit.ai?utm_source=github&utm_medium=sponsors&utm_campaign=evan_you_2025\n  - img \"CodeRabbit\"\n- link \"Greptile\":\n  - /url: https://www.greptile.com/?utm_source=vite&utm_medium=sponsorship&utm_campaign=vite_sponsor_page\n  - img \"Greptile\"\n- link \"Railway\":\n  - /url: https://railway.com/?utm_medium=sponsor&utm_source=oss&utm_campaign=vite\n  - img \"Railway\"\n- link \"SerpApi\":\n  - /url: https://serpapi.com/?utm_source=vitedev\n  - img \"SerpApi\"\n- text: Gold Sponsors\n- link \"Mux\":\n  - /url: https://mux.com?ref=vitejs\n  - img \"Mux\"\n- link \"Nx\":\n  - /url: https://nx.dev/\n  - img \"Nx\"\n- link \"Handsontable\":\n  - /url: https://handsontable.com/docs/react-data-grid/?utm_source=vite_docs&utm_medium=sponsorship&utm_campaign=library_sponsorship_2024\n  - img \"Handsontable\"\n- link \"Mojam\":\n  - /url: https://mojam.co/\n  - img \"Mojam\"\n- link \"Convex\":\n  - /url: https://convex.dev\n  - img \"Convex\"\n- link \"Catalyst by Zoho\":\n  - /url: https://catalyst.zoho.com/slate/?utm_source=vite.js&utm_medium=sponsorship&utm_campaign=paid\n  - img \"Catalyst by Zoho\"\n- link \"Sanity\":\n  - /url: https://www.sanity.io/\n  - img \"Sanity\"\n- link \"Follower24\":\n  - /url: https://www.follower24.de/\n  - img \"Follower24\"\n- link \"BairesDev\":\n  - /url: https://bairesdev.com/sponsoring-open-source-projects\n  - img \"BairesDev\"\n- contentinfo:\n  - img \"Footer background\"\n  - heading \"Start building with Vite\" [level=2]\n  - paragraph: Prepare for a development environment that can finally keep pace with the speed of your mind.\n  - link \"Get Started\":\n    - /url: /guide/\n  - paragraph: Vite\n  - list:\n    - listitem:\n      - link \"Guide\":\n        - /url: /guide/\n    - listitem:\n      - link \"Config\":\n        - /url: /config/\n    - listitem:\n      - link \"Plugins\":\n        - /url: /plugins/\n  - paragraph: Resources\n  - list:\n    - listitem:\n      - link \"Team\":\n        - /url: /team\n    - listitem:\n      - link \"Blog\":\n        - /url: /blog\n    - listitem:\n      - link \"Releases\":\n        - /url: https://github.com/vitejs/vite/releases\n  - paragraph: Versions\n  - list:\n    - listitem:\n      - link \"Unreleased Docs\":\n        - /url: https://main.vite.dev\n    - listitem:\n      - link \"Vite 7 Docs\":\n        - /url: https://v7.vite.dev\n    - listitem:\n      - link \"Vite 6 Docs\":\n        - /url: https://v6.vite.dev\n    - listitem:\n      - link \"Vite 5 Docs\":\n        - /url: https://v5.vite.dev\n    - listitem:\n      - link \"Vite 4 Docs\":\n        - /url: https://v4.vite.dev\n    - listitem:\n      - link \"Vite 3 Docs\":\n        - /url: https://v3.vite.dev\n    - listitem:\n      - link \"Vite 2 Docs\":\n        - /url: https://v2.vite.dev\n  - paragraph: Social\n  - list:\n    - listitem:\n      - link \"GitHub\":\n        - /url: https://github.com/vitejs/vite\n    - listitem:\n      - link \"Discord\":\n        - /url: https://chat.vite.dev\n    - listitem:\n      - link \"Bluesky\":\n        - /url: https://bsky.app/profile/vite.dev\n    - listitem:\n      - link \"X.com\":\n        - /url: https://x.com/vite_js\n  - paragraph: © 2019-present VoidZero Inc. and Vite contributors. (e6dcf986)",
+  "telemetry": {
+    "body_font": "Inter, sans-serif",
+    "body_font_size": "16px",
+    "body_bg": "rgb(22, 23, 29)",
+    "body_color": "rgb(255, 255, 255)",
+    "h1_font": "\"APK Protocol\", sans-serif",
+    "h1_font_size": "60px",
+    "first_fold_word_count": 40,
+    "first_fold_cta_count": 14,
+    "has_reduced_motion_css": true,
+    "img_count": 48,
+    "svg_count": 19
+  }
+}

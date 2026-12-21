@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Specimen Curation & Capture Manifest Contract Schema",
+  "description": "Authoritative contract for curation.json (human governance layer) and capture/manifest.json (in $defs.manifest).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "slug",
+    "url",
+    "quality_profile",
+    "pool_decision",
+    "lifecycle",
+    "allow_as_explore_ref",
+    "human_tags",
+    "human_notes",
+    "mapped_patterns",
+    "usage",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "url": { "type": "string", "pattern": "^https?://", "minLength": 8 },
+    "title": { "type": "string" },
+    "discovery_context": {
+      "type": "object",
+      "properties": {
+        "focus": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "quality_profile": {
+      "type": "string",
+      "enum": ["all-round", "structure-only", "visual-only", "unassessed"]
+    },
+    "pool_decision": {
+      "type": "string",
+      "enum": ["in_pool", "archive_only", "anti_specimen", "discarded"]
+    },
+    "lifecycle": {
+      "type": "string",
+      "enum": ["candidate", "verified", "canonical", "deprecated"]
+    },
+    "allow_as_explore_ref": { "type": "boolean" },
+    "human_tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "human_notes": { "type": "string" },
+    "mapped_patterns": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+    },
+    "usage": {
+      "type": "object",
+      "required": ["use_count", "last_used_at"],
+      "properties": {
+        "use_count": { "type": "integer", "minimum": 0 },
+        "last_used_at": { "type": ["string", "null"] }
+      }
+    },
+    "teardown_captured_at": { "type": ["string", "null"] },
+    "curated_at": { "type": ["string", "null"] },
+    "updated_at": { "type": "string", "minLength": 10 }
+  },
+  "$defs": {
+    "manifest": {
+      "title": "CaptureBundle Manifest Schema",
+      "type": "object",
+      "required": ["schema_version", "slug", "url", "captured_at", "tool", "viewports", "files"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "final_url": { "type": "string" },
+        "title": { "type": "string" },
+        "captured_at": { "type": "string", "minLength": 10 },
+        "tool": { "type": "string", "minLength": 1 },
+        "viewports": { "type": "object" },
+        "files": { "type": "object" },
+        "sections": { "type": "array" }
+      }
+    }
+  }
+}

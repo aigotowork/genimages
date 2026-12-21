@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Any
 
 from .prd import ProductPRD
+from .product_workbench import ProductBrief
 
 DESIGN_SCHEMA_VERSION = "1.0"
 VIEWPORT_RE = re.compile(r"^[1-9]\d{2,4}x[1-9]\d{2,4}$")
@@ -1018,6 +1019,7 @@ class GroupDesignBundle:
     design_system: DesignSystemSpec
     visual_contract: VisualContract
     prd: ProductPRD | None = None
+    brief: ProductBrief | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -1029,6 +1031,8 @@ class GroupDesignBundle:
         }
         if self.prd is not None:
             payload["prd"] = self.prd.to_dict()
+        if self.brief is not None:
+            payload["brief"] = self.brief.to_dict()
         return payload
 
     @classmethod
@@ -1039,15 +1043,22 @@ class GroupDesignBundle:
             design_system=DesignSystemSpec(group=group, world_name=group),
             visual_contract=VisualContract(group=group),
             prd=None,
+            brief=None,
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "GroupDesignBundle":
         group = str(data.get("group", "")).strip()
+        prd = ProductPRD.from_dict(data.get("prd"))
+        raw_brief = data.get("brief")
+        brief = ProductBrief.from_dict(raw_brief, lenient=True) if isinstance(raw_brief, dict) else None
+        if brief is None and prd is not None and prd.brief is not None:
+            brief = prd.brief
         return cls(
             group=group,
             product=ProductProfile.from_dict(data.get("product") or {"group": group}),
             design_system=DesignSystemSpec.from_dict(data.get("design_system") or {"group": group}),
             visual_contract=VisualContract.from_dict(data.get("visual_contract") or {"group": group}),
-            prd=ProductPRD.from_dict(data.get("prd")),
+            prd=prd,
+            brief=brief,
         )

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "slug": "vite-dev",
+  "url": "https://vite.dev/",
+  "final_url": "https://vite.dev/",
+  "title": "Vite | Next Generation Frontend Tooling",
+  "captured_at": "2026-12-21T02:46:58Z",
+  "tool": "playwright-core/chrome",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "scroll_height": 7843
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "scroll_height": 9889
+    }
+  },
+  "files": {
+    "1440_fold_1": "screens/1440-fold-1.png",
+    "1440_fold_2": "screens/1440-fold-2.png",
+    "1440_fold_3": "screens/1440-fold-3.png",
+    "1440_full": "screens/1440-full.png",
+    "390_fold_1": "screens/390-fold-1.png",
+    "390_fold_2": "screens/390-fold-2.png",
+    "390_fold_3": "screens/390-fold-3.png",
+    "390_full": "screens/390-full.png",
+    "rendered_html": "rendered.html",
+    "semantics_json": "semantics.json"
+  }
+}

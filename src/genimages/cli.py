@@ -27,6 +27,7 @@ from .cli_commands import (
     handle_prd,
     handle_product,
     handle_query,
+    handle_references,
     handle_reprocess,
     handle_resume,
     handle_review,
@@ -53,7 +54,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="genimages",
         description=(
             "面向 Agent 与设计师的结构化生图、多 Group 设计体系、视觉契约与局域网画廊工具。\n"
-            "子命令：gen / resume / gallery / reprocess / runs / query / config / schema / design / contract / catalog / comp / annotate / search / review / prd / suite / product / hook / asset，"
+            "子命令：gen / resume / gallery / reprocess / runs / query / config / schema / design / contract / catalog / comp / annotate / search / review / prd / suite / product / references / hook / asset，"
             "也可直接 genimages --gallery='{\"port\":8765,\"dir\":\"./output\"}'。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -519,12 +520,72 @@ def _build_parser() -> argparse.ArgumentParser:
     hook_uninst.add_argument("--target", required=True, help="目标前端项目目录")
 
     # ---- product ----
-    prod_p = sub.add_parser("product", help="产品设计资源图谱工作台（status / add-revision / adopt）")
+    prod_p = sub.add_parser("product", help="产品设计工作台（list / create / show / set-concept / set-flow / status / set-brief / set-wireframe / add-revision / adopt）")
     prod_sub = prod_p.add_subparsers(dest="product_action")
 
-    prod_stat = prod_sub.add_parser("status", help="输出产品资源图谱快照、哈希脏状态、素材复用矩阵与 Agent 待办队列")
+    prod_list = prod_sub.add_parser("list", help="列出所有独立产品设计项目（ProductProject）")
+    prod_list.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_create = prod_sub.add_parser("create", help="从 0 创建一个独立产品设计项目（零图冷启动）")
+    prod_create.add_argument("--title", required=True, help="产品名称")
+    prod_create.add_argument("--tagline", default="", help="一句话定位")
+    prod_create.add_argument("--id", dest="project_id", default="", help="可选自定义 slug")
+    prod_create.add_argument("--visual-group", dest="visual_group", default="", help="可选关联视觉分组")
+    prod_create.add_argument("--live-url", dest="live_base_url", default="", help="可选运行态预览基地址")
+    prod_create.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_show = prod_sub.add_parser("show", help="查看指定产品项目的完整水合快照（五态呈现 + 走查证据）")
+    prod_show.add_argument("project_id", help="产品 slug")
+    prod_show.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_concept = prod_sub.add_parser("set-concept", help="更新产品 Stage 1 概念、画像与情绪板（ConceptSpace）")
+    prod_concept.add_argument("project_id", help="产品 slug")
+    prod_concept.add_argument("--json", dest="payload", required=True)
+    prod_concept.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_flow = prod_sub.add_parser("set-flow", help="更新产品 Stage 2 页面流转画布（nodes & edges）")
+    prod_flow.add_argument("project_id", help="产品 slug")
+    prod_flow.add_argument("--json", dest="payload", required=True)
+    prod_flow.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_stat = prod_sub.add_parser("status", help="输出产品资源图谱快照、概念画像、线框、素材复用与 Agent 待办队列")
     prod_stat.add_argument("--group", required=True)
     prod_stat.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_brief = prod_sub.add_parser("set-brief", help="设置或更新产品的 Stage 1 概念、愿景与用户画像（ProductBrief）")
+    prod_brief.add_argument("--group", required=True)
+    prod_brief.add_argument("--json", dest="payload", required=True, help="ProductBrief JSON 或 @file.json")
+    prod_brief.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    prod_wf = prod_sub.add_parser("set-wireframe", help="为指定页面设置结构线框块（WireframeBlock[]）")
+    prod_wf.add_argument("--group", required=True)
+    prod_wf.add_argument("--screen", required=True, help="目标 screen_id")
+    prod_wf.add_argument("--json", dest="payload", required=True, help="blocks 数组或 {blocks:[...]} JSON 或 @file.json")
+    prod_wf.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    # ---- references ----
+    ref_p = sub.add_parser("references", help="外部参考资料库（list / add / remove）：网站、图片与交互片段")
+    ref_sub = ref_p.add_subparsers(dest="ref_action")
+
+    ref_ls = ref_sub.add_parser("list", help="列出外部参考（支持按 --group / --kind 筛选）")
+    ref_ls.add_argument("--group", default="")
+    ref_ls.add_argument("--kind", choices=("image", "website", "snippet", ""), default="")
+    ref_ls.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    ref_add = ref_sub.add_parser("add", help="添加或更新外部参考（支持 --json 或快捷字段参数）")
+    ref_add.add_argument("--json", dest="payload", default=None, help="ExternalReference JSON 或 @file.json")
+    ref_add.add_argument("--kind", choices=("image", "website", "snippet"), default="website")
+    ref_add.add_argument("--title", default="")
+    ref_add.add_argument("--url", default="")
+    ref_add.add_argument("--image-url", dest="image_url", default="")
+    ref_add.add_argument("--notes", default="")
+    ref_add.add_argument("--tags", default="", help="逗号分隔标签")
+    ref_add.add_argument("--groups", default="", help="逗号分隔关联产品 Group")
+    ref_add.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
+    ref_rm = ref_sub.add_parser("remove", help="删除指定 ref_id 的外部参考")
+    ref_rm.add_argument("ref_id", help="待删除的 ref_id")
+    ref_rm.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
     prod_add = prod_sub.add_parser("add-revision", help="向指定页面槽位追加 DesignRevision（自动记录上游指纹快照）")
     prod_add.add_argument("--group", required=True)
@@ -637,6 +698,8 @@ def main(argv: list[str] | None = None) -> int:
             return handle_hook(args)
         if args.command == "product":
             return handle_product(args)
+        if args.command == "references":
+            return handle_references(args)
         if args.command == "asset":
             return handle_asset(args, cfg)
         if args.command == "gallery":

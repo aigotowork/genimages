@@ -1,0 +1,486 @@
+{
+  "title": "ui-ux-walkthrough — Let AI use the product like a real user, prove UX issues with state frames, and verify every fix.",
+  "lang": "en",
+  "meta_description": "Automated tests prove code did not throw. UI UX Walkthrough lets your AI coding agent explore the running product with fresh eyes, capture real evidence, pinpoint root causes, and verify the fix.",
+  "headings": [
+    {
+      "level": "H1",
+      "text": "After AI ships the code, let it use the product like a real user.",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Same product. Same task. Two completely different verdicts.",
+      "visible": true
+    },
+    {
+      "level": "H3",
+      "text": "Playwright / Unit Test Suite",
+      "visible": true
+    },
+    {
+      "level": "H3",
+      "text": "UI UX Walkthrough (Clean-Room)",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Not a vague AI critique. A repair brief with before-and-after proof.",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Why can’t the AI that wrote the code audit its own UX?",
+      "visible": true
+    },
+    {
+      "level": "H3",
+      "text": "The four-stage Clean-Room loop",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "See what you actually get—live, right here.",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Hand UX walkthrough to your AI coding agent.",
+      "visible": true
+    },
+    {
+      "level": "H3",
+      "text": "CLI Command Reference",
+      "visible": true
+    },
+    {
+      "level": "H2",
+      "text": "Free for personal, academic, and open-source projects.",
+      "visible": true
+    }
+  ],
+  "landmarks": [
+    {
+      "tag": "header",
+      "role": "header",
+      "aria_label": ""
+    },
+    {
+      "tag": "nav",
+      "role": "nav",
+      "aria_label": "Primary"
+    },
+    {
+      "tag": "div",
+      "role": "group",
+      "aria_label": "Language"
+    },
+    {
+      "tag": "nav",
+      "role": "nav",
+      "aria_label": "Mobile navigation"
+    },
+    {
+      "tag": "main",
+      "role": "main",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tablist",
+      "aria_label": "Why Walkthrough"
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tabpanel",
+      "aria_label": "sc-metadata"
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tablist",
+      "aria_label": "Live Atlas"
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tabpanel",
+      "aria_label": "atlas-journeys"
+    },
+    {
+      "tag": "div",
+      "role": "tablist",
+      "aria_label": "Quick Start"
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "button",
+      "role": "tab",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tabpanel",
+      "aria_label": "qs-prompt"
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tabpanel",
+      "aria_label": "qs-skill"
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tabpanel",
+      "aria_label": "qs-example"
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "div",
+      "role": "tabpanel",
+      "aria_label": "qs-cli"
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "span",
+      "role": "status",
+      "aria_label": ""
+    },
+    {
+      "tag": "footer",
+      "role": "footer",
+      "aria_label": ""
+    }
+  ],
+  "primary_actions": [
+    {
+      "tag": "a",
+      "text": "ui-ux-walkthrough v4.2.0",
+      "href": "/",
+      "role": "",
+      "rect": {
+        "x": 158,
+        "y": 10,
+        "w": 240,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Why Walkthrough",
+      "href": "#compare",
+      "role": "",
+      "rect": {
+        "x": 471,
+        "y": 10,
+        "w": 114,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Evidence & Fix",
+      "href": "#evidence",
+      "role": "",
+      "rect": {
+        "x": 608,
+        "y": 10,
+        "w": 93,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Why Clean-Room",
+      "href": "#cleanroom",
+      "role": "",
+      "rect": {
+        "x": 725,
+        "y": 10,
+        "w": 114,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Live Atlas",
+      "href": "#atlas",
+      "role": "",
+      "rect": {
+        "x": 862,
+        "y": 10,
+        "w": 60,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Quick Start",
+      "href": "#quickstart",
+      "role": "",
+      "rect": {
+        "x": 946,
+        "y": 10,
+        "w": 73,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "EN",
+      "href": "https://ui-ux-walkthrough.aigotowork.work/?scenario=metadata&stage=1&atlas=journeys&qs=prompt&lang=en",
+      "role": "",
+      "rect": {
+        "x": 1095,
+        "y": 10,
+        "w": 44,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "中文",
+      "href": "https://ui-ux-walkthrough.aigotowork.work/zh/?scenario=metadata&stage=1&atlas=journeys&qs=prompt&lang=zh",
+      "role": "",
+      "rect": {
+        "x": 1139,
+        "y": 10,
+        "w": 44,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "GitHub ↗",
+      "href": "https://github.com/aigotowork/ui-ux-walkthrough",
+      "role": "",
+      "rect": {
+        "x": 1197,
+        "y": 10,
+        "w": 85,
+        "h": 44
+      }
+    },
+    {
+      "tag": "button",
+      "text": "02 Evidence-Backed Diagnosis SCREENSHOT + ONTOLOGY Every finding must point to a",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 158,
+        "y": 47,
+        "w": 626,
+        "h": 84
+      }
+    },
+    {
+      "tag": "button",
+      "text": "03 Root-Cause Refactor STRUCTURAL FIX Fixes the entire class of UX friction, not",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 158,
+        "y": 131,
+        "w": 626,
+        "h": 84
+      }
+    },
+    {
+      "tag": "button",
+      "text": "04 Re-Audit & Semantic Diff PROVEN RESOLVED No fix is marked done without a post",
+      "href": "",
+      "role": "",
+      "rect": {
+        "x": 158,
+        "y": 215,
+        "w": 626,
+        "h": 84
+      }
+    },
+    {
+      "tag": "button",
+      "text": "01 StateFrame Replay",
+      "href": "",
+      "role": "tab",
+      "rect": {
+        "x": 158,
+        "y": 599,
+        "w": 179,
+        "h": 44
+      }
+    },
+    {
+      "tag": "button",
+      "text": "02 Before / After Diff",
+      "href": "",
+      "role": "tab",
+      "rect": {
+        "x": 347,
+        "y": 599,
+        "w": 171,
+        "h": 44
+      }
+    },
+    {
+      "tag": "button",
+      "text": "03 Hotspot Anatomy",
+      "href": "",
+      "role": "tab",
+      "rect": {
+        "x": 528,
+        "y": 599,
+        "w": 171,
+        "h": 44
+      }
+    },
+    {
+      "tag": "button",
+      "text": "04 Product Flow Map",
+      "href": "",
+      "role": "tab",
+      "rect": {
+        "x": 710,
+        "y": 599,
+        "w": 174,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Open full-screen Atlas ↗",
+      "href": "/demo/index.html?data=./atlas-data.json&imgBase=./&lang=en#mode=journeys&trace=onboarding-demo&frame=2",
+      "role": "",
+      "rect": {
+        "x": 915,
+        "y": 599,
+        "w": 175,
+        "h": 44
+      }
+    },
+    {
+      "tag": "a",
+      "text": "Run on your own project →",
+      "href": "https://ui-ux-walkthrough.aigotowork.work/?scenario=metadata&stage=1&atlas=journeys&qs=example#quickstart",
+      "role": "",
+      "rect": {
+        "x": 1100,
+        "y": 599,
+        "w": 182,
+        "h": 44
+      }
+    }
+  ],
+  "aria_snapshot": "- link \"Skip to main content\":\n  - /url: \"#main-content\"\n- banner:\n  - link \"ui-ux-walkthrough v4.2.0\":\n    - /url: /\n  - navigation \"Primary\":\n    - link \"Why Walkthrough\":\n      - /url: \"#compare\"\n    - link \"Evidence & Fix\":\n      - /url: \"#evidence\"\n    - link \"Why Clean-Room\":\n      - /url: \"#cleanroom\"\n    - link \"Live Atlas\":\n      - /url: \"#atlas\"\n    - link \"Quick Start\":\n      - /url: \"#quickstart\"\n  - group \"Language\":\n    - link \"EN\":\n      - /url: https://ui-ux-walkthrough.aigotowork.work/?scenario=metadata&stage=1&atlas=journeys&qs=prompt&lang=en\n    - link \"中文\":\n      - /url: https://ui-ux-walkthrough.aigotowork.work/zh/?scenario=metadata&stage=1&atlas=journeys&qs=prompt&lang=zh\n  - link \"GitHub ↗\":\n    - /url: https://github.com/aigotowork/ui-ux-walkthrough\n- main:\n  - text: FOR AI CODING AGENTS · CLAUDE CODE · OPENCODE · CURSOR\n  - heading \"After AI ships the code, let it use the product like a real user.\" [level=1]\n  - paragraph: See like a user. Prove with state frames. Fix at the root.\n  - paragraph: Automated tests prove code did not throw. UI UX Walkthrough lets your AI coding agent explore the running product with fresh eyes, capture real evidence, pinpoint root causes, and verify the fix.\n  - link \"Hand this to your AI →\":\n    - /url: \"#quickstart\"\n  - link \"See what tests miss\":\n    - /url: \"#compare\"\n  - img \"Light optical glass prism refracting a software walkthrough into structured evidence\"\n  - text: Real browser · Clean-room exploration · Verifiable diff Verified smooth UX friction caught 01 · REAL USE Walks like a first-time user Finds broken UX that nobody wrote an assertion for. 02 · HARD PROOF Every issue has visual proof Real screenshots and state deltas—never vague AI opinions. 03 · ROOT CAUSE Pinpoints exact components Maps friction to scene, component, or control bounds. 04 · CLOSED LOOP Before & after verified Re-audits the fix and proves friction dropped to zero. 01 / WHY PASSING TESTS STILL SHIP BROKEN UX\n  - heading \"Same product. Same task. Two completely different verdicts.\" [level=2]\n  - paragraph: Automated tests verify what you remembered to assert. Walkthrough systematically uncovers what breaks when a real human tries to get work done.\n  - tablist \"Why Walkthrough\":\n    - tab \"Inspect & Copy CLI\" [selected]\n    - tab \"Toolbar Hit-Target Overlap\"\n    - tab \"Silent Save & Double Submit\"\n  - tabpanel \"Inspect & Copy CLI\":\n    - text: USER TASK\n    - paragraph: Open an artwork in Field Notes, expand Metadata, and copy the export CLI command.\n    - text: TRADITIONAL E2E / UNIT TEST ✓ ALL TESTS PASSED\n    - heading \"Playwright / Unit Test Suite\" [level=3]\n    - list:\n      - listitem: click(\"#item_grid button\") → detail view rendered\n      - listitem: click(\"#meta_toggle\") → aria-expanded=\"true\"\n      - listitem: expect(\"#meta_body\").toBeVisible() → true\n      - listitem: expect(\"#meta_body\").toContainText(\"field-notes export\") → true\n    - text: 4 passed (0.6s). Ready to merge. UI UX WALKTHROUGH ✗ UX FRICTION CAUGHT\n    - heading \"UI UX Walkthrough (Clean-Room)\" [level=3]\n    - list:\n      - listitem: User expands Metadata expecting readable fields + one-click Copy.\n      - listitem: Sees raw JSON dumped inside a fixed-height scrollable box.\n      - listitem: Has to scroll inside a nested container and manually highlight the command.\n      - listitem: Logs StateFrame F-03 (mismatch) with screenshot + component hotspot.\n    - text: 1 UX Mismatch · 2 violated invariants · 1 missing affordance (copy_cli). ROOT CAUSE PINPOINTED\n    - paragraph: Component meta_body renders raw JSON instead of a structured summary and omits item_detail.meta_panel.meta_body.copy_cli.\n    - paragraph:\n      - strong: Code works, but the user still has to fight a nested scroll box just to copy one line.\n      - text: \"Tests and walkthroughs complement each other: keep tests for known regressions, use walkthroughs to discover unknown friction.\"\n  - text: 02 / FROM DISCOVERY TO VERIFIED FIX\n  - heading \"Not a vague AI critique. A repair brief with before-and-after proof.\" [level=2]\n  - paragraph: \"Following the Field Notes demo above: real Chrome 1440×900 captures from the bundled example before and after fixing the metadata panel.\"\n  - text: \"User expectation Read item parameters cleanly and copy the CLI export command in one click. What actually happened (Before) Metadata dumped raw JSON inside a fixed-height nested scroll box with no copy button. Attributed root cause Component meta_body (item_detail.meta_panel) violated inline_disclosure.1 & .2 and omitted copy_cli. Fix & re-audit verdict (After) Replaced raw JSON dump with structured key-value rows + pinned Copy CLI bar. Re-audit: 0 errors, 0 drifts, friction mismatch → smooth.\"\n  - figure \"Raw JSON in nested scroll box; hotspot highlights meta_body [0.64, 0.30, 0.32, 0.56].\":\n    - text: BEFORE · F-03 · MISMATCH examples/minimal/screens/f03-meta-panel.png\n    - 'img \"Field Notes before fix: raw JSON inside scrollable metadata panel with highlighted meta_body hotspot\"'\n    - text: Raw JSON in nested scroll box; hotspot highlights meta_body [0.64, 0.30, 0.32, 0.56].\n  - figure \"Readable key-value metadata with pinned one-click Copy CLI button.\":\n    - text: AFTER · F-03 · VERIFIED SMOOTH examples/minimal/screens/f03-meta-panel-fixed.png\n    - 'img \"Field Notes after fix: structured metadata key-value summary with one-click Copy CLI button\"'\n    - text: Readable key-value metadata with pinned one-click Copy CLI button.\n  - group: Inspect the underlying StateFrame YAML & validation command\n  - text: 03 / WHY CLEAN-ROOM ISOLATION MATTERS\n  - heading \"Why can’t the AI that wrote the code audit its own UX?\" [level=2]\n  - paragraph: Because it already knows where every hidden button lives. Separating blind exploration from source diagnosis removes author bias.\n  - text: THE AI THAT WROTE THE CODE A FIRST-TIME USER “I know settings are tucked inside the top-right overflow menu.” “Where are the settings? I scanned the page twice.” “That little prism icon obviously means export.” “What does this icon do? There’s no label or tooltip.” “The API returned 200, so the draft is already saved.” “Did it save? Nothing changed when I clicked.” “The Export button is disabled because no project is selected yet.” “Why can’t I click this button? Is the app frozen?”\n  - heading \"The four-stage Clean-Room loop\" [level=3]\n  - button \"01 Blind First-Person Exploration NO SOURCE CODE Eliminates “I know how it works” author bias. An isolated subagent opens the running app with only a user goal—no source files, no CSS, no internal specs—and records every hesitation or mismatch as a StateFrame.\" [disabled] [expanded]:\n    - text: 01 Blind First-Person Exploration NO SOURCE CODE\n    - paragraph: Eliminates “I know how it works” author bias.\n    - paragraph: An isolated subagent opens the running app with only a user goal—no source files, no CSS, no internal specs—and records every hesitation or mismatch as a StateFrame.\n  - button \"02 Evidence-Backed Diagnosis SCREENSHOT + ONTOLOGY Every finding must point to a verifiable frame and target.\":\n    - text: 02 Evidence-Backed Diagnosis SCREENSHOT + ONTOLOGY\n    - paragraph: Every finding must point to a verifiable frame and target.\n  - button \"03 Root-Cause Refactor STRUCTURAL FIX Fixes the entire class of UX friction, not just one pixel.\":\n    - text: 03 Root-Cause Refactor STRUCTURAL FIX\n    - paragraph: Fixes the entire class of UX friction, not just one pixel.\n  - button \"04 Re-Audit & Semantic Diff PROVEN RESOLVED No fix is marked done without a post-fix trace.\":\n    - text: 04 Re-Audit & Semantic Diff PROVEN RESOLVED\n    - paragraph: No fix is marked done without a post-fix trace.\n  - img \"Optical prism separating blind first-person exploration from source-level diagnosis\"\n  - text: 04 / INTERACTIVE UX ATLAS\n  - heading \"See what you actually get—live, right here.\" [level=2]\n  - paragraph: This is the real UX Atlas viewer loaded with the bundled Field Notes before-and-after walkthroughs. Click around—no installation required.\n  - tablist \"Live Atlas\":\n    - tab \"01 StateFrame Replay\" [selected]\n    - tab \"02 Before / After Diff\"\n    - tab \"03 Hotspot Anatomy\"\n    - tab \"04 Product Flow Map\"\n  - link \"Open full-screen Atlas ↗\":\n    - /url: /demo/index.html?data=./atlas-data.json&imgBase=./&lang=en#mode=journeys&trace=onboarding-demo&frame=2\n  - link \"Run on your own project →\":\n    - /url: https://ui-ux-walkthrough.aigotowork.work/?scenario=metadata&stage=1&atlas=journeys&qs=example#quickstart\n  - paragraph: Replay F-01 → F-03 and inspect the exact metadata friction frame.\n  - tabpanel \"01 StateFrame Replay\":\n    - iframe\n  - text: 05 / START IN 10 SECONDS\n  - heading \"Hand UX walkthrough to your AI coding agent.\" [level=2]\n  - paragraph: Copy the prompt below directly into Claude Code, OpenCode, or Cursor—or install the Skill and Python CLI manually.\n  - tablist \"Quick Start\":\n    - tab \"Send to your AI\" [selected]\n    - tab \"Install Agent Skill\"\n    - tab \"Run Minimal Example\"\n    - tab \"Install CLI\"\n  - tabpanel \"Send to your AI\":\n    - paragraph: Paste into Claude Code, OpenCode, or Cursor. Your agent will install the skill, walk through your running app like a first-time user, and open UX Atlas with visual proof.\n    - status\n    - button \"Copy\"\n    - code: \"Install ui-ux-walkthrough from https://github.com/aigotowork/ui-ux-walkthrough (Python 3.10+, PyYAML 6) and link it as an Agent Skill. Then run a Clean-Room UX Walkthrough on my running app: 1. Explore the core user flow like a first-time user without relying on source-code shortcuts. 2. Record every hesitation, mismatch, or blocker as a StateFrame with real browser screenshots. 3. Validate the trace with `python3 scripts/ux.py validate`, pinpoint the root-cause components, fix them cleanly, and re-audit. 4. Launch UX Atlas (`python3 scripts/ux.py atlas --port 8790`) so I can inspect the before/after diff.\"\n  - heading \"CLI Command Reference\" [level=3]\n  - text: Run from the repository root with Python 3.10+ and PyYAML 6. ONTOLOGY\n  - code: python3 scripts/ux.py lint examples/minimal/.pm/ux-scene-graph.yaml\n  - text: Audit scene overload, bbox coverage, and broken transitions.\n  - status\n  - button \"Copy\"\n  - text: CLEAN-ROOM\n  - code: python3 scripts/ux.py brief --ontology examples/minimal/.pm/ux-scene-graph.yaml --phase explore --scenes gallery_home --out-dir examples/minimal/.pm/experiments\n  - text: Print a clean-room exploration brief to stdout (--out-dir sets the target trace directory).\n  - status\n  - button \"Copy\"\n  - text: VALIDATE\n  - code: python3 scripts/ux.py validate examples/minimal/.pm/experiments/onboarding-frames.yaml --ontology examples/minimal/.pm/ux-scene-graph.yaml\n  - text: Verify StateFrame schema, drift, and friction attribution.\n  - status\n  - button \"Copy\"\n  - text: REPORT\n  - code: python3 scripts/ux.py summarize examples/minimal/.pm/experiments/onboarding-frames.yaml --ontology examples/minimal/.pm/ux-scene-graph.yaml\n  - text: Generate a compact friction summary with repair priorities.\n  - status\n  - button \"Copy\"\n  - text: DIFF\n  - code: python3 scripts/ux.py diff examples/minimal/.pm/experiments/onboarding-frames.yaml examples/minimal/.pm/experiments/onboarding-fixed-frames.yaml\n  - text: Compare two walkthrough rounds to prove fixes resolved.\n  - status\n  - button \"Copy\"\n  - text: MERGE\n  - code: python3 scripts/ux.py merge --ontology examples/minimal/.pm/ux-scene-graph.yaml --frames examples/minimal/.pm/experiments/onboarding-frames.yaml\n  - text: Merge discovered affordances back into the scene graph.\n  - status\n  - button \"Copy\"\n  - text: ATLAS\n  - code: python3 scripts/ux.py atlas --project-dir examples/minimal --port 8790\n  - text: Serve the local interactive UX Atlas viewer.\n  - status\n  - button \"Copy\"\n  - text: 06 / OPEN SOURCE & LICENSE\n  - heading \"Free for personal, academic, and open-source projects.\" [level=2]\n  - paragraph: Licensed under PolyForm Noncommercial License 1.0.0.",
+  "telemetry": {
+    "body_font": "\"Plus Jakarta Sans\", \"Noto Sans SC Variable\", -apple-system, BlinkMacSystemFont, sans-serif",
+    "body_font_size": "16px",
+    "body_bg": "rgb(250, 247, 242)",
+    "body_color": "rgb(15, 23, 42)",
+    "h1_font": "\"Plus Jakarta Sans\", \"Noto Sans SC Variable\", -apple-system, BlinkMacSystemFont, sans-serif",
+    "h1_font_size": "52px",
+    "first_fold_word_count": 116,
+    "first_fold_cta_count": 18,
+    "has_reduced_motion_css": true,
+    "img_count": 5,
+    "svg_count": 0
+  }
+}

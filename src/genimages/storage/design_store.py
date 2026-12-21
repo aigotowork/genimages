@@ -24,6 +24,7 @@ from ..contracts.design_system import (
     VisualRole,
 )
 from ..contracts.prd import VALID_PLATFORMS, VALID_STATES, PrdScreenSpec, ProductPRD
+from ..contracts.product_workbench import ProductBrief, WireframeBlock
 from ..contracts.resource_graph import (
     DesignRevision,
     RevisionStatus,
@@ -139,6 +140,8 @@ class DesignSystemStore:
         with self._group_lock(prd.group):
             bundle = self.load_bundle(prd.group)
             if preserve_revisions and bundle.prd is not None:
+                if prd.brief is None and bundle.prd.brief is not None:
+                    prd.brief = bundle.prd.brief
                 old_by_id = {s.screen_id: s for s in bundle.prd.screens}
                 for screen in prd.screens:
                     old = old_by_id.get(screen.screen_id)
@@ -148,7 +151,40 @@ class DesignSystemStore:
                         screen.revisions = {ck: list(chain) for ck, chain in old.revisions.items()}
                     if not screen.binding_ids and old.binding_ids:
                         screen.binding_ids = dict(old.binding_ids)
+                    if not screen.wireframe_blocks and old.wireframe_blocks:
+                        screen.wireframe_blocks = list(old.wireframe_blocks)
             bundle.prd = prd
+            if prd.brief is not None:
+                bundle.brief = prd.brief
+            self.save_bundle(bundle)
+            return bundle
+
+    def save_brief(self, group: str, brief: ProductBrief) -> GroupDesignBundle:
+        brief.validate()
+        with self._group_lock(group):
+            bundle = self.load_bundle(group)
+            bundle.brief = brief
+            if bundle.prd is not None:
+                bundle.prd.brief = brief
+            self.save_bundle(bundle)
+            return bundle
+
+    def save_screen_wireframe(
+        self,
+        group: str,
+        screen_id: str,
+        blocks: list[WireframeBlock],
+    ) -> GroupDesignBundle:
+        for b in blocks:
+            b.validate()
+        with self._group_lock(group):
+            bundle = self.load_bundle(group)
+            if bundle.prd is None:
+                raise ValueError(f"Group {group} 尚未设置 ProductPRD")
+            screen = bundle.prd.get_screen(screen_id)
+            if screen is None:
+                raise ValueError(f"ProductPRD({group}) 中找不到 screen_id: {screen_id}")
+            screen.wireframe_blocks = list(blocks)
             self.save_bundle(bundle)
             return bundle
 

@@ -2,6 +2,7 @@ import type { BoardRecord, GroupByMode, GroupRecord, LayoutMode, VisualRole } fr
 import { usePrefsStore } from '@/shared/store/prefsStore';
 import { create } from 'zustand';
 
+export type WorkbenchId = 'product' | 'visual' | 'library' | 'walkthrough';
 export type SettingsSection = 'appearance' | 'preview' | 'provider' | 'defaults' | 'network';
 export type DesignDrawerTab = 'product' | 'prd' | 'system' | 'contract';
 
@@ -33,6 +34,7 @@ export type EntityModalState =
   | { kind: 'board'; mode: 'edit'; entity: BoardRecord };
 
 interface UiState {
+  workbench: WorkbenchId;
   view: string;
   layoutMode: LayoutMode;
   groupBy: GroupByMode;
@@ -53,6 +55,7 @@ interface UiState {
   visualRoleTarget: VisualRoleTarget | null;
   cacheBust: number;
 
+  setWorkbench: (workbench: WorkbenchId) => void;
   setView: (view: string) => void;
   setLayoutMode: (mode: LayoutMode) => void;
   setGroupBy: (groupBy: GroupByMode) => void;
@@ -83,6 +86,7 @@ interface UiState {
 const bootPrefs = usePrefsStore.getState();
 
 export const useUiStore = create<UiState>((set) => ({
+  workbench: 'product',
   view: 'all',
   layoutMode: bootPrefs.defaultLayout,
   groupBy: bootPrefs.defaultGroupBy,
@@ -103,8 +107,23 @@ export const useUiStore = create<UiState>((set) => ({
   visualRoleTarget: null,
   cacheBust: 0,
 
+  setWorkbench: (workbench) => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (workbench === 'product') url.searchParams.delete('workbench');
+      else url.searchParams.set('workbench', workbench);
+      if (workbench !== 'visual') url.searchParams.delete('view');
+      window.history.replaceState({}, '', url.toString());
+    }
+    set({
+      workbench,
+      mobileSidebarOpen: false,
+    });
+  },
+
   setView: (view) =>
     set((s) => ({
+      workbench: 'visual',
       view,
       pageLimit: usePrefsStore.getState().pageSize,
       selectedRunIds: [],

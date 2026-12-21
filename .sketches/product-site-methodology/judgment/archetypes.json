@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "dimensions": [
+    { "id": "D1", "layer": "首因与识别", "name": "第一眼感受", "en_name": "Visceral Clarity & Mood" },
+    { "id": "D2", "layer": "首因与识别", "name": "产品个性与记忆点", "en_name": "Identity & Logo-Swap Test" },
+    { "id": "D3", "layer": "注意力与交互经济学", "name": "注意力经济性与信息密度", "en_name": "Attention Economy & Signal-to-Noise" },
+    { "id": "D4", "layer": "注意力与交互经济学", "name": "核心操作的愉悦度", "en_name": "Core-Loop Craft" },
+    { "id": "D5", "layer": "艺术指导与空间构图", "name": "构图、空间关系与节奏", "en_name": "Composition & Spatial Grammar" },
+    { "id": "D6", "layer": "艺术指导与空间构图", "name": "艺术指导、材质与微观细节", "en_name": "Art Direction & Materiality" },
+    { "id": "D7", "layer": "商业级完成度", "name": "边缘态与商业完备度", "en_name": "Commercial Finish" },
+    { "id": "D8", "layer": "商业级完成度", "name": "形式与意图的诚实度", "en_name": "Form-Function Integrity" }
+  ],
+  "archetypes": [
+    {
+      "id": "product-launch-site",
+      "name": "产品官网与发布页",
+      "surface_family": "persuade",
+      "summary": "面向陌生访客的说服型页面，在 5–30 秒内建立品类认知、差异化信任与最短试用转化。",
+      "primary_user_job": "快速判断产品解决什么痛点、与现有方案有何本质区别，并无阻力开始第一步试用。",
+      "weights": { "D1": 20, "D2": 16, "D3": 12, "D4": 8, "D5": 14, "D6": 12, "D7": 8, "D8": 10 },
+      "density_target": "airy",
+      "signature_opportunities": [
+        "首屏用真实可核验的产品证据（而非抽象插画）直接证明核心主张",
+        "用克制但具辨识度的材质/排版对比建立过目不忘的品牌签名",
+        "提供零安装静态只读真实产物体验，让访客先体验成果再决定接入"
+      ],
+      "blind_spots": [
+        "把内部代码架构或术语目录直接翻译成官网板块",
+        "用交互小游戏吞掉方案对比的主张，导致不点交互就看不懂结论",
+        "390px 移动端首屏被插画或长导语撑满，主 CTA 被挤到首屏之外"
+      ],
+      "anti_pattern_ids": ["AP-ARCH-MIRROR", "AP-INTERACTION-GATED", "AP-CARD-SOUP", "AP-TEMPLATE-SLOP"],
+      "upgrade_pattern_ids": ["UP-LIVE-STATIC-EMBED", "UP-SIDE-BY-SIDE-CONTRAST", "UP-COPY-TO-AGENT-CTA"],
+      "benchmark_anchors": [
+        { "name": "Stripe", "why": "信息层级与真实交互证据极度融合，商业完成度与微观排版无可挑剔" },
+        { "name": "Linear", "why": "产品个性、节奏张力与精准克制的视觉世界高度统一" },
+        { "name": "Raycast", "why": "开发者工具的趣味感、真实操作演示与最短行动入口结合极佳" }
+      ]
+    },
+    {
+      "id": "operational-workbench",
+      "name": "高频操作工作台",
+      "surface_family": "operate",
+      "summary": "供专业用户每日高频筛选、审阅、批处理与决策的作业界面，核心是极高信噪比与顺手的核心操作循环。",
+      "primary_user_job": "以最少点击、最短视线跳跃和零歧义状态反馈，连续高效地完成审阅、分类或批处理决策。",
+      "weights": { "D1": 8, "D2": 6, "D3": 24, "D4": 24, "D5": 12, "D6": 8, "D7": 12, "D8": 6 },
+      "density_target": "compact",
+      "signature_opportunities": [
+        "同屏整合核心决策所需的全部上下文（如摘要条+实拍+快捷决策），消除反复切 Tab",
+        "提供 J/K 键盘流、单键拍板与无损撤销，让连续处理 50 条任务充满节奏感",
+        "将低频字段收入渐进披露抽屉，让高频动作永远保持单屏静止可达"
+      ],
+      "blind_spots": [
+        "把数据库表结构原样平铺成 15 个表单字段，收极高的注意力税",
+        "把需要对照查看的两个信息拆在互斥 Tab 里，迫使用户来回切换",
+        "缺少全局进度/健康度可视化汇总，用户只见单条记录不见全盘态势"
+      ],
+      "anti_pattern_ids": ["AP-DB-FORM-DUMP", "AP-TAB-PINGPONG", "AP-NOISE-BORDERS", "AP-EMPTY-DEADEND"],
+      "upgrade_pattern_ids": ["UP-KPI-VISUAL-STRIP", "UP-INLINE-QUICK-TRIAGE", "UP-PROGRESSIVE-DRAWER", "UP-SPLIT-COMPARE"],
+      "benchmark_anchors": [
+        { "name": "Linear Issue Triage", "why": "键盘优先、状态密度极高却丝毫不显拥挤的审阅与分诊标杆" },
+        { "name": "Superhuman", "why": "将高频重复动作打磨成极低延迟、充满愉悦手感的代表" }
+      ]
+    },
+    {
+      "id": "analytics-dashboard",
+      "name": "数据报告与指标台",
+      "surface_family": "analyze",
+      "summary": "用于监控状态分布、趋势变化、异常定位与跨期对比的分析型界面，核心是图形化认知效率与下钻闭环。",
+      "primary_user_job": "在 3 秒内判断整体是否健康、异常出在哪里、较基线是变好还是变差，并一键下钻到明细。",
+      "weights": { "D1": 12, "D2": 6, "D3": 22, "D4": 12, "D5": 14, "D6": 8, "D7": 10, "D8": 16 },
+      "density_target": "balanced",
+      "signature_opportunities": [
+        "用带基线锚点的分布条、迷你趋势线（Sparkline）和热力矩阵替代孤立纯数字",
+        "异常值自动浮出顶部并支持点击直接联动筛选明细，实现图即筛选器",
+        "所有数值使用等宽数字（tabular-nums）与明确单位/同比语义色"
+      ],
+      "blind_spots": [
+        "偷懒用 6–8 个一模一样的纯数字大卡片堆砌指标，没有基线也没有趋势",
+        "图表只做装饰不提供悬停精确值或点击下钻，看完依然不知道该改哪里",
+        "用彩虹配色或 3D 饼图制造视觉噪音，违背数据诚实度"
+      ],
+      "anti_pattern_ids": ["AP-RAW-NUMBER-WALL", "AP-DECORATIVE-CHART", "AP-CARD-SOUP", "AP-NOISE-BORDERS"],
+      "upgrade_pattern_ids": ["UP-KPI-VISUAL-STRIP", "UP-TREND-DELTA-SPARKLINE", "UP-DISTRIBUTION-HEATBAR", "UP-CHART-AS-FILTER"],
+      "benchmark_anchors": [
+        { "name": "Stripe Radar & Dashboard", "why": "克制的等宽数字、清晰的同比基线与极高可读性的轻量折线/分布条" },
+        { "name": "Vercel Observability", "why": "高密度指标与一键下钻日志的无缝衔接" }
+      ]
+    },
+    {
+      "id": "creation-studio",
+      "name": "创作画布与编辑器",
+      "surface_family": "create",
+      "summary": "以用户作品为绝对主角的创作与编辑空间（如生图工作室、设计画布、代码/文档编辑器）。",
+      "primary_user_job": "沉浸式专注当前创作对象，通过低干扰工具与即时反馈快速迭代、对比版本并安全撤销。",
+      "weights": { "D1": 10, "D2": 12, "D3": 14, "D4": 24, "D5": 12, "D6": 12, "D7": 10, "D8": 6 },
+      "density_target": "canvas-first",
+      "signature_opportunities": [
+        "让画布占据 65% 以上视觉面积，工具与属性面板按当前选中对象上下文浮现",
+        "提供丝滑的原位缩放、版本对比滑尺与零负担撤销/历史快照",
+        "界面自身退居中性底色，绝不与用户的作品色彩抢视觉注意力"
+      ],
+      "blind_spots": [
+        "四周工具栏与参数抽屉挤占半屏，作品本身缩成邮票大小",
+        "界面强调色过于花哨，干扰用户对自己作品色彩和构图的判断",
+        "耗时生成/渲染缺少局部骨架占位与进度反馈，或切换参数丢失当前草稿"
+      ],
+      "anti_pattern_ids": ["AP-CHROME-CROWDING", "AP-DB-FORM-DUMP", "AP-LAYOUT-JUMP", "AP-EMPTY-DEADEND"],
+      "upgrade_pattern_ids": ["UP-CONTEXTUAL-INSPECTOR", "UP-SPLIT-COMPARE", "UP-PROGRESSIVE-DRAWER"],
+      "benchmark_anchors": [
+        { "name": "Figma", "why": "画布绝对优先、按选中上下文切换的右侧属性栏与极佳直接操纵手感" },
+        { "name": "Apple Photos / Lightroom", "why": "中性界面退让作品、即时无损调节与前后对比标杆" }
+      ]
+    },
+    {
+      "id": "catalog-gallery",
+      "name": "检索与目录画廊",
+      "surface_family": "browse",
+      "summary": "用于浏览、多维筛选、对比与挑选视觉素材、模板、标本或商品的目录型界面。",
+      "primary_user_job": "快速扫描大量候选项、按多维条件收敛范围、并排对比优劣并挑出目标。",
+      "weights": { "D1": 14, "D2": 10, "D3": 18, "D4": 16, "D5": 16, "D6": 10, "D7": 10, "D8": 6 },
+      "density_target": "balanced",
+      "signature_opportunities": [
+        "让缩略图成为视觉主角，单卡片元信息克制在 2–3 个核心锚点以内",
+        "支持不离开列表的快速预览（Quick Look）与一键并排对比",
+        "筛选条件与结果计数即时联动，空结果时提供一键放宽条件"
+      ],
+      "blind_spots": [
+        "每张画廊卡片塞满 5 行文字、4 个标签和 3 个按钮，破坏视觉扫描节奏",
+        "顶部筛选、排序、标签、搜索堆成三行工具栏，未滚动先消耗半屏",
+        "点进详情再返回时丢失滚动位置和已选筛选条件"
+      ],
+      "anti_pattern_ids": ["AP-CARD-SOUP", "AP-FILTER-WALL", "AP-EMPTY-DEADEND", "AP-LAYOUT-JUMP"],
+      "upgrade_pattern_ids": ["UP-SPLIT-COMPARE", "UP-QUICK-PEEK-DRAWER", "UP-INLINE-QUICK-TRIAGE"],
+      "benchmark_anchors": [
+        { "name": "Mobbin / Cosmos", "why": "极高视觉纯净度的画廊扫描体验与轻量多维筛选" },
+        { "name": "Airbnb Search", "why": "地图/列表联动、清晰筛选状态与克制卡片信息密度的商业典范" }
+      ]
+    },
+    {
+      "id": "docs-editorial",
+      "name": "文档与知识阅读",
+      "surface_family": "read",
+      "summary": "技术文档、长文指南、方法论手册与 API 参考，核心是长时阅读舒适度、层级定位与即拿即用。",
+      "primary_user_job": "迅速定位到自己需要的那一节，无障碍理解概念或复制可运行命令，不被多余装饰打断。",
+      "weights": { "D1": 10, "D2": 6, "D3": 20, "D4": 12, "D5": 18, "D6": 14, "D7": 12, "D8": 8 },
+      "density_target": "airy",
+      "signature_opportunities": [
+        "严控正文阅读行宽（60–72 字符）与清晰标题层级，侧边目录随滚动精准高亮",
+        "代码块配备能力感知一键复制、语言/环境切换与明确的成功判定说明",
+        "提供全局 Cmd+K 语义检索与上下文面包屑"
+      ],
+      "blind_spots": [
+        "正文铺满 1440px 宽屏导致视线折返困难，行高过紧难以长读",
+        "代码块只有孤立片段，缺少前提环境与复制成功反馈",
+        "术语和背景铺垫过长，找不到“最快跑通的第一条命令”"
+      ],
+      "anti_pattern_ids": ["AP-WALL-OF-PROSE", "AP-NOISE-BORDERS", "AP-UNVERIFIED-CLIPBOARD"],
+      "upgrade_pattern_ids": ["UP-CAPABILITY-CLIPBOARD", "UP-READING-RHYTHM-TOC", "UP-COPY-TO-AGENT-CTA"],
+      "benchmark_anchors": [
+        { "name": "Stripe Docs", "why": "双栏代码联动、清晰阅读节奏与极高完成度的交互式文档标杆" },
+        { "name": "Vite / Astro Docs", "why": "清爽排版、零干扰导航与清晰快速上手路径" }
+      ]
+    },
+    {
+      "id": "form-onboarding",
+      "name": "表单与配置向导",
+      "surface_family": "configure",
+      "summary": "首次初始化、项目配置、权限设置与多步引导流，核心是降低心理摩擦、智能默认值与防错安全感。",
+      "primary_user_job": "在不查阅厚说明书的情况下，安全、准确、快速地完成配置并立即看到生效结果。",
+      "weights": { "D1": 12, "D2": 6, "D3": 20, "D4": 22, "D5": 10, "D6": 8, "D7": 16, "D8": 6 },
+      "density_target": "airy",
+      "signature_opportunities": [
+        "给出 80% 场景开箱即用的智能默认值，把 20% 高级选项折叠在渐进披露区",
+        "即时就地校验并给出可执行修复建议，而非提交后顶部抛一行红色报错",
+        "边改配置边在右侧实时预览最终生效效果"
+      ],
+      "blind_spots": [
+        "一屏抛出 20 个必填与选填混杂的输入框，造成决策瘫痪",
+        "错误提示只说“格式无效”，不说合法格式是什么",
+        "修改未保存时离开页面直接静默丢弃用户输入"
+      ],
+      "anti_pattern_ids": ["AP-DB-FORM-DUMP", "AP-UNHELPFUL-ERROR", "AP-EMPTY-DEADEND"],
+      "upgrade_pattern_ids": ["UP-PROGRESSIVE-DRAWER", "UP-LIVE-CONFIG-PREVIEW", "UP-INLINE-QUICK-TRIAGE"],
+      "benchmark_anchors": [
+        { "name": "Vercel Project Import", "why": "自动探测框架与智能默认值，将复杂部署压缩为一次确认" },
+        { "name": "Linear Onboarding", "why": "每步只做一个清晰决定、带即时视觉反馈的丝滑引导" }
+      ]
+    },
+    {
+      "id": "profile-portfolio",
+      "name": "个人主页与作品集",
+      "surface_family": "persuade",
+      "summary": "展示个人或工作室身份、代表作品、审美主张与联系方式的门面页面，核心是独特个性与策展节奏。",
+      "primary_user_job": "在 10 秒内记住创作者的独特气质与代表作水准，并产生深入浏览或建立联系的意愿。",
+      "weights": { "D1": 20, "D2": 22, "D3": 10, "D4": 8, "D5": 16, "D6": 14, "D7": 4, "D8": 6 },
+      "density_target": "airy",
+      "signature_opportunities": [
+        "强烈且自洽的个人艺术指导（字体配对、留白张力、材质细节），彻底通过遮标测试",
+        "用非对称策展节奏展示 3–5 件高含金量代表作，而非平铺 20 个同质缩略图",
+        "克制的微交互签名（如精妙悬停预览、平滑页面转场）体现工艺执念"
+      ],
+      "blind_spots": [
+        "照搬千篇一律的“头像+简历时间轴+三列卡片”模板，毫无个人记忆点",
+        "为了炫技堆砌卡顿的 3D/粒子特效，导致作品本身看不清、手机端发烫",
+        "只有漂亮图集没有作品背后的问题、角色与结果说明"
+      ],
+      "anti_pattern_ids": ["AP-TEMPLATE-SLOP", "AP-CARD-SOUP", "AP-INTERACTION-GATED"],
+      "upgrade_pattern_ids": ["UP-EDITORIAL-ASYMMETRY", "UP-LIVE-STATIC-EMBED"],
+      "benchmark_anchors": [
+        { "name": "Rauno Freiberg / Emil Kowalski", "why": "克制排版、极高工艺微交互与清晰作品策展的开发者个人站典范" },
+        { "name": "Teenage Engineering", "why": "极具辨识度的工业网格美学与产品个性表达" }
+      ]
+    },
+    {
+      "id": "feed-collaboration",
+      "name": "社区与协作信息流",
+      "surface_family": "collaborate",
+      "summary": "多人动态、评审评论流、活动时间线与通知中心，核心是主内容聚焦、轻量化互动与状态同步清晰。",
+      "primary_user_job": "快速区分未读/重要动态、看清上下文并完成轻量化回复、标记或认领。",
+      "weights": { "D1": 10, "D2": 8, "D3": 20, "D4": 20, "D5": 12, "D6": 8, "D7": 14, "D8": 8 },
+      "density_target": "balanced",
+      "signature_opportunities": [
+        "按重要度与已读/未读建立清晰视觉降噪，把回复/反应控制在单次点击内",
+        "支持列表内直接展开上下文预览（Quick Peek），减少页面跳来跳去",
+        "多人状态与时间线折叠同类噪音事件，突出真正需要人决策的节点"
+      ],
+      "blind_spots": [
+        "系统自动日志和人类关键决策混排同权重，重要信息被淹没",
+        "每条动态外层套厚重阴影卡片，屏幕一屏只装得下 2 条内容",
+        "回复或标记已读后整页刷新导致阅读位置丢失"
+      ],
+      "anti_pattern_ids": ["AP-CARD-SOUP", "AP-NOISE-BORDERS", "AP-TAB-PINGPONG", "AP-LAYOUT-JUMP"],
+      "upgrade_pattern_ids": ["UP-QUICK-PEEK-DRAWER", "UP-INLINE-QUICK-TRIAGE", "UP-DISTRIBUTION-HEATBAR"],
+      "benchmark_anchors": [
+        { "name": "Linear Inbox", "why": "极度克制的通知降噪、左右分栏即时预览与单键归档手感" },
+        { "name": "GitHub PR Timeline (Refined)", "why": "将代码变更、机器检查与人类讨论折叠组织在同一条因果线中" }
+      ]
+    },
+    {
+      "id": "ai-copilot-workspace",
+      "name": "AI 对话与任务协作台",
+      "surface_family": "collaborate",
+      "summary": "人与 AI Agent 共同规划、执行、审阅产物与校验结果的协作界面，核心是意图透明、产物可视化与可控介入。",
+      "primary_user_job": "清晰下达意图、实时看清 Agent 正在做什么与产出了什么证据，并随时暂停、修正或拍板。",
+      "weights": { "D1": 12, "D2": 8, "D3": 16, "D4": 22, "D5": 10, "D6": 8, "D7": 12, "D8": 12 },
+      "density_target": "balanced",
+      "signature_opportunities": [
+        "将“对话流”与“结构化产物/画布/Diff 视图”左右分离，不再把所有东西塞进聊天泡泡",
+        "把冗长的工具调用日志默认折叠为紧凑状态胶囊，仅在展开或出错时显示细节",
+        "在不可逆节点提供清晰的确认卡片与一键回滚，给予人类完全掌控感"
+      ],
+      "blind_spots": [
+        "无论什么任务都输出 2000 字纯文本瀑布流，让用户在一堆字里找结论和产物",
+        "执行耗时任务时缺少当前阶段与进度反馈，用户不知道卡死了还是在跑",
+        "隐藏了关键证据来源，让用户无法核验 AI 结论是否可靠"
+      ],
+      "anti_pattern_ids": ["AP-WALL-OF-PROSE", "AP-UNHELPFUL-ERROR", "AP-LAYOUT-JUMP", "AP-EMPTY-DEADEND"],
+      "upgrade_pattern_ids": ["UP-SPLIT-COMPARE", "UP-PROGRESSIVE-DRAWER", "UP-KPI-VISUAL-STRIP", "UP-LIVE-CONFIG-PREVIEW"],
+      "benchmark_anchors": [
+        { "name": "Claude Artifacts / Cursor Composer", "why": "对话与可预览产物/Diff 双栏分离，降低纯文本认知负担" },
+        { "name": "v0 / Bolt", "why": "将意图、实时预览与版本切换整合在同一工作空间" }
+      ]
+    }
+  ]
+}

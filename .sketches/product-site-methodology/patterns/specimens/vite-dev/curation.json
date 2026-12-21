@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "slug": "vite-dev",
+  "url": "https://vite.dev/",
+  "title": "Vite | Next Generation Frontend Tooling",
+  "quality_profile": "all-round",
+  "pool_decision": "archive_only",
+  "lifecycle": "candidate",
+  "allow_as_explore_ref": false,
+  "human_tags": [],
+  "human_notes": "",
+  "mapped_patterns": [
+    "asymmetric-proof-stage",
+    "capability-aware-clipboard",
+    "transparent-boundary-footer"
+  ],
+  "usage": {
+    "use_count": 0,
+    "last_used_at": null
+  },
+  "curated_at": null,
+  "updated_at": "2026-12-21T04:19:16Z",
+  "discovery_context": {
+    "focus": "hero, proof, ecosystem",
+    "note": "知名开源构建工具标杆，验证外部站点采集与语义提取"
+  },
+  "teardown_captured_at": "2026-12-21T02:46:58Z"
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "slug": "ui-ux-walkthrough-live",
+  "url": "https://ui-ux-walkthrough.aigotowork.work/",
+  "final_url": "https://ui-ux-walkthrough.aigotowork.work/",
+  "title": "ui-ux-walkthrough — Let AI use the product like a real user, prove UX issues with state frames, and verify every fix.",
+  "captured_at": "2026-12-21T02:45:41Z",
+  "tool": "playwright-core/chrome",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "scroll_height": 6901
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "scroll_height": 11068
+    }
+  },
+  "files": {
+    "1440_fold_1": "screens/1440-fold-1.png",
+    "1440_fold_2": "screens/1440-fold-2.png",
+    "1440_fold_3": "screens/1440-fold-3.png",
+    "1440_full": "screens/1440-full.png",
+    "390_fold_1": "screens/390-fold-1.png",
+    "390_fold_2": "screens/390-fold-2.png",
+    "390_fold_3": "screens/390-fold-3.png",
+    "390_full": "screens/390-full.png",
+    "rendered_html": "rendered.html",
+    "semantics_json": "semantics.json"
+  }
+}

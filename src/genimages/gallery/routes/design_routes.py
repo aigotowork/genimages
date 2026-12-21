@@ -9,6 +9,7 @@ from urllib.parse import unquote
 
 from ...contracts.design_system import DesignSystemSpec, ProductProfile, VisualBinding
 from ...contracts.prd import ProductPRD
+from ...contracts.product_workbench import ProductBrief, WireframeBlock
 from ...contracts.token_export import export_design_tokens
 from ...suite import audit_suite_consistency, build_product_workspace, plan_suite
 
@@ -23,7 +24,9 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
         if rest.endswith("/workspace"):
             group_name = unquote(rest[: -len("/workspace")]).strip("/")
             bundle = design_store.load_bundle(group_name)
-            handler._send_json(build_product_workspace(bundle, ctx.store))
+            handler._send_json(
+                build_product_workspace(bundle, ctx.store, reference_store=getattr(ctx, "reference_store", None))
+            )
             return True
         if rest.endswith("/design.md"):
             group_name = unquote(rest[: -len("/design.md")]).strip("/")
@@ -91,7 +94,9 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             notes=str(body.get("notes") or ""),
             auto_bind_contract=bool(body.get("auto_bind_contract", True)),
         )
-        workspace = build_product_workspace(bundle, ctx.store)
+        workspace = build_product_workspace(
+            bundle, ctx.store, reference_store=getattr(ctx, "reference_store", None)
+        )
         handler._send_json({"revision": rev.to_dict(), "workspace": workspace}, HTTPStatus.CREATED)
         return True
     if path.startswith("/api/design/") and "/screens/" in path and path.endswith("/adopt"):
@@ -112,7 +117,9 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             )
         except KeyError as exc:
             raise FileNotFoundError(str(exc)) from exc
-        workspace = build_product_workspace(bundle, ctx.store)
+        workspace = build_product_workspace(
+            bundle, ctx.store, reference_store=getattr(ctx, "reference_store", None)
+        )
         handler._send_json({"revision": rev.to_dict(), "workspace": workspace}, HTTPStatus.OK)
         return True
     if path.startswith("/api/design/") and path.endswith("/explore"):
@@ -280,6 +287,29 @@ def handle_patch(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> boo
         payload["group"] = group_name
         bundle = design_store.save_design_system(DesignSystemSpec.from_dict(payload))
         handler._send_json(bundle.to_dict())
+        return True
+    if path.startswith("/api/design/") and path.endswith("/brief"):
+        group_name = unquote(path[len("/api/design/") : -len("/brief")]).strip("/")
+        brief = ProductBrief.from_dict(body)
+        if brief is None:
+            raise ValueError("brief 请求体不能为空")
+        bundle = design_store.save_brief(group_name, brief)
+        handler._send_json(
+            build_product_workspace(bundle, ctx.store, reference_store=getattr(ctx, "reference_store", None))
+        )
+        return True
+    if path.startswith("/api/design/") and "/screens/" in path and path.endswith("/wireframe"):
+        rest = path[len("/api/design/") : -len("/wireframe")]
+        group_part, screen_part = rest.split("/screens/", 1)
+        group_name = unquote(group_part).strip("/")
+        screen_id = unquote(screen_part).strip("/")
+        if "blocks" not in body or not isinstance(body.get("blocks"), list):
+            raise ValueError("wireframe 请求体必须包含 blocks 数组")
+        blocks = [WireframeBlock.from_dict(b) for b in body["blocks"]]
+        bundle = design_store.save_screen_wireframe(group_name, screen_id, blocks)
+        handler._send_json(
+            build_product_workspace(bundle, ctx.store, reference_store=getattr(ctx, "reference_store", None))
+        )
         return True
     if path.startswith("/api/design/") and path.endswith("/prd"):
         group_name = unquote(path[len("/api/design/") : -len("/prd")]).strip("/")

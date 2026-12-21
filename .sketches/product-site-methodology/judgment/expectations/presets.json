@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "presets": [
+    {
+      "id": "editorial-light-craft",
+      "name": "浅色编辑光学高工艺（Light Editorial Atelier）",
+      "aesthetic_direction": "暖白纸张底色 + 深墨色高对比排版 + 1px 细线空间分区 + 单一钴蓝/青绿语义强调 + 克制有趣的微交互",
+      "emotional_tone": ["精致", "克制", "有趣", "有品牌辨识度"],
+      "polarity": "light",
+      "motion_level": "crafted-micro",
+      "density_preference": "balanced",
+      "must_have_signals": [
+        "浅色纸张或柔和暖白基底，绝非刺眼纯白与默认灰框",
+        "靠细线、留白与排版层级分区，零笨重大卡片堆砌",
+        "至少 1–2 处克制但令人愉悦的微交互或视觉签名（如不漂移热区反馈、精致图形化状态或平滑状态切变）",
+        "视觉素材/截图与页面底色自然融合，无生硬贴图割裂感"
+      ],
+      "hard_taboos": [
+        "大段厚重卡片套小卡片堆砌",
+        "啰嗦的段落式功能解释文本",
+        "一眼看穿的 AI 默认蓝紫渐变模板感",
+        "强制必须点击/拖动才能看懂核心结论"
+      ],
+      "quality_bar": 85,
+      "notes": "适用于面向开发者与创作者的高审美浅色官网、审阅台与编辑型产品。"
+    },
+    {
+      "id": "precision-dark-instrument",
+      "name": "深色精密仪器（Precision Dark Instrument）",
+      "aesthetic_direction": "深碳灰分层表面 + 极细半透明描边 + 高精度等宽数据 + 单一高纯度信号色",
+      "emotional_tone": ["精密", "锋利", "高效", "专业可信赖"],
+      "polarity": "dark",
+      "motion_level": "crafted-micro",
+      "density_preference": "compact",
+      "must_have_signals": [
+        "深色层级有明确亮度梯度（底面/浮层/高亮清晰），对比度满足 >=4.5:1",
+        "数字与状态采用等宽对齐与高辨识度信号色",
+        "键盘导航与快捷指令手感干脆，零多余装饰动效"
+      ],
+      "hard_taboos": [
+        "廉价霓虹发光污染（过度 box-shadow glow）",
+        "纯黑 #000 与纯白 #FFF 刺眼高反差",
+        "高密度界面缺少视觉降噪导致满屏亮色抢焦点"
+      ],
+      "quality_bar": 85,
+      "notes": "适用于 IDE、开发者控制台、实时监控与专业暗色工作台。"
+    },
+    {
+      "id": "expressive-playful-studio",
+      "name": "趣味表现力工作室（Expressive Playful Studio）",
+      "aesthetic_direction": "强视觉记忆点 + 生动编排动效 + 定制插画/图形素材 + 意外惊喜感",
+      "emotional_tone": ["有趣", "鲜活", "惊喜", "高辨识度"],
+      "polarity": "adaptive",
+      "motion_level": "expressive-choreography",
+      "density_preference": "airy",
+      "must_have_signals": [
+        "具备一眼记住的专属视觉语言与标志性交互彩蛋",
+        "动效有明确物理节奏（缓动、响应性）且严格支持 prefers-reduced-motion",
+        "趣味服务于核心内容表达，不牺牲可读性与首屏主行动"
+      ],
+      "hard_taboos": [
+        "只顾炫技特效导致 5 秒看不懂产品定位",
+        "动画持续晃动干扰正文阅读或导致点击热区漂移",
+        "移动端掉帧、溢出或首屏被装饰物完全占满"
+      ],
+      "quality_bar": 85,
+      "notes": "适用于创意工具官网、作品集、交互展示型产品。"
+    },
+    {
+      "id": "calm-high-density-pro",
+      "name": "沉静高密度专业台（Calm High-Density Pro）",
+      "aesthetic_direction": "极低视觉噪音 + 图形化状态密度 + 零废话标签 + 极短操作路径",
+      "emotional_tone": ["沉静", "清晰", "极速", "零打扰"],
+      "polarity": "light",
+      "motion_level": "minimal",
+      "density_preference": "compact",
+      "must_have_signals": [
+        "高信息密度下仍保持清晰主次与呼吸感",
+        "多维状态汇总优先采用紧凑图形化表达（分布条/迷你趋势图）而非纯数字堆砌",
+        "核心高频操作 1–2 步内完成，低频设置彻底收敛"
+      ],
+      "hard_taboos": [
+        "把数据库原始字段全部平铺成大表单",
+        "每行每块都画重边框与阴影造成视觉噪音地板",
+        "缺少空态引导、错误恢复或未保存脏状态提醒"
+      ],
+      "quality_bar": 82,
+      "notes": "适用于数据报告台、运维/审阅工作台与高频业务后台。"
+    }
+  ]
+}

@@ -1,0 +1,695 @@
+{
+  "schema_version": 1,
+  "catalog_version": "2026.12.21-v1",
+  "categories": [
+    {
+      "id": "hero-opening",
+      "label": "首屏与开场",
+      "description": "5 秒内完成品类识别、价值承诺与主行动呈现的首屏结构模式"
+    },
+    {
+      "id": "proof-comparison",
+      "label": "对比与证明",
+      "description": "30 秒内证明相对替代方案的结构性差异、真实证据与修复闭环"
+    },
+    {
+      "id": "interactive-demo",
+      "label": "交互与成果演示",
+      "description": "零安装让访客直接体验产品机制或完整真实产物的演示模式"
+    },
+    {
+      "id": "motion-atmosphere",
+      "label": "动效与微交互",
+      "description": "强化品牌质感与操作反馈、同时严守可读性与热区稳定的克制动效语法"
+    },
+    {
+      "id": "conversion-trust",
+      "label": "转化与信任",
+      "description": "压缩首次获得价值步数并透明交代许可、环境与双轨交付边界的模式"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "asymmetric-proof-stage",
+      "name": "非对称实景交互舞台",
+      "category": "hero-opening",
+      "serves_stage": [
+        "Orient",
+        "Prove"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "左栏承载直白品类眉标、核心承诺 H1、1–2 句具体副标题与主次 CTA，右栏放置真实产品证据或轻量可交互标本，下方用单行细线结果摘要收口。",
+      "best_for": [
+        "有明确界面形态或可视化产物的开发者工具、SaaS、AI 工作流产品",
+        "首屏就需要同时回答“是什么”与“真实效果长什么样”的官网"
+      ],
+      "avoid_when": [
+        "右栏没有真实产物，只能放抽象装饰插画或占位图时",
+        "右栏标本过于复杂导致抢走 H1 与主 CTA 的第一眼焦点时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "12 列非对称网格（左 6–7 列文字与行动，右 5–6 列实景标本），下方用细线分隔 3–4 条人话结果摘要，零厚重阴影大卡片",
+        "mobile_390": "单列纵向堆叠，承诺 H1 + 至少 1 条证据摘要 + 主 CTA 必须在 390x844 首屏不滚动完整可见，标本紧随其后"
+      },
+      "static_fallback": "默认静态帧直接展示完整的核心承诺、行动按钮与有清晰结论标注的产品实景截图；无 JS 时所有文字与入口完整可读。",
+      "motion_spark": "细指针下标本呈现轻微光学深度或状态高亮，不移动任何按钮热区。",
+      "anti_slop_guard": [
+        "禁止用大段圆角发光卡片把左右两栏框死",
+        "禁止在手机首屏把主 CTA 挤到 844px 折叠线以下",
+        "禁止把局部小 Bug 案例写成 H1 主定位"
+      ],
+      "specimens": [
+        "genimages builtin_catalog: optical-split-stage",
+        "ui-ux-walkthrough site/DESIGN.md (Round 5 Hero)"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "genimages builtin_catalog + ui-ux-walkthrough r5",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "editorial-manifesto-ledger",
+      "name": "排版宣言与细线规格锚点带",
+      "category": "hero-opening",
+      "serves_stage": [
+        "Orient"
+      ],
+      "surface_modes": [
+        "persuade",
+        "read"
+      ],
+      "summary": "以极具辨识度的编排字体和留白直接抛出核心主张与单一主按钮，底部用一条瑞士细线规格带承载 3–4 个关键结果指标并作为下方章节锚点。",
+      "best_for": [
+        "以方法论、CLI、协议或精准工程能力见长的技术产品",
+        "希望摆脱通用 SaaS 模板感、建立杂志编辑级高级感的浅色官网"
+      ],
+      "avoid_when": [
+        "产品卖点强依赖视觉画面冲击（如图像/视频生成工具）时",
+        "规格带塞入 L2/L3 内部术语导致陌生人看不懂时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "宽留白排版首屏（H1 占主视觉焦点）+ 单一实心主按钮与次级文字链接，首屏底沿横贯 1px 细线 4 栏规格带",
+        "mobile_390": "压缩上下留白确保 H1、副标题、主 CTA 在首屏完整露出，规格带转为 2x2 紧凑细线网格"
+      },
+      "static_fallback": "纯排版与语义锚点链接构成，零 JS 依赖，扫读 5 秒即可完整把握定位与全站结构。",
+      "motion_spark": "悬停或键盘聚焦规格带条目时，细线高亮并平滑滚动至对应证据章节（预留顶栏净空）。",
+      "anti_slop_guard": [
+        "禁止在规格带塞满空洞口号或自造缩写（如 I/P/T）",
+        "禁止同时放 2 个以上高对比实心按钮抢焦点"
+      ],
+      "specimens": [
+        "genimages builtin_catalog: ruled-comparison-manifesto",
+        "genimages builtin_catalog: poster-bleed-ledger"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "genimages builtin_catalog",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "prompt-to-output-hero",
+      "name": "确定性输入到产出首屏沙盒",
+      "category": "hero-opening",
+      "serves_stage": [
+        "Orient",
+        "Prove"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "在首屏直接展示真实、确定性的工作流状态链（输入 → 处理/审视 → 真实产出），让访客一眼看懂产品到底把什么变成了什么。",
+      "best_for": [
+        "AI Agent 工具、代码/设计生成工具、自动化诊断工具",
+        "核心价值在于“输入 X，产出高质量 Y”的产品"
+      ],
+      "avoid_when": [
+        "用假打字机动画或编造的极速生成效果欺骗用户时",
+        "没有真实可核验的输出样本可展示时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "上方紧凑承诺与 CTA，下方横向三段式确定性流程舞台（输入标本 → 关键机制标签 → 真实输出产物）",
+        "mobile_390": "首屏先呈承诺与主 CTA，流程舞台精简为可切换的输入/输出双态预览，默认展示最终产出"
+      },
+      "static_fallback": "默认直接停在已完成的真实输出态，附带明确标注的 `Sample workflow` 来源与纯文本摘要。",
+      "motion_spark": "允许用户点击切换 2–3 个真实预置输入，420ms 内平滑切出对应真实输出；reduced-motion 下瞬时切换。",
+      "anti_slop_guard": [
+        "严禁假打字效果和无休止自动轮播",
+        "严禁使用未标注来源的虚构指标或假仪表盘"
+      ],
+      "specimens": [
+        "mengto/skills: product-proof-saas (Prompt-to-Output Story)"
+      ],
+      "governance": {
+        "lifecycle": "candidate",
+        "source": "mengto/skills@product-proof-saas (adapted)",
+        "verified_in": []
+      }
+    },
+    {
+      "id": "poster-bleed-frame",
+      "name": "全幅画幅与高对比承诺层",
+      "category": "hero-opening",
+      "serves_stage": [
+        "Orient"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "以一张高工艺无字主视觉或真实 4K 成品图撑起首屏空间，承诺文字与主 CTA 落在经过对比度校验的安全净空区。",
+      "best_for": [
+        "视觉生成、创意设计、硬件美学或强氛围体验类产品",
+        "一张真实成品图本身就是最强说服力的场景"
+      ],
+      "avoid_when": [
+        "图片只是纯装饰性抽象渐变、不能解释产品用途时",
+        "文字压在杂乱画面上导致对比度低于 4.5:1 时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "全幅或大比例主画幅 + 显式留白/柔和渐隐安全区承载 H1 与主 CTA，导航栏保持单行轻盈不遮挡主体",
+        "mobile_390": "主画幅裁切为 4:3 或 16:10 置顶或置底，文字与 CTA 独立成区绝不与画面关键主体叠字"
+      },
+      "static_fallback": "画幅带固定 `aspect-ratio` 防抖动，图片加载失败时背景底色与文字承诺及 CTA 依然完整可读。",
+      "motion_spark": "主视觉边缘与纸张/深色底色自然渐隐融合，避免生硬矩形贴图感。",
+      "anti_slop_guard": [
+        "禁止用生硬黑底矩形图贴在浅色官网上",
+        "禁止让主画幅挤掉首屏文字和行动按钮"
+      ],
+      "specimens": [
+        "genimages builtin_catalog: poster-bleed-ledger",
+        "impeccable mode-persuade.md"
+      ],
+      "governance": {
+        "lifecycle": "candidate",
+        "source": "genimages builtin_catalog + impeccable",
+        "verified_in": []
+      }
+    },
+    {
+      "id": "status-quo-vs-discovery-matrix",
+      "name": "同任务双栏对照矩阵",
+      "category": "proof-comparison",
+      "serves_stage": [
+        "Contrast"
+      ],
+      "surface_modes": [
+        "persuade"
+      ],
+      "summary": "围绕同一个产品与同一个用户任务，左栏客观呈现传统/现有方案的结论，右栏并置呈现本方案进一步发现的问题与交付物；顶部支持切换 2–3 类高频盲区场景。",
+      "best_for": [
+        "需要回答“我已有现有方案/自动化测试了，为什么还需要你？”的对比区",
+        "证明产品具备系统性能力，而非只会抓某一个孤立小 Bug"
+      ],
+      "avoid_when": [
+        "靠贬低对手造稻草人（把现有方案写得一无是处）时",
+        "只放单一案例导致案例吞掉产品主张时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "顶部精简场景切换条（3 个典型场景）+ 居中 1px 细线分隔的左右等权对照栏（左：传统方案结论；右：本方案发现与产出）",
+        "mobile_390": "场景标签自动换行不溢出，左右对照改为上下紧密成对块，清晰保留“传统 ✓ vs 本方案发现 !”的视觉反差"
+      },
+      "static_fallback": "默认选中最具代表性的第 1 个场景，静态态直接完整呈现左右两栏的输入、结论与差异，无需点击即可 30 秒看懂价值。",
+      "motion_spark": "切换场景标签时仅平滑替换对照内容与对应状态徽章，容器高度稳定不剧烈跳动。",
+      "anti_slop_guard": [
+        "严禁把对比区做成只教用户理解某个小 Bug 的交互玩具（AP-4）",
+        "必须客观写清传统方案做对了什么，再指出其结构性盲区"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/DESIGN.md (#compare)",
+        "genimages builtin_catalog: ruled-comparison-manifesto"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r5 + product-site-methodology",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "paired-before-after-specimen",
+      "name": "双轮共享真源的 Before/After 实拍双联",
+      "category": "proof-comparison",
+      "serves_stage": [
+        "Prove",
+        "Outcome"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "用仓库内可重放的真实示例项目，并排展示“修复前（含问题热区标注）”与“修复后（复验通过）”的真实浏览器截图，让官网证据与仓内示例共用同一真源。",
+      "best_for": [
+        "需要证明产品不仅能“发现问题”，还能驱动“真正把产品变好用”的闭环证据区",
+        "容易被质疑“只是概念包装”的 AI/工程工具官网"
+      ],
+      "avoid_when": [
+        "使用 AI 生成图或手绘假线框冒充真实产品实拍截图时",
+        "修复前后变化极小、肉眼无法在缩略图尺度分辨差异时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "上方结构化诊断摘要（预期 vs 实际 → 根因），下方左右双联真实截图（左 Before 带珊瑚红标注框，右 After 带青绿通过标注），点击可放大看细节",
+        "mobile_390": "诊断摘要置顶，Before/After 截图按时间顺序纵向成对展示，保持明确标注与清晰纵横比"
+      },
+      "static_fallback": "无需拖动滑块，静态态同时露出修复前与修复后两张实拍图及核心文字结论，零操作即可看清闭环效果。",
+      "motion_spark": "悬停或点击诊断单中的根因条目时，同步高亮 Before 图中对应的问题区域。",
+      "anti_slop_guard": [
+        "严禁把 Before/After 藏在必须拖动滑块才能看见另一半的遮罩里",
+        "严禁官网展示一套案例、仓库最小示例却是另一套不匹配的资源"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough examples/minimal (index.html + fixed.html + #evidence)"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r5 (ADR-006)",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "collapsible-machine-evidence",
+      "name": "人话诊断单 + 可折叠机器证据抽屉",
+      "category": "proof-comparison",
+      "serves_stage": [
+        "Prove"
+      ],
+      "surface_modes": [
+        "persuade",
+        "read"
+      ],
+      "summary": "主视口只展示面向决策者的人话诊断结论（预期、实际、根因、修复建议、验证状态），把底层 YAML/JSON/Schema 与校验命令收纳在语义 `<details>` 抽屉中供开发者按需展开复制。",
+      "best_for": [
+        "底层数据结构严谨，但直接平铺在官网会吓跑首次访客的技术产品",
+        "需要同时满足决策者扫读与硬核工程师验真的双受众页面"
+      ],
+      "avoid_when": [
+        "把核心产品价值主张也折叠进抽屉里时",
+        "抽屉里的代码/YAML 是手写伪代码、无法通过真实工具校验时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "主区域清晰排布人话诊断单，底部紧贴一行细线可展开触发条（如“查看底层状态帧 YAML 与校验命令”），展开后展示等宽代码与复制按钮",
+        "mobile_390": "代码块启用横向安全滚动或合理换行，防止撑破 320/390px 视口"
+      },
+      "static_fallback": "基于原生 HTML `<details>/<summary>`，即使禁用 JS 也能正常展开阅读完整机器证据。",
+      "motion_spark": "展开/收起状态平滑切换并附带清晰的 `aria-expanded` 指示，复制按钮复用能力感知剪贴板。",
+      "anti_slop_guard": [
+        "严禁把 L3 字段名（如 schema 版本、内部键名）直接放在抽屉外的标题里",
+        "抽屉内的示例必须由构建期契约测试验证合法"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/DESIGN.md (#evidence collapsible YAML)"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r5 + product-site-methodology",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "live-static-app-embed",
+      "name": "构建期导出的真实产品静态只读嵌入",
+      "category": "interactive-demo",
+      "serves_stage": [
+        "Experience"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "在官网构建时将真实示例数据与产品前端打包为静态只读包（如 `dist/demo/`），直接用 `iframe` 嵌入真实可交互界面，并配视角快捷 Tab 与新标签全屏打开入口。",
+      "best_for": [
+        "拥有可视化工作台、地图、报表、画廊或回放器的产品",
+        "想让访客在安装任何东西前就亲手体验最终交付成果的官网"
+      ],
+      "avoid_when": [
+        "嵌入应用依赖登录、后端数据库或易超时外部 API 导致经常白屏时",
+        "未做移动窄屏高度与滚动隔离导致手机端划不动页面时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "顶部紧凑视角切换 Tab + 右侧“新标签全屏打开 / 本地启动”按钮，下方 16:10 或固定视口高度的真实产品嵌入框架",
+        "mobile_390": "限制嵌入框架合理高度并保留外部滚动通道，显眼提供“全屏体验 ↗”按钮，避免小屏操作局促"
+      },
+      "static_fallback": "加载前显示明确的一句话说明与预设视角副标题；无 JS 或 `iframe` 不可用时提供直达 `/demo/` 静态包与本地运行链接。",
+      "motion_spark": "切换视角 Tab 时直接更新嵌入应用的路由锚点（如 `#mode=map / studio / journeys / diff`），无缝切换真实视图。",
+      "anti_slop_guard": [
+        "严禁用手绘静态假 UI 冒充真实产品界面",
+        "必须确保静态数据由构建脚本从仓内真实示例自动派生，零手工抄录漂移"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/scripts/export-demo.py + dist/demo/"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r5 (ADR-006)",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "synchronized-mental-model-contrast",
+      "name": "心理对照 + 阶段闭环轨道",
+      "category": "interactive-demo",
+      "serves_stage": [
+        "Mechanism"
+      ],
+      "surface_modes": [
+        "persuade",
+        "read"
+      ],
+      "summary": "在讲复杂方法论之前，先用 3–4 组极短的“现状心理 vs 目标视角”双列对照瞬间制造共鸣，紧接着用 3–4 步线性闭环轨道解释核心机制。",
+      "best_for": [
+        "产品核心壁垒在于独特工作流或方法论（如洁净室盲测、多 Agent 门禁）",
+        "直接讲流程会显得枯燥、必须先让读者点头认同“确实有这个问题”的场景"
+      ],
+      "avoid_when": [
+        "机制步骤超过 4 步导致信息过载时",
+        "跳过心理共鸣直接灌输内部规范术语时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "上半部 2 列细线心理对照表（4 行，每行 ≤15 字），下半部横向或可展开 4 阶段闭环轨道（输入 → 隔离 → 动作 → 门禁）",
+        "mobile_390": "对照表转为紧凑上下配对，阶段轨道转为可逐项展开的清晰步骤列表"
+      },
+      "static_fallback": "静态态下 4 组心理对照与 4 个阶段的核心标题和一句话结论全部可见，不折叠隐藏主线逻辑。",
+      "motion_spark": "点击或键盘切换阶段节点时，高亮当前步骤对应的门禁输出与命令证据。",
+      "anti_slop_guard": [
+        "禁止用“阶段 01 严禁读源码”这类内部命令口吻替代面向用户的价值解释",
+        "禁止堆砌 4 个等高大卡片"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/DESIGN.md (#cleanroom)"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r5 + product-site-methodology",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "reticle-specimen-pinboard",
+      "name": "标本图谱与编号光学标尺",
+      "category": "interactive-demo",
+      "serves_stage": [
+        "Prove",
+        "Experience"
+      ],
+      "surface_modes": [
+        "experience",
+        "persuade"
+      ],
+      "summary": "在一张真实产品标本上放置 3–4 个编号标尺图钉，并与侧栏/下方的编号索引项双向联动，点击或键盘聚焦任意项即可定位对应区域并展开精准解释。",
+      "best_for": [
+        "需要拆解复杂界面、架构图或硬件细节的局部解剖说明",
+        "想让访客按图索骥理解多个协同部件的产品"
+      ],
+      "avoid_when": [
+        "靠独立绝对坐标硬摆浮动文字标签导致窄屏或换语言时互相重叠时",
+        "标尺超过 5 个导致画面像密密麻麻的标注图时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "左 60% 标本画布（仅放简洁编号圆点），右 40% 结构化编号索引与当前锁定详情，严禁在图上悬浮大段文字",
+        "mobile_390": "标本置顶，编号索引退化为 3–4 行简洁按钮列表，点击切换下方单一详情区"
+      },
+      "static_fallback": "默认预选第 1 个最具代表性的编号点，静态态即可读懂标尺对应关系，无需先悬停才能看到内容。",
+      "motion_spark": "聚焦或点击图钉与索引项双向高亮，切换时标尺框平滑落位。",
+      "anti_slop_guard": [
+        "严禁靠独立像素坐标在图上悬浮多语言文本标签",
+        "未选中态不能是一片空白，必须默认呈现首项有效证据"
+      ],
+      "specimens": [
+        "genimages builtin_catalog: specimen-pinboard-atlas",
+        "ui-ux-walkthrough r2 responsive node-group pinboard"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "genimages builtin_catalog + ui-ux-walkthrough r2",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "fine-pointer-optical-atmosphere",
+      "name": "细指针环境光与轻视差",
+      "category": "motion-atmosphere",
+      "serves_stage": [
+        "Global"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "仅在精确指针设备（鼠标/触控板）下响应指针坐标，在背景层渲染极克制的柔和光学环境光或轻视差，赋予浅色/深色页面呼吸感而不干扰文字对比度。",
+      "best_for": [
+        "需要精致材质感与高级品牌记忆点的产品官网",
+        "浅色纸张、玻璃光学或精密仪器视觉世界"
+      ],
+      "avoid_when": [
+        "在移动端触屏或 `prefers-reduced-motion: reduce` 环境下仍然强行运行时",
+        "光斑透明度过高导致正文对比度跌破 4.5:1 时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "`pointer-events: none` 独立背景层，通过 CSS 自定义属性更新坐标，与文档流完全隔离",
+        "mobile_390": "自动停用指针监听，保留静态干净纸张/底色材质，零额外主线程开销"
+      },
+      "static_fallback": "无 JS 或静态渲染时退化为柔和静态径向氛围底色，页面观感依然完整。",
+      "motion_spark": "`@media (pointer: fine)` 下 60fps `requestAnimationFrame` 阻尼跟随，离开视口或标签页隐藏时自动暂停。",
+      "anti_slop_guard": [
+        "严禁使用高饱和度霓虹光球、飘浮粒子或持续跳动背景",
+        "必须严格响应 `prefers-reduced-motion: reduce`"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/src/components/motion.ts"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough site",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "anchored-magnetic-feedback",
+      "name": "热区不漂移的磁吸微反馈",
+      "category": "motion-atmosphere",
+      "serves_stage": [
+        "Global",
+        "Convert"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience"
+      ],
+      "summary": "给主 CTA 或关键按钮增加细微的磁吸手感，但位移只作用在内部视觉子元素（`<span>`），外层点击命中区域保持绝对静止，彻底杜绝“鼠标追着按钮跑”的误触。",
+      "best_for": [
+        "桌面端主 CTA 按钮与关键导航入口的触感抛光"
+      ],
+      "avoid_when": [
+        "直接对 `<button>` 或 `<a>` 本身施加 `transform: translate` 导致边界抖动时",
+        "在密集工具栏或列表按钮上滥用时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "外层 `<a class='btn'>` 固定盒模型尺寸，内层视觉文本/背景最大偏移 ≤3–4px",
+        "mobile_390": "完全关闭磁吸，提供清晰 `:active` 按压反馈且保证触点 ≥44x44 CSS px"
+      },
+      "static_fallback": "无 JS 时保持标准 CSS `:hover` / `:focus-visible` 高对比状态切换。",
+      "motion_spark": "160–200ms `ease-out` 弹性回位，克制且有实体按键质感。",
+      "anti_slop_guard": [
+        "严禁让可点击元素的命中热区因 hover 动画发生位移",
+        "仅用于主 CTA，不得全页所有小按钮都加磁吸"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site (magnetic button with inner span)"
+      ],
+      "primitive_ref": "primitives/anchored-magnetic.ts",
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough site",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "view-transition-state-morph",
+      "name": "克制状态切变与锚点净空滚动",
+      "category": "motion-atmosphere",
+      "serves_stage": [
+        "Global"
+      ],
+      "surface_modes": [
+        "persuade",
+        "experience",
+        "read"
+      ],
+      "summary": "统一全站控件反馈时长（160–220ms）与内容切态节奏（260–420ms），所有章节锚点按实际顶栏高度加 16px 预留 `scroll-margin-top`，禁止强制依赖滚动动画才显现正文。",
+      "best_for": [
+        "多章节长页官网、带吸顶导航与多标签切换的产品站"
+      ],
+      "avoid_when": [
+        "把正文默认设成 `opacity: 0` 等 JS 滚动触发才显现导致无脚本或快速滚动一片空白时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "吸顶栏实底不透字，所有 `#section` 锚点精确落位在顶栏下方留白处",
+        "mobile_390": "抽屉菜单不透明纸底 + Esc 关闭归还焦点，触摸纵滚不误触横向控件"
+      },
+      "static_fallback": "无 JS 或减少动态偏好下，所有章节默认 `opacity: 1` 立即可读，零白屏风险。",
+      "motion_spark": "优先使用原生 View Transitions 或轻量 CSS 过渡，切 Tab 时保持容器最小高度避免页面跳动。",
+      "anti_slop_guard": [
+        "严禁无 JS 时内容不可见",
+        "严禁吸顶导航半透明透出下方滚动文字",
+        "严禁横向滑动演示块劫持手机端垂直滚动"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site (r3/r4 scroll-margin & opaque header)",
+        "mengto/skills: product-proof-saas (Motion Defaults)"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r3/r4 + mengto/skills",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "copy-to-agent-quickstart",
+      "name": "Copy-to-Agent 首推转化入口",
+      "category": "conversion-trust",
+      "serves_stage": [
+        "Convert"
+      ],
+      "surface_modes": [
+        "persuade",
+        "read"
+      ],
+      "summary": "面向 AI 编程生态的工具官网，把“直接发给你的 AI 助手（Claude Code / OpenCode / Cursor）的复制即用指令”作为默认第一入口，把 Agent Skill、本地最小示例与 CLI 安装作为次级 Tab，下方配精简 CLI 速查。",
+      "best_for": [
+        "面向使用 AI 编程助手的开发者与独立创作者的开源/DevTool 产品",
+        "希望把首次上手成本从“配环境敲命令”压到“复制一句话发给 AI”的官网"
+      ],
+      "avoid_when": [
+        "目标用户不使用 AI Agent 而是传统 CI/CD 或非技术业务人员时",
+        "复制出来的 Prompt 含糊不清、Agent 照做无法闭环验证时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "4 项清晰角色 Tab（发给 AI / Agent Skill / 最小样例 / CLI）+ 单一暗墨色高对比终端块 + 明确的一句预期结果说明 + 下方双栏紧凑 CLI 速查",
+        "mobile_390": "Tab 网格均分防溢出，终端代码支持安全换行且复制时始终还原完整原文，复制按钮置顶易触达"
+      },
+      "static_fallback": "无 JS 时按语义顺序直接展示核心指令与安装代码块，外部 Agent 仅读初始 HTML 或 `/llms-full.txt` 即可完整提取。",
+      "motion_spark": "通过 URL 参数（如 `?qs=example#quickstart`）深链直达指定任务入口，与普通章节导航严格区分。",
+      "anti_slop_guard": [
+        "严禁把需要 5 步配 venv 的命令作为唯一首推入口（AP-7）",
+        "每个 Tab 必须写明成功判据（跑完应该看到什么输出）"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/DESIGN.md (#quickstart)"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r5 (ADR-006)",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "capability-aware-clipboard",
+      "name": "能力感知剪贴板与选区复位",
+      "category": "conversion-trust",
+      "serves_stage": [
+        "Convert",
+        "Global"
+      ],
+      "surface_modes": [
+        "persuade",
+        "operate",
+        "read"
+      ],
+      "summary": "复制按钮严格按浏览器运行环境分流：仅在安全上下文且支持 `navigator.clipboard.writeText` 时显示“复制”并在异步成功后播报；在普通 HTTP 或权限被拒时显示/回退为“选中全文 + 手动复制提示”，监听 `selectionchange` 自动复位。",
+      "best_for": [
+        "所有包含代码、Prompt、YAML、CLI 命令复制交互的官网与文档站"
+      ],
+      "avoid_when": [
+        "调用已废弃的 `document.execCommand('copy')` 或未等 Promise 成功就假报“已复制”时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "代码框右上角紧凑胶囊按钮 + 同区域行内无障碍状态播报（`aria-live`），绝不弹居中模态窗",
+        "mobile_390": "按钮触点 ≥44px 高度，选中态清晰可见，切 Tab 后不抢焦点、不串状态"
+      },
+      "static_fallback": "浏览器增强前隐藏复制按钮，原生 `<pre><code>` 文本始终可直接手动选择复制。",
+      "motion_spark": "写入中锁定同一次点击防连点，确认后短暂切换青绿成功态并自动复位。",
+      "anti_slop_guard": [
+        "严禁在普通局域网 HTTP 预览环境下假装复制成功",
+        "严禁选区已被用户清空或缩短后仍挂着“已选中”提示"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/src/components/clipboard.ts"
+      ],
+      "primitive_ref": "primitives/capability-clipboard.ts",
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r3/r4",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    },
+    {
+      "id": "transparent-boundary-footer",
+      "name": "透明边界与双通道发现带",
+      "category": "conversion-trust",
+      "serves_stage": [
+        "Trust"
+      ],
+      "surface_modes": [
+        "persuade",
+        "read"
+      ],
+      "summary": "用极简细线收尾区清晰交代开源/非商业许可边界、仓库与双语文档入口，同时在构建期自动生成同源的 `robots.txt`、`sitemap.xml`、`llms.txt` 与 `llms-full.txt`，让人类与外部 Agent 获得 100% 一致的边界与命令事实。",
+      "best_for": [
+        "需要同时服务人类访客与外部 AI Agent（GEO/AEO）的开源或商业工具官网"
+      ],
+      "avoid_when": [
+        "把许可限制藏在隐蔽角落或让 `/llms.txt` 与网页内容分两套手写导致漂移时"
+      ],
+      "layout_grammar": {
+        "desktop_1440": "顶部细线分隔的紧凑许可声明行 + 单行清晰外部链接（GitHub / 文档 / 许可 / 语言切换），禁止塞入无意义的 4 列垃圾链接",
+        "mobile_390": "自然换行，许可名与版本号保持不折断（`whitespace: nowrap`），触点间距充足"
+      },
+      "static_fallback": "纯语义 HTML 与静态纯文本/XML 发现文件，未知静态路径严格返回真实 404 而非 SPA 兜底。",
+      "motion_spark": "无多余动画，以清晰排版与即时可达的外链建立信任。",
+      "anti_slop_guard": [
+        "严禁 SPA catch-all 把 404 伪装成 200 HTML",
+        "严禁手写维护第二套与网页脱节的 `llms.txt`"
+      ],
+      "specimens": [
+        "ui-ux-walkthrough site/vite.config.ts + wrangler.jsonc"
+      ],
+      "governance": {
+        "lifecycle": "verified",
+        "source": "ui-ux-walkthrough r2/r4",
+        "verified_in": [
+          "ui-ux-walkthrough/site"
+        ]
+      }
+    }
+  ]
+}

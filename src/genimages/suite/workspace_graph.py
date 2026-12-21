@@ -8,6 +8,12 @@ from typing import Any
 from ..contracts.design_system import GroupDesignBundle, VisualRole
 from ..contracts.models import RunManifest
 from ..contracts.prd import ScreenRole
+from ..contracts.product_workbench import (
+    ProductBrief,
+    RepresentationKind,
+    ResourceRef,
+    derive_default_wireframe,
+)
 from ..contracts.resource_graph import (
     DesignRevision,
     RevisionStatus,
@@ -15,10 +21,17 @@ from ..contracts.resource_graph import (
     compute_screen_hash,
     evaluate_slot_freshness,
 )
+from ..storage.reference_store import ReferenceStore
 from ..storage.workspace import WorkspaceStore
+from .walkthrough import summarize_project_walkthrough
 
 
-def build_product_workspace(bundle: GroupDesignBundle, wstore: WorkspaceStore) -> dict[str, Any]:
+def build_product_workspace(
+    bundle: GroupDesignBundle,
+    wstore: WorkspaceStore,
+    *,
+    reference_store: Any | None = None,
+) -> dict[str, Any]:
     """Build a fully hydrated, JSON-serializable Product Design Resource Graph snapshot."""
     design_system_hash = compute_design_hash(bundle.design_system)
     bindings_by_id = {b.binding_id: b for b in bundle.visual_contract.bindings}
@@ -262,6 +275,53 @@ def build_product_workspace(bundle: GroupDesignBundle, wstore: WorkspaceStore) -
                         }
                     )
 
+            wf_authored = bool(screen.wireframe_blocks)
+            wf_blocks = (
+                list(screen.wireframe_blocks)
+                if wf_authored
+                else derive_default_wireframe(screen.screen_id, screen.key_blocks, title=screen.title)
+            )
+            representations: list[dict[str, Any]] = [
+                ResourceRef(
+                    resource_id=f"spec:{screen.screen_id}",
+                    provider="native",
+                    kind=RepresentationKind.SPEC,
+                    role="spec",
+                    title=f"{screen.title} 规约",
+                    source_hash=screen_hash,
+                ).to_dict(),
+                ResourceRef(
+                    resource_id=f"wf:{screen.screen_id}",
+                    provider="native",
+                    kind=RepresentationKind.WIREFRAME,
+                    role="prototype",
+                    title=f"{screen.title} 线框",
+                    metadata={"authored": wf_authored, "block_count": len(wf_blocks)},
+                ).to_dict(),
+            ]
+            for slot_item in slots_out:
+                arev = slot_item.get("active_revision")
+                if arev:
+                    representations.append(
+                        ResourceRef(
+                            resource_id=str(arev.get("revision_id") or slot_item["cell_key"]),
+                            provider="genimages",
+                            kind=RepresentationKind.VISUAL_COMP,
+                            role="baseline" if slot_item["status"] == "adopted" else "inspiration",
+                            uri=str(arev.get("file_url") or arev.get("thumb_url") or ""),
+                            title=f"{screen.title} ({slot_item['cell_key']})",
+                            version=f"v{arev.get('version', 1)}",
+                            source_hash=str(arev.get("prd_screen_hash") or ""),
+                            metadata={
+                                "cell_key": slot_item["cell_key"],
+                                "platform": slot_item["platform"],
+                                "state": slot_item["state"],
+                                "status": slot_item["status"],
+                                "thumb_url": arev.get("thumb_url", ""),
+                            },
+                        ).to_dict()
+                    )
+
             screens_out.append(
                 {
                     "screen_id": screen.screen_id,
@@ -276,6 +336,9 @@ def build_product_workspace(bundle: GroupDesignBundle, wstore: WorkspaceStore) -
                     "required_assets": list(screen.required_assets),
                     "transitions_to": list(screen.transitions_to),
                     "current_screen_hash": screen_hash,
+                    "wireframe_authored": wf_authored,
+                    "wireframe_blocks": [wb.to_dict() for wb in wf_blocks],
+                    "representations": representations,
                     "slots": slots_out,
                 }
             )
@@ -348,10 +411,41 @@ def build_product_workspace(bundle: GroupDesignBundle, wstore: WorkspaceStore) -
                 f"genimages product adopt --group {bundle.group} --screen {sid} --platform {plat} --state {st} --revision {rev_id}"
             )
 
+    brief_obj: ProductBrief = (
+        bundle.brief
+        if bundle.brief is not None
+        else (bundle.prd.brief if bundle.prd is not None and bundle.prd.brief is not None else None)
+        or ProductBrief(
+            vision=(bundle.prd.summary if bundle.prd is not None and bundle.prd.summary else bundle.product.title),
+            value_proposition=(bundle.product.core_jobs[0] if bundle.product.core_jobs else ""),
+            experience_principles=list(bundle.product.constraints),
+            personas=[],
+            anti_goals=list(bundle.product.non_goals),
+        )
+    )
+
+    eff_ref_store = reference_store if reference_store is not None else ReferenceStore(wstore.root_dir)
+    references_out: list[dict[str, Any]] = []
+    try:
+        references_out = [r.to_dict() for r in eff_ref_store.list_references(group=bundle.group)]
+    except Exception:
+        references_out = []
+
+    audit_summary: dict[str, Any] | None = None
+    if bundle.prd is not None and bundle.prd.ux_scene_graph_path:
+        sg_path = Path(bundle.prd.ux_scene_graph_path).expanduser()
+        if not sg_path.is_absolute():
+            sg_path = (wstore.root_dir.parent / sg_path).resolve()
+        proj_dir = sg_path.parent.parent if sg_path.parent.name == ".pm" else sg_path.parent
+        if proj_dir.is_dir():
+            audit_summary = summarize_project_walkthrough(proj_dir.name, proj_dir, group=bundle.group)
+
     return {
         "group": bundle.group,
         "has_prd": bundle.prd is not None,
         "product": bundle.product.to_dict(),
+        "design_system": bundle.design_system.to_dict(),
+        "brief": brief_obj.to_dict(),
         "design_system_hash": design_system_hash,
         "anchor_revision_id": anchor_revision_id,
         "prd": bundle.prd.to_dict() if bundle.prd is not None else None,
@@ -370,6 +464,8 @@ def build_product_workspace(bundle: GroupDesignBundle, wstore: WorkspaceStore) -
         "screens": screens_out,
         "flow_edges": flow_edges,
         "assets": assets_out,
+        "references": references_out,
+        "audit_summary": audit_summary,
         "todos": {
             "missing_slots": missing_slots,
             "stale_slots": stale_slots,

@@ -27,6 +27,7 @@ from .gen_cmds import (
 from .hook_cmds import handle_hook
 from .prd_cmds import handle_prd, handle_suite
 from .product_cmds import handle_product
+from .reference_cmds import handle_references
 from .review_cmds import handle_review
 
 __all__ = [

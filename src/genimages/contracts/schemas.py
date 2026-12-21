@@ -407,6 +407,98 @@ ASSET_KIT_SCHEMA: dict[str, Any] = {
     },
 }
 
+BRIEF_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ProductBrief",
+    "type": "object",
+    "description": "V3 Stage 1 产品概念与用户画像契约（PATCH /api/design/<group>/brief 或 genimages product set-brief）。",
+    "properties": {
+        "vision": {"type": "string"},
+        "value_proposition": {"type": "string"},
+        "experience_principles": {"type": "array", "items": {"type": "string"}},
+        "anti_goals": {"type": "array", "items": {"type": "string"}},
+        "personas": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                    "persona_id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "role": {"type": "string"},
+                    "context": {"type": "string"},
+                    "goals": {"type": "array", "items": {"type": "string"}},
+                    "pain_points": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+    },
+}
+
+WIREFRAME_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "WireframeBlocksPayload",
+    "type": "object",
+    "description": "V3 Stage 2 页面低保真结构线框契约（PATCH /api/design/<group>/screens/<screen_id>/wireframe 或 genimages product set-wireframe）。",
+    "required": ["blocks"],
+    "properties": {
+        "blocks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["label"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "label": {"type": "string"},
+                    "kind": {
+                        "type": "string",
+                        "enum": ["nav", "hero", "media", "form", "list", "grid", "panel", "rail", "player", "cta", "footer"],
+                    },
+                    "span": {"type": "integer", "minimum": 3, "maximum": 12, "default": 12},
+                    "note": {"type": "string"},
+                },
+            },
+        }
+    },
+}
+
+REFERENCES_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ExternalReference",
+    "type": "object",
+    "description": "V3 外部参考资料库契约（POST /api/references 或 genimages references add），强制校验 http/https 安全协议。",
+    "required": ["title"],
+    "properties": {
+        "ref_id": {"type": "string"},
+        "kind": {"type": "string", "enum": ["image", "website", "snippet"], "default": "website"},
+        "title": {"type": "string"},
+        "url": {"type": "string", "format": "uri"},
+        "image_url": {"type": "string"},
+        "notes": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "product_groups": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+PRODUCT_PROJECT_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ProductProject",
+    "type": "object",
+    "description": "V3.2 独立产品设计聚合根契约（/api/products/* 与 genimages product create/list/show/set-concept/set-flow）。",
+    "required": ["title"],
+    "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "tagline": {"type": "string"},
+        "visual_group": {"type": "string"},
+        "live_base_url": {"type": "string", "format": "uri"},
+        "ux_scene_graph_path": {"type": "string"},
+        "concept": {"type": "object"},
+        "flow": {"type": "object", "properties": {"nodes": {"type": "array"}, "edges": {"type": "array"}}},
+        "components": {"type": "array"},
+    },
+}
+
 SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "app-proto": APP_PROTO_SCHEMA,
     "spirits-assets": SPIRITS_ASSETS_SCHEMA,
@@ -420,7 +512,11 @@ SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "suite": SUITE_SCHEMA,
     "recipe": RECIPE_SCHEMA,
     "product": PRODUCT_SCHEMA,
+    "product-project": PRODUCT_PROJECT_SCHEMA,
     "asset": ASSET_KIT_SCHEMA,
+    "brief": BRIEF_SCHEMA,
+    "wireframe": WIREFRAME_SCHEMA,
+    "references": REFERENCES_SCHEMA,
 }
 
 
@@ -453,7 +549,8 @@ def get_schema_document(mode: str | None = None) -> dict[str, Any]:
             "review": "人类评审打分、局部定点批注、一键复制给 Agent 反馈包（review set / review feedback / review list）与胜率反哺",
             "prd": "管理 Group 结构化 ProductPRD（prd set / prd show / prd lint）并与 ux-scene-graph.yaml 双向校验",
             "suite": "多屏 4K 套件编排（suite plan / suite run）与跨页色板/极性一致性体检（suite audit）",
-            "product": "产品设计资源图谱与槽位版本链工作台（product status / add-revision / adopt）：聚合页面矩阵、哈希脏状态、素材复用与 Agent 待办队列",
+            "product": "产品设计工作台（product status / set-brief / set-wireframe / add-revision / adopt）：聚合概念画像、线框、画板版本链、素材与 Agent 待办队列",
+            "references": "外部参考资料库（references list / add / remove）：管理可复用的外部参考网站、灵感图片与交互片段",
             "hook": "为目标前端项目一键安装、查看或卸载 UI 探针编辑期/提交前 Hook（hook install / status / uninstall）",
             "asset": "原子视觉素材生产管线（asset texture / icons / states / check-seam）：强绑定 Group DesignSystemSpec，支持无缝修缝、SVG 矢量化候选与自动回写 VisualContract",
         },
