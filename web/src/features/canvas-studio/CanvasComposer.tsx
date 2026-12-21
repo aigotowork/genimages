@@ -1,43 +1,51 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useGenerateMutation } from '@/shared/api/queries';
+import { thumbUrl } from '@/shared/api/client';
+import { useGenerateMutation, useServerConfigQuery } from '@/shared/api/queries';
 import type { CanvasNode, GeneratePayload, GenerationMode, StudioTask } from '@/shared/api/types';
+import { usePrefsStore } from '@/shared/store/prefsStore';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
+import { Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useCanvasStore } from './canvasStore';
 
 const COMPOSER_MODES: Array<{ mode: GenerationMode; label: string; placeholder: string }> = [
   {
     mode: 'app-proto',
     label: '沿风格扩页',
-    placeholder: '描述要扩展的页面或模块，例如：个人中心与订阅管理页...',
+    placeholder: '描述要扩展的页面或模块，例如：个人中心与订阅管理页…',
   },
   {
     mode: 'spirits-assets',
     label: '同画风扩素材',
-    placeholder: '描述要补充的透明贴纸/图标/道具，例如：药水、宝箱、盾牌...',
+    placeholder: '描述要补充的透明贴纸/图标/道具，例如：药水、宝箱、盾牌…',
   },
   {
     mode: 'spirits-gif',
     label: '循环动效',
-    placeholder: '描述角色或元素的循环动作，例如：呼吸待机、跳跃挥手...',
+    placeholder: '描述角色或元素的循环动作，例如：呼吸待机、跳跃挥手…',
   },
   {
     mode: 'standard',
     label: '自由变体',
-    placeholder: '描述想要生成的画面或变体...',
+    placeholder: '描述想要生成的画面或变体…',
   },
 ];
 
-const AESTHETIC_OPTIONS = [
-  { value: '', label: '风格：自动/跟随参考' },
-  { value: 'minimal-light', label: '极简浅色' },
-  { value: 'dark-neon', label: '暗黑霓虹' },
-  { value: 'warm-editorial', label: '暖调杂志' },
-  { value: 'glass-soft', label: '轻拟态玻璃' },
-  { value: 'pixel-retro', label: '像素复古' },
+const FALLBACK_AESTHETIC_OPTIONS = [
+  { value: 'auto', label: '自动 / 跟随参考' },
+  { value: 'custom', label: '完全自定义（通用工艺）' },
+  { value: 'none', label: '无预设' },
+  { value: 'organic-calm', label: '自然疗愈（Organic Calm）' },
+  { value: 'apple-craft', label: '苹果原生（Apple Craft）' },
+  { value: 'editorial-swiss', label: '瑞士杂志（Editorial Swiss）' },
+  { value: 'dark-studio', label: '深色工坊（Dark Studio）' },
+  { value: 'bento-vibrant', label: '活力便当（Bento Vibrant）' },
 ];
 
 const ASPECT_OPTIONS = ['', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'];
+
+const FIELD_CLS =
+  'cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[12px] text-[var(--text-2)] outline-none focus:border-[var(--accent)]';
 
 function isValidMode(mode: string): mode is GenerationMode {
   return mode === 'app-proto' || mode === 'spirits-assets' || mode === 'spirits-gif' || mode === 'standard';
@@ -117,14 +125,31 @@ export function CanvasComposer({
   const clearAllRefs = useCanvasStore((s) => s.clearAllRefs);
   const setComposerMode = useCanvasStore((s) => s.setComposerMode);
   const showToast = useToastStore((s) => s.showToast);
+  const autoMatchMode = usePrefsStore((s) => s.autoMatchMode);
+  const { data: serverConfig } = useServerConfigQuery();
 
   const [prompt, setPrompt] = useState('');
-  const [aesthetic, setAesthetic] = useState('');
+  const [aesthetic, setAesthetic] = useState('auto');
   const [includeDesignSystem, setIncludeDesignSystem] = useState(false);
   const [spriteCount, setSpriteCount] = useState(9);
-  const [gifFrames, setGifFrames] = useState(6);
-  const [gifDelay, setGifDelay] = useState('100ms');
+  const [gifFrames, setGifFrames] = useState(8);
+  const [gifDelay, setGifDelay] = useState('80ms');
   const [aspectRatio, setAspectRatio] = useState('');
+  const [defaultsSynced, setDefaultsSynced] = useState(false);
+
+  const aestheticOptions = serverConfig?.schema.aesthetics ?? FALLBACK_AESTHETIC_OPTIONS;
+
+  useEffect(() => {
+    if (!serverConfig?.config.defaults || defaultsSynced) return;
+    const d = serverConfig.config.defaults;
+    setAesthetic(d.app_proto.aesthetic || 'auto');
+    setIncludeDesignSystem(Boolean(d.app_proto.design_system));
+    setSpriteCount(d.spirits_assets.count || 9);
+    setGifFrames(d.spirits_gif.frames || 8);
+    setGifDelay(`${d.spirits_gif.delay_ms || 80}ms`);
+    setAspectRatio(d.standard.aspect_ratio || '');
+    setDefaultsSynced(true);
+  }, [serverConfig?.config.defaults, defaultsSynced]);
 
   const generateMutation = useGenerateMutation();
 
@@ -137,15 +162,14 @@ export function CanvasComposer({
   const totalRefs = selectedNodes.length + subRefList.length;
 
   useEffect(() => {
-    if (composerModeLocked) return;
+    if (composerModeLocked || !autoMatchMode) return;
     const first = selectedNodes[0];
     if (first && isValidMode(first.mode)) {
       setComposerMode(first.mode, false);
     }
-  }, [selectedNodes, composerModeLocked, setComposerMode]);
+  }, [selectedNodes, composerModeLocked, autoMatchMode, setComposerMode]);
 
-  const currentModeMeta =
-    COMPOSER_MODES.find((m) => m.mode === composerMode) ?? COMPOSER_MODES[0];
+  const currentModeMeta = COMPOSER_MODES.find((m) => m.mode === composerMode) ?? COMPOSER_MODES[0];
 
   const handleSubmit = async () => {
     const trimmed = prompt.trim();
@@ -183,7 +207,7 @@ export function CanvasComposer({
     const options: Record<string, unknown> = {};
     if (composerMode === 'app-proto') {
       if (aesthetic) options.aesthetic = aesthetic;
-      if (includeDesignSystem) options.include_design_system = true;
+      options.design_system = includeDesignSystem;
     } else if (composerMode === 'spirits-assets') {
       options.count = spriteCount;
     } else if (composerMode === 'spirits-gif') {
@@ -192,8 +216,7 @@ export function CanvasComposer({
     }
 
     const targetPos = computeTargetPos(selectedNodes, nodes, viewportCenter);
-    const resolvedGroup =
-      activeGroup || selectedNodes[0]?.group || subRefList[0]?.group || '';
+    const resolvedGroup = activeGroup || selectedNodes[0]?.group || subRefList[0]?.group || '';
 
     const payload: GeneratePayload = {
       mode: composerMode,
@@ -220,63 +243,81 @@ export function CanvasComposer({
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute bottom-4 left-1/2 z-30 w-[min(800px,calc(100%-24px))] -translate-x-1/2 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/94 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+      data-composer
+      className="pointer-events-auto absolute bottom-4 left-1/2 z-30 w-[min(820px,calc(100%-24px))] -translate-x-1/2 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/96 p-3 shadow-[var(--shadow-lg)] backdrop-blur-xl max-sm:bottom-2.5 max-sm:w-[calc(100%-16px)] max-sm:p-2.5"
     >
       {/* Selected refs row */}
-      <div className="mb-2 flex min-h-[26px] flex-wrap items-center gap-1.5">
+      <div
+        className={`mb-2 flex min-h-[28px] items-center gap-1.5 overflow-x-auto whitespace-nowrap [&>*]:shrink-0 ${
+          totalRefs === 0 ? 'max-sm:hidden' : ''
+        }`}
+      >
         {totalRefs > 0 ? (
           <>
-            <span className="text-[11px] font-medium text-[var(--muted)]">参考 ({totalRefs})</span>
+            <span className="text-[11px] font-semibold text-[var(--muted)]">参考 ({totalRefs})</span>
             {selectedNodes.map((n) => (
               <span
                 key={n.id}
-                className="inline-flex max-w-[180px] items-center gap-1 rounded-full border border-indigo-400/45 bg-indigo-500/18 px-2 py-0.5 text-[11px] text-indigo-100"
+                className="inline-flex max-w-[190px] items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] py-0.5 pr-1 pl-1.5 text-[11px] text-[var(--accent)]"
               >
+                {n.path && (
+                  <img
+                    alt=""
+                    className="size-[22px] flex-none rounded-md border border-[var(--border)] bg-[var(--panel-2)] object-contain"
+                    src={thumbUrl(n.run_id, n.path, 96, n.version)}
+                  />
+                )}
+                {n.item_count && <span title="仅使用包内首张图片作为参考">包·{n.item_count} 首图</span>}
                 <span className="truncate">{n.title}</span>
                 <button
                   type="button"
                   onClick={() => toggleSelectId(n.id)}
-                  className="cursor-pointer text-indigo-200/80 hover:text-white"
+                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-[var(--accent)]/70 transition hover:bg-[var(--panel)] hover:text-[var(--accent)]"
                   title="移除参考"
+                  aria-label="移除参考"
                 >
-                  ×
+                  <X className="h-3 w-3" />
                 </button>
               </span>
             ))}
             {subRefList.map((r) => (
               <span
                 key={r.node_id}
-                className="inline-flex max-w-[180px] items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/18 px-2 py-0.5 text-[11px] text-emerald-100"
+                className="inline-flex max-w-[190px] items-center gap-1.5 rounded-full border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] py-0.5 pr-1 pl-1.5 text-[11px] text-[var(--tone-emerald-text)]"
               >
+                <img
+                  alt=""
+                  className="size-[22px] flex-none rounded-md border border-[var(--border)] bg-[var(--panel-2)] object-contain"
+                  src={thumbUrl(r.run_id, r.path, 96, r.version)}
+                />
                 <span className="truncate">{r.title}</span>
                 <button
                   type="button"
                   onClick={() => removeSubRef(r.node_id)}
-                  className="cursor-pointer text-emerald-200/80 hover:text-white"
+                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-[var(--tone-emerald-text)]/70 transition hover:bg-[var(--panel)] hover:text-[var(--tone-emerald-text)]"
                   title="移除子画布参考"
+                  aria-label="移除子画布参考"
                 >
-                  ×
+                  <X className="h-3 w-3" />
                 </button>
               </span>
             ))}
             <button
               type="button"
               onClick={clearAllRefs}
-              className="ml-auto cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-[var(--muted)] transition hover:bg-white/5 hover:text-[var(--text)]"
+              className="ml-auto cursor-pointer rounded-lg px-2 py-1 text-[11px] text-[var(--muted)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
             >
               清空
             </button>
           </>
         ) : (
-          <span className="text-[11px] text-[var(--muted)]">
-            点选画布节点或子画布素材作为风格参考，也可直接输入提示词在画布中生成
-          </span>
+          <span className="text-[11px] text-[var(--muted)]">点选节点作为风格参考，或直接输入描述</span>
         )}
       </div>
 
       {/* Mode tabs + inline options */}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 rounded-lg bg-[var(--bg)] p-0.5">
+        <div className="inline-flex max-w-full items-center overflow-x-auto rounded-[10px] bg-[var(--panel-3)] p-0.5">
           {COMPOSER_MODES.map((m) => {
             const active = composerMode === m.mode;
             return (
@@ -284,9 +325,9 @@ export function CanvasComposer({
                 key={m.mode}
                 type="button"
                 onClick={() => setComposerMode(m.mode, true)}
-                className={`cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium transition ${
+                className={`cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-[var(--accent)] text-white shadow-sm'
+                    ? 'bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)]'
                     : 'text-[var(--muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -296,21 +337,17 @@ export function CanvasComposer({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-2)]">
           {composerMode === 'app-proto' && (
             <>
-              <select
-                value={aesthetic}
-                onChange={(e) => setAesthetic(e.target.value)}
-                className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-              >
-                {AESTHETIC_OPTIONS.map((opt) => (
+              <select value={aesthetic} onChange={(e) => setAesthetic(e.target.value)} className={FIELD_CLS}>
+                {aestheticOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
-              <label className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[var(--text)]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
                 <input
                   type="checkbox"
                   checked={includeDesignSystem}
@@ -323,11 +360,11 @@ export function CanvasComposer({
 
           {composerMode === 'spirits-assets' && (
             <label className="inline-flex items-center gap-1.5">
-              <span>数量</span>
+              <span className="text-[var(--muted)]">数量</span>
               <select
                 value={spriteCount}
                 onChange={(e) => setSpriteCount(Number(e.target.value))}
-                className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                className={FIELD_CLS}
               >
                 {[4, 6, 9, 12, 16].map((c) => (
                   <option key={c} value={c}>
@@ -340,12 +377,12 @@ export function CanvasComposer({
 
           {composerMode === 'spirits-gif' && (
             <>
-              <label className="inline-flex items-center gap-1">
-                <span>帧数</span>
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--muted)]">帧数</span>
                 <select
                   value={gifFrames}
                   onChange={(e) => setGifFrames(Number(e.target.value))}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                  className={FIELD_CLS}
                 >
                   {[4, 6, 8, 12].map((f) => (
                     <option key={f} value={f}>
@@ -354,13 +391,9 @@ export function CanvasComposer({
                   ))}
                 </select>
               </label>
-              <label className="inline-flex items-center gap-1">
-                <span>间隔</span>
-                <select
-                  value={gifDelay}
-                  onChange={(e) => setGifDelay(e.target.value)}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-                >
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--muted)]">间隔</span>
+                <select value={gifDelay} onChange={(e) => setGifDelay(e.target.value)} className={FIELD_CLS}>
                   {['50ms', '80ms', '100ms', '150ms', '200ms'].map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -373,11 +406,11 @@ export function CanvasComposer({
 
           {composerMode === 'standard' && (
             <label className="inline-flex items-center gap-1.5">
-              <span>画幅</span>
+              <span className="text-[var(--muted)]">画幅</span>
               <select
                 value={aspectRatio}
                 onChange={(e) => setAspectRatio(e.target.value)}
-                className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                className={FIELD_CLS}
               >
                 {ASPECT_OPTIONS.map((ar) => (
                   <option key={ar || 'auto'} value={ar}>
@@ -391,9 +424,9 @@ export function CanvasComposer({
       </div>
 
       {/* Prompt input + submit */}
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
+      <div className="flex items-end gap-2">
+        <textarea
+          rows={1}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
@@ -403,14 +436,16 @@ export function CanvasComposer({
             }
           }}
           placeholder={currentModeMeta.placeholder}
-          className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]/75 outline-none transition focus:border-[var(--accent)]"
+          className="max-h-24 min-w-0 flex-1 resize-none [field-sizing:content] rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2 text-[13px] text-[var(--text)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:bg-[var(--panel)]"
         />
         <Button
           variant="primary"
           disabled={generateMutation.isPending || !prompt.trim()}
           onClick={() => void handleSubmit()}
-          className="h-[36px] px-4"
+          title={!prompt.trim() ? '请先输入生成描述' : '生成'}
+          className="h-9 flex-none px-4"
         >
+          <Sparkles className="h-3.5 w-3.5" />
           {generateMutation.isPending ? '提交中…' : '生成'}
         </Button>
       </div>

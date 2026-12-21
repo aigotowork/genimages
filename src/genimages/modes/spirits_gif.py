@@ -121,6 +121,9 @@ class SpiritsGifMode(GenerationMode):
         grid_raw = merged.get("grid")
         layout = GridLayout.from_dict(grid_raw) if isinstance(grid_raw, dict) else GridLayoutPlanner.plan(frames_count)
         anim_policy = AnimationPolicy.from_dict(merged)
+        disabled_set = set(anim_policy.disabled_frames)
+        if not set(range(min(frames_count, layout.cols * layout.rows))) - disabled_set:
+            raise ValueError("至少保留 1 帧")
         manifest.processing_policy = {"grid": layout.to_dict(), **anim_policy.to_dict()}
 
         frames_dir = run_dir / "gif-frames"
@@ -130,7 +133,6 @@ class SpiritsGifMode(GenerationMode):
         if anim_dir.exists():
             shutil.rmtree(anim_dir)
 
-        disabled_set = set(anim_policy.disabled_frames)
         all_artifacts: list[ArtifactRecord] = []
         sheet_idx = 0
         for job in jobs:
@@ -164,7 +166,7 @@ class SpiritsGifMode(GenerationMode):
                         rec.disabled = True
                 job.metadata["slice_summary"] = summary
                 all_artifacts.extend(frame_records)
-                active_frames = [r for r in frame_records if not r.disabled] or frame_records
+                active_frames = [r for r in frame_records if not r.disabled]
                 anim_records = compose_gif_and_webp(
                     active_frames,
                     run_dir,

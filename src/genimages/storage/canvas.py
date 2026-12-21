@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,34 @@ def _default_node_size(kind: str, width: int, height: int, node_type: str = "art
         if ratio <= 0.78:
             return (210, 340)
     return (250, 250)
+
+
+def _split_column(
+    ids: list[str],
+    by_id: dict[str, dict[str, Any]],
+    gap: float,
+    max_h: float,
+) -> list[list[str]]:
+    """Break one lineage depth column into side-by-side sub-columns when it gets too tall."""
+    if len(ids) <= 1:
+        return [ids]
+    total = sum(float(by_id[nid]["height"]) for nid in ids) + gap * (len(ids) - 1)
+    if total <= max_h:
+        return [ids]
+    k = max(2, int(math.ceil(total / max_h)))
+    target = total / k
+    cols: list[list[str]] = [[]]
+    cur_h = 0.0
+    for nid in ids:
+        h = float(by_id[nid]["height"])
+        add = h if not cols[-1] else h + gap
+        if cols[-1] and len(cols) < k and cur_h + add > target:
+            cols.append([nid])
+            cur_h = h
+        else:
+            cols[-1].append(nid)
+            cur_h += add
+    return cols
 
 
 class CanvasLayoutStore:
@@ -617,13 +646,16 @@ class CanvasGraphBuilder:
         return [_node_id(manifest.run_id, a.id) for a in raws[:4]]
 
     @staticmethod
-    def _compute_auto_layout(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
-        if not nodes:
-            return {}
-        by_id = {n["id"]: n for n in nodes}
-        parents: dict[str, list[str]] = {n["id"]: [] for n in nodes}
-        children: dict[str, list[str]] = {n["id"]: [] for n in nodes}
-        adj: dict[str, set[str]] = {n["id"]: set() for n in nodes}
+    def _layout_subset(
+        sub_nodes: list[dict[str, Any]],
+        edges: list[dict[str, Any]],
+    ) -> tuple[dict[str, dict[str, float]], float, float]:
+        if not sub_nodes:
+            return {}, 0.0, 0.0
+        by_id = {n["id"]: n for n in sub_nodes}
+        parents: dict[str, list[str]] = {n["id"]: [] for n in sub_nodes}
+        children: dict[str, list[str]] = {n["id"]: [] for n in sub_nodes}
+        adj: dict[str, set[str]] = {n["id"]: set() for n in sub_nodes}
         for e in edges:
             if e["from"] in by_id and e["to"] in by_id:
                 children[e["from"]].append(e["to"])
@@ -632,7 +664,7 @@ class CanvasGraphBuilder:
                 adj[e["to"]].add(e["from"])
 
         by_run: dict[str, list[str]] = {}
-        for n in nodes:
+        for n in sub_nodes:
             by_run.setdefault(n["run_id"], []).append(n["id"])
         for r_nodes in by_run.values():
             for i in range(1, len(r_nodes)):
@@ -641,7 +673,7 @@ class CanvasGraphBuilder:
 
         visited: set[str] = set()
         components: list[list[str]] = []
-        for n in nodes:
+        for n in sub_nodes:
             nid = n["id"]
             if nid in visited:
                 continue
@@ -651,15 +683,15 @@ class CanvasGraphBuilder:
             while stack:
                 cur = stack.pop()
                 comp.append(cur)
-                for nb in adj[cur]:
+                for nb in sorted(adj[cur], reverse=True):
                     if nb not in visited:
                         visited.add(nb)
                         stack.append(nb)
             components.append(comp)
 
-        col_gap = 110.0
+        col_gap = 100.0
         row_gap = 34.0
-        cluster_boxes: list[tuple[dict[str, dict[str, float]], float, float]] = []
+        comp_boxes: list[tuple[dict[str, dict[str, float]], float, float]] = []
 
         for comp in components:
             comp_set = set(comp)
@@ -694,28 +726,173 @@ class CanvasGraphBuilder:
                     cols.setdefault(depth[nid], []).append(nid)
                 x_cursor = 0.0
                 for col_idx in sorted(cols.keys()):
-                    col_ids = cols[col_idx]
-                    col_w = max(by_id[nid]["width"] for nid in col_ids)
-                    y_cursor = 0.0
-                    for nid in col_ids:
-                        local_pos[nid] = {"x": x_cursor, "y": y_cursor}
-                        y_cursor += by_id[nid]["height"] + row_gap
-                    x_cursor += col_w + col_gap
+                    # Long lineage chains get wrapped into sub-columns so a group never turns into a tall tower.
+                    sub_cols = _split_column(cols[col_idx], by_id, row_gap, 1180.0)
+                    for sub_idx, sub_ids in enumerate(sub_cols):
+                        if sub_idx > 0:
+                            x_cursor += 48.0
+                        col_w = max(by_id[nid]["width"] for nid in sub_ids)
+                        y_cursor = 0.0
+                        for nid in sub_ids:
+                            local_pos[nid] = {"x": x_cursor, "y": y_cursor}
+                            y_cursor += by_id[nid]["height"] + row_gap
+                        x_cursor += col_w
+                    x_cursor += col_gap
             cw = max(local_pos[nid]["x"] + by_id[nid]["width"] for nid in comp)
             ch = max(local_pos[nid]["y"] + by_id[nid]["height"] for nid in comp)
-            cluster_boxes.append((local_pos, cw, ch))
+            comp_boxes.append((local_pos, cw, ch))
+
+        # Pack components inside this group horizontally first with clean internal gaps
+        inner_pos: dict[str, dict[str, float]] = {}
+        inner_max_w = 1800.0
+        ix, iy, irow_h = 0.0, 0.0, 0.0
+        for lpos, cw, ch in comp_boxes:
+            if ix > 0.0 and ix + cw > inner_max_w:
+                ix = 0.0
+                iy += irow_h + 72.0
+                irow_h = 0.0
+            for nid, pt in lpos.items():
+                inner_pos[nid] = {"x": round(ix + pt["x"], 1), "y": round(iy + pt["y"], 1)}
+            ix += cw + 80.0
+            irow_h = max(irow_h, ch)
+        total_w = max(inner_pos[nid]["x"] + by_id[nid]["width"] for nid in by_id)
+        total_h = max(inner_pos[nid]["y"] + by_id[nid]["height"] for nid in by_id)
+        return inner_pos, total_w, total_h
+
+    @classmethod
+    def _compute_auto_layout(cls, nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
+        if not nodes:
+            return {}
+        # Partition nodes by project group first so ProjectGroup bounding boxes NEVER collide
+        grouped_buckets: dict[str, list[dict[str, Any]]] = {}
+        for n in nodes:
+            gkey = str(n.get("group") or "").strip()
+            grouped_buckets.setdefault(gkey, []).append(n)
+
+        # Deterministic order: named groups first, ungrouped last
+        ordered_keys = [k for k in grouped_buckets.keys() if k] + ([""] if "" in grouped_buckets else [])
+
+        group_boxes: list[tuple[dict[str, dict[str, float]], float, float, bool]] = []
+        for gkey in ordered_keys:
+            sub = grouped_buckets[gkey]
+            local_pos, gw, gh = cls._layout_subset(sub, edges)
+            group_boxes.append((local_pos, gw, gh, bool(gkey)))
 
         positions: dict[str, dict[str, float]] = {}
-        # Horizontal-first project cluster packing so initial fitView stays legible (~55-80% zoom)
-        max_row_w = 2480.0
-        cur_x, cur_y, row_h = 80.0, 96.0, 0.0
-        for local_pos, cw, ch in cluster_boxes:
-            if cur_x > 80.0 and cur_x + cw > max_row_w:
-                cur_x = 80.0
-                cur_y += row_h + 150.0
-                row_h = 0.0
+        # Group frame outer padding (matches CanvasStudio frame padding: x=36, top=56, bot=32)
+        pad_x, pad_top, pad_bot = 36.0, 56.0, 32.0
+        group_gap_x = 120.0
+        group_gap_y = 130.0
+        # Target the usable stage area of a 1440x900 studio window (minus sidebar, HUD and composer),
+        # and pick the packing that lets the whole board fit at the highest zoom.
+        target_w, target_h = 1152.0, 640.0
+
+        blocks: list[tuple[dict[str, dict[str, float]], float, float, bool]] = []
+        for local_pos, gw, gh, is_named in group_boxes:
+            outer_w = gw + (pad_x * 2 if is_named else 0.0)
+            outer_h = gh + (pad_top + pad_bot if is_named else 0.0)
+            blocks.append((local_pos, outer_w, outer_h, is_named))
+        if not blocks:
+            return positions
+
+        Placement = dict[int, tuple[float, float]]
+        Candidate = tuple[float, float, Placement]
+
+        def _combine_h(wa: float, ha: float, pa: Placement, wb: float, hb: float, pb: Placement) -> Candidate:
+            placed = dict(pa)
+            for idx, (x, y) in pb.items():
+                placed[idx] = (wa + group_gap_x + x, y)
+            return wa + group_gap_x + wb, max(ha, hb), placed
+
+        def _combine_v(wa: float, ha: float, pa: Placement, wb: float, hb: float, pb: Placement) -> Candidate:
+            placed = dict(pa)
+            for idx, (x, y) in pb.items():
+                placed[idx] = (x, ha + group_gap_y + y)
+            return max(wa, wb), ha + group_gap_y + hb, placed
+
+        def _prune(cands: list[Candidate]) -> list[Candidate]:
+            # Keep only Pareto-optimal (width, height) combinations.
+            cands.sort(key=lambda c: (c[0], c[1]))
+            out: list[Candidate] = []
+            best_h = float("inf")
+            for c in cands:
+                if c[1] < best_h - 1e-6:
+                    out.append(c)
+                    best_h = c[1]
+            return out
+
+        def _pack_guillotine() -> list[Candidate]:
+            n = len(blocks)
+            full = (1 << n) - 1
+            memo: dict[int, list[Candidate]] = {}
+            for i in range(n):
+                memo[1 << i] = [(blocks[i][1], blocks[i][2], {i: (0.0, 0.0)})]
+            for mask in range(1, full + 1):
+                if mask in memo:
+                    continue
+                cands: list[Candidate] = []
+                low_bit = mask & -mask
+                sub = (mask - 1) & mask
+                while sub:
+                    if sub & low_bit:
+                        other = mask ^ sub
+                        if other:
+                            for wa, ha, pa in memo[sub]:
+                                for wb, hb, pb in memo[other]:
+                                    cands.append(_combine_h(wa, ha, pa, wb, hb, pb))
+                                    cands.append(_combine_v(wa, ha, pa, wb, hb, pb))
+                    sub = (sub - 1) & mask
+                memo[mask] = _prune(cands)
+            return memo[full]
+
+        def _pack_shelf() -> list[Candidate]:
+            n = len(blocks)
+            orders: list[tuple[int, ...]] = []
+            seen_orders: set[tuple[int, ...]] = set()
+            for key in (
+                lambda i: i,
+                lambda i: -blocks[i][1] * blocks[i][2],
+                lambda i: -blocks[i][2],
+                lambda i: -blocks[i][1],
+            ):
+                order = tuple(sorted(range(n), key=key))
+                if order not in seen_orders:
+                    seen_orders.add(order)
+                    orders.append(order)
+            limits = {float(sum(blocks[i][1] for i in range(n)) + group_gap_x * (n - 1))}
+            limits.update({target_w * f for f in (0.6, 0.8, 1.0, 1.25, 1.5, 1.8, 2.2, 2.8, 3.5)})
+            limits.update(float(blocks[i][1]) for i in range(n))
+            for i in range(n):
+                for j in range(i + 1, n):
+                    limits.add(float(blocks[i][1] + group_gap_x + blocks[j][1]))
+            results: list[Candidate] = []
+            for order in orders:
+                for limit in sorted(limits):
+                    placed: Placement = {}
+                    cur_x, cur_y, row_h, max_w = 0.0, 0.0, 0.0, 0.0
+                    for idx in order:
+                        w, h = blocks[idx][1], blocks[idx][2]
+                        if cur_x > 0.0 and cur_x + w > limit:
+                            cur_x = 0.0
+                            cur_y += row_h + group_gap_y
+                            row_h = 0.0
+                        placed[idx] = (cur_x, cur_y)
+                        cur_x += w + group_gap_x
+                        row_h = max(row_h, h)
+                        max_w = max(max_w, cur_x - group_gap_x)
+                    results.append((max_w, cur_y + row_h, placed))
+            return results
+
+        candidates = _pack_guillotine() if len(blocks) <= 8 else _pack_shelf()
+        best = min(
+            candidates,
+            key=lambda c: max(c[0] / target_w, c[1] / target_h) + (c[0] * c[1]) * 1e-12,
+        )
+        placed_best = best[2]
+        for idx, (local_pos, _, _, is_named) in enumerate(blocks):
+            bx, by = placed_best[idx]
+            ox = 80.0 + bx + (pad_x if is_named else 0.0)
+            oy = 100.0 + by + (pad_top if is_named else 0.0)
             for nid, pt in local_pos.items():
-                positions[nid] = {"x": round(cur_x + pt["x"], 1), "y": round(cur_y + pt["y"], 1)}
-            cur_x += cw + 140.0
-            row_h = max(row_h, ch)
+                positions[nid] = {"x": round(ox + pt["x"], 1), "y": round(oy + pt["y"], 1)}
         return positions

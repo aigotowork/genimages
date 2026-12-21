@@ -10,6 +10,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from .annotation import ArtifactAnnotation
+from .review import ArtifactReview, RunReview
+
 VALID_MODELS = (
     "gemini-nano-banana-3",
     "gemini-3.0-pro-image",
@@ -246,17 +249,42 @@ class ScreenSpec:
 
 
 @dataclass(frozen=True)
+class StyleVariantSpec:
+    """One style variant in multi-direction exploration with isolated per-variant refs."""
+
+    label: str
+    desc: str = ""
+    aesthetic: str = ""
+    refs: tuple[str, ...] = ()
+    inspiration_only: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"label": self.label}
+        if self.desc:
+            out["desc"] = self.desc
+        if self.aesthetic:
+            out["aesthetic"] = self.aesthetic
+        if self.refs:
+            out["refs"] = list(self.refs)
+        if self.inspiration_only:
+            out["inspiration_only"] = True
+        return out
+
+
+@dataclass(frozen=True)
 class AppProtoSpec:
-    """Intent-only contract for mobile app prototyping & staged style exploration."""
+    """Intent-only contract for mobile & web app prototyping & staged style exploration."""
 
     one_image_per_screen: bool = False
     with_block_states: bool = False
     design_system: bool = False
     style_explore: bool = False
     aesthetic: str = "auto"
+    platform: str = "mobile"  # mobile | web | desktop | adaptive
     style_ref: tuple[str, ...] = ()
     anchor_screen: str | None = None
     style_variants: tuple[str, ...] = ()
+    variant_specs: tuple[StyleVariantSpec, ...] = ()
     screens: tuple[ScreenSpec, ...] = ()
     frame_width: int = 390
 
@@ -267,6 +295,7 @@ class AppProtoSpec:
             "design_system",
             "style_explore",
             "aesthetic",
+            "platform",
             "style_ref",
             "anchor_screen",
             "style_variants",
@@ -275,6 +304,11 @@ class AppProtoSpec:
         }
     )
     _VALID_AESTHETICS = frozenset({"auto", "custom", "none", "organic-calm", "apple-craft", "editorial-swiss", "dark-studio", "bento-vibrant"})
+    _VALID_PLATFORMS = frozenset({"mobile", "ios", "android", "web", "desktop", "adaptive"})
+
+    @property
+    def is_desktop_canvas(self) -> bool:
+        return self.platform in {"web", "desktop"} or self.frame_width >= 1024
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "AppProtoSpec":
@@ -287,6 +321,9 @@ class AppProtoSpec:
         aesthetic = str(norm.get("aesthetic", "auto")).strip().lower() or "auto"
         if aesthetic not in cls._VALID_AESTHETICS:
             raise ValueError(f"--app-proto.aesthetic 仅支持：{', '.join(sorted(cls._VALID_AESTHETICS))}")
+        platform = str(norm.get("platform", "mobile")).strip().lower() or "mobile"
+        if platform not in cls._VALID_PLATFORMS:
+            raise ValueError(f"--app-proto.platform 仅支持：{', '.join(sorted(cls._VALID_PLATFORMS))}")
 
         raw_ref = norm.get("style_ref")
         if isinstance(raw_ref, str) and raw_ref.strip():
@@ -301,47 +338,71 @@ class AppProtoSpec:
 
         raw_variants = norm.get("style_variants")
         style_variants: tuple[str, ...] = ()
+        variant_specs: tuple[StyleVariantSpec, ...] = ()
         if isinstance(raw_variants, int) and not isinstance(raw_variants, bool):
             if raw_variants < 2 or raw_variants > 5:
                 raise ValueError("--app-proto.style_variants 数量必须在 2..5 之间")
             style_variants = (f"__auto_count__:{raw_variants}",)
         elif isinstance(raw_variants, list):
             cleaned: list[str] = []
+            parsed_specs: list[StyleVariantSpec] = []
             for v in raw_variants:
                 if isinstance(v, str) and v.strip():
-                    cleaned.append(v.strip())
+                    s = v.strip()
+                    cleaned.append(s)
+                    parsed_specs.append(StyleVariantSpec(label=s, desc=s))
                 elif isinstance(v, dict):
                     vnorm = _normalize_keys(v)
-                    vname = str(vnorm.get("name") or vnorm.get("id") or vnorm.get("title") or "").strip()
+                    vname = str(vnorm.get("name") or vnorm.get("id") or vnorm.get("title") or vnorm.get("label") or "").strip()
                     vdesc = str(vnorm.get("desc") or vnorm.get("description") or vnorm.get("prompt") or "").strip()
                     vaes = str(vnorm.get("aesthetic") or "").strip().lower()
                     if vaes and vaes not in cls._VALID_AESTHETICS:
                         raise ValueError(f"style-variants[].aesthetic 无效：{vaes}")
+                    raw_vrefs = vnorm.get("refs") or vnorm.get("style_ref") or ()
+                    if isinstance(raw_vrefs, str) and raw_vrefs.strip():
+                        vrefs: tuple[str, ...] = (raw_vrefs.strip(),)
+                    elif isinstance(raw_vrefs, list):
+                        vrefs = tuple(str(x).strip() for x in raw_vrefs if str(x).strip())
+                    else:
+                        vrefs = ()
+                    insp_only = bool(vnorm.get("inspiration_only", False))
                     parts = [p for p in (vname, vdesc) if p]
                     if not parts and not vaes:
                         continue
-                    # Encode optional explicit aesthetic cleanly for _resolve_variants
                     label = ": ".join(parts) if parts else vaes
                     cleaned.append(f"__aes__:{vaes}|{label}" if vaes else label)
+                    parsed_specs.append(
+                        StyleVariantSpec(
+                            label=vname or label,
+                            desc=vdesc or label,
+                            aesthetic=vaes,
+                            refs=vrefs,
+                            inspiration_only=insp_only,
+                        )
+                    )
             if len(cleaned) > 5:
                 raise ValueError("--app-proto.style_variants 最多支持 5 种风格")
             style_variants = tuple(cleaned)
+            variant_specs = tuple(parsed_specs)
         elif raw_variants is not None:
             raise ValueError("--app-proto.style_variants 必须是整数 (2..5) 或风格数组")
 
         screens = ScreenSpec.parse_screens(norm.get("screens"))
-        frame_width = int(norm.get("frame_width", 390))
-        if frame_width < 200 or frame_width > 2000:
-            raise ValueError("frame_width 必须在 200..2000 之间")
+        default_fw = 1440 if platform in {"web", "desktop"} else 390
+        frame_width = int(norm.get("frame_width", default_fw))
+        if frame_width < 200 or frame_width > 2400:
+            raise ValueError("frame_width 必须在 200..2400 之间")
         return cls(
             one_image_per_screen=one_per,
             with_block_states=with_states,
             design_system=design_system,
             style_explore=style_explore,
             aesthetic=aesthetic,
+            platform=platform,
             style_ref=style_ref,
             anchor_screen=anchor_screen,
             style_variants=style_variants,
+            variant_specs=variant_specs,
             screens=screens,
             frame_width=frame_width,
         )
@@ -353,6 +414,7 @@ class AppProtoSpec:
             "design_system": self.design_system,
             "style_explore": self.style_explore,
             "aesthetic": self.aesthetic,
+            "platform": self.platform,
             "style_ref": list(self.style_ref),
             "anchor_screen": self.anchor_screen,
             "style_variants": list(self.style_variants),
@@ -662,6 +724,8 @@ class ArtifactRecord:
     review_status: str = ReviewStatus.PENDING.value
     disabled: bool = False
     notes: str = ""
+    annotation: ArtifactAnnotation | None = None
+    review: ArtifactReview | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -691,6 +755,10 @@ class ArtifactRecord:
             data["grid_col"] = self.grid_col
         if self.frame_index is not None:
             data["frame_index"] = self.frame_index
+        if self.annotation is not None:
+            data["annotation"] = self.annotation.to_dict()
+        if self.review is not None:
+            data["review"] = self.review.to_dict()
         if self.metadata:
             data["metadata"] = self.metadata
         return data
@@ -698,6 +766,8 @@ class ArtifactRecord:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ArtifactRecord":
         bbox_raw = data.get("bbox")
+        ann_raw = data.get("annotation")
+        rev_raw = data.get("review")
         return cls(
             id=str(data["id"]),
             kind=ArtifactKind(data["kind"]),
@@ -716,6 +786,8 @@ class ArtifactRecord:
             review_status=str(data.get("review_status", ReviewStatus.PENDING.value)),
             disabled=bool(data.get("disabled", False)),
             notes=str(data.get("notes", "")),
+            annotation=ArtifactAnnotation.from_dict(ann_raw) if isinstance(ann_raw, dict) else None,
+            review=ArtifactReview.from_dict(rev_raw) if isinstance(rev_raw, dict) else None,
             metadata=dict(data.get("metadata", {})),
         )
 
@@ -745,6 +817,7 @@ class RunManifest:
     planned_jobs: list[PlannedJob] = field(default_factory=list)
     jobs: list[JobRecord] = field(default_factory=list)
     artifacts: list[ArtifactRecord] = field(default_factory=list)
+    review: RunReview | None = None
     cli_command: str = ""
     schema_version: str = MANIFEST_SCHEMA_VERSION
 
@@ -753,7 +826,7 @@ class RunManifest:
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "schema_version": self.schema_version,
             "run_id": self.run_id,
             "mode": self.mode.value,
@@ -780,9 +853,13 @@ class RunManifest:
             "artifacts": [a.to_dict() for a in self.artifacts],
             "cli_command": self.cli_command,
         }
+        if self.review is not None:
+            data["review"] = self.review.to_dict()
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "RunManifest":
+        rev_raw = data.get("review")
         return cls(
             schema_version=str(data.get("schema_version", MANIFEST_SCHEMA_VERSION)),
             run_id=str(data["run_id"]),
@@ -808,6 +885,7 @@ class RunManifest:
             planned_jobs=[PlannedJob.from_dict(p) for p in data.get("planned_jobs", [])],
             jobs=[JobRecord.from_dict(j) for j in data.get("jobs", [])],
             artifacts=[ArtifactRecord.from_dict(a) for a in data.get("artifacts", [])],
+            review=RunReview.from_dict(rev_raw) if isinstance(rev_raw, dict) else None,
             cli_command=str(data.get("cli_command", "")),
         )
 

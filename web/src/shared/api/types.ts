@@ -24,6 +24,153 @@ export interface ArtifactSummary {
   metadata?: Record<string, unknown>;
 }
 
+export interface ObservedPalette {
+  dominant_hex: string[];
+  mean_luminance: number;
+  warmth: number;
+  saturation: number;
+  observed_polarity: string;
+}
+
+export type AnnotationSource = 'auto-pixel' | 'vision-llm' | 'agent-reviewed' | 'human-edited';
+
+export interface AnnotationProvenance {
+  source: AnnotationSource | string;
+  annotated_at: string;
+  schema_version: string;
+  model_or_actor: string;
+}
+
+export type ReuseHint = 'baseline' | 'inspiration' | 'element' | 'plate' | 'palette' | 'layout';
+
+export interface ArtifactAnnotation {
+  visual_summary: string;
+  tags: string[];
+  facets: Record<string, unknown>;
+  palette?: ObservedPalette;
+  reuse_hints: string[];
+  provenance: AnnotationProvenance;
+}
+
+export interface ArtifactAnnotationPatch {
+  visual_summary?: string;
+  tags?: string[];
+  add_tags?: string[];
+  remove_tags?: string[];
+  reuse_hints?: string[];
+  source?: AnnotationSource | string;
+}
+
+export type ReviewDecision = 'adopt' | 'revise' | 'reject';
+export type CommentSeverity = 'issue' | 'suggestion' | 'praise';
+
+export interface ReviewScores {
+  aesthetics?: number | null;
+  creativity?: number | null;
+  usability?: number | null;
+  fidelity?: number | null;
+}
+
+export interface PinnedComment {
+  id: string;
+  text: string;
+  bbox?: [number, number, number, number] | null;
+  point?: [number, number] | null;
+  severity: CommentSeverity;
+  resolved?: boolean;
+  author?: string;
+  created_at?: string;
+  location_text?: string;
+}
+
+export interface ArtifactReview {
+  score?: number | null;
+  dimensions?: ReviewScores;
+  decision?: ReviewDecision | null;
+  reason_tags?: string[];
+  summary?: string;
+  comments?: PinnedComment[];
+  world_id?: string;
+  updated_at?: string;
+}
+
+export interface RunReview {
+  score?: number | null;
+  decision?: ReviewDecision | null;
+  reason_tags?: string[];
+  summary?: string;
+  comments?: PinnedComment[];
+  updated_at?: string;
+}
+
+export interface ArtifactReviewPatchPayload {
+  score?: number | null;
+  clear_score?: boolean;
+  dimensions?: {
+    aesthetics?: number | null;
+    creativity?: number | null;
+    usability?: number | null;
+    fidelity?: number | null;
+  };
+  decision?: ReviewDecision | null;
+  clear_decision?: boolean;
+  reason_tags?: string[];
+  add_reasons?: string[];
+  summary?: string;
+  world_id?: string;
+  add_comment?: {
+    text: string;
+    bbox?: [number, number, number, number];
+    point?: [number, number];
+    severity?: CommentSeverity;
+  };
+  toggle_comment_id?: string;
+  delete_comment_id?: string;
+}
+
+export interface RunReviewPatchPayload {
+  score?: number | null;
+  clear_score?: boolean;
+  decision?: ReviewDecision | null;
+  clear_decision?: boolean;
+  reason_tags?: string[];
+  add_reasons?: string[];
+  summary?: string;
+  add_comment?: {
+    text: string;
+    bbox?: [number, number, number, number];
+    point?: [number, number];
+    severity?: CommentSeverity;
+  };
+  toggle_comment_id?: string;
+  delete_comment_id?: string;
+}
+
+export interface AgentFeedbackPacket {
+  schema_version: string;
+  run_id: string;
+  title: string;
+  group: string;
+  artifact_id: string;
+  artifact_label: string;
+  abs_path: string;
+  dimensions?: { width: number; height: number } | null;
+  world_id?: string;
+  review: {
+    decision: string;
+    score: number | null;
+    dimensions: Record<string, number>;
+    reason_tags: string[];
+    summary: string;
+    comments: Array<PinnedComment & { location_text?: string }>;
+  };
+  annotation_summary?: string;
+  annotation_tags?: string[];
+  prompt_excerpt?: string;
+  suggested_commands?: string[];
+  markdown: string;
+}
+
 export interface ArtifactRecord extends ArtifactSummary {
   source_raw?: string;
   frame_index?: number;
@@ -31,6 +178,8 @@ export interface ArtifactRecord extends ArtifactSummary {
   disabled?: boolean;
   notes?: string;
   abs_path?: string;
+  annotation?: ArtifactAnnotation;
+  review?: ArtifactReview | null;
 }
 
 export interface RunCardSummary {
@@ -47,6 +196,7 @@ export interface RunCardSummary {
   artifact_count: number;
   artifact_counts: Record<string, number>;
   previews: ArtifactSummary[];
+  matched_artifact_id?: string;
   parent_run_ids: string[];
   version: string;
 }
@@ -66,6 +216,9 @@ export interface RunJobRecord {
 export interface RunManifestDetail {
   run_id: string;
   run_dir: string;
+  image_size?: string;
+  aspect_ratio?: string;
+  model?: string;
   version: string;
   mode: GenerationMode | string;
   title: string;
@@ -93,7 +246,10 @@ export interface RunManifestDetail {
   };
   jobs?: RunJobRecord[];
   artifacts: ArtifactRecord[];
+  review?: RunReview | null;
 }
+
+export type RunDetail = RunManifestDetail;
 
 export interface GroupRecord {
   id: string;
@@ -279,6 +435,10 @@ export interface ViewerSlide {
   reviewStatus?: ReviewStatus;
   isTransparent?: boolean;
   kind?: string;
+  nodeId?: string;
+  relPath?: string;
+  version?: string;
+  group?: string;
 }
 
 export interface ReprocessPayload {
@@ -300,6 +460,8 @@ export interface GeneratePayload {
   target_pos?: { x: number; y: number };
   aspect_ratio?: string | null;
   image_size?: string;
+  model?: string;
+  count?: number;
   ref_nodes?: Array<{
     node_id: string;
     run_id: string;
@@ -307,4 +469,790 @@ export interface GeneratePayload {
     path?: string;
   }>;
   options?: Record<string, unknown>;
+}
+
+export interface LabeledOption {
+  value: string;
+  label: string;
+}
+
+export interface ServerProviderConfig {
+  base_url: string;
+  api_key: string;
+  has_api_key: boolean;
+  default_model: string;
+  default_image_size: string;
+  poll_interval: number;
+  timeout: number;
+}
+
+export interface ServerGalleryConfig {
+  host: string;
+  port: number;
+  lan_ip: string;
+  configured_lan_ip: string;
+  max_workers: number;
+}
+
+export interface StandardModeDefaults {
+  aspect_ratio: string;
+  count: number;
+}
+
+export interface AppProtoModeDefaults {
+  aesthetic: string;
+  one_image_per_screen: boolean;
+  with_block_states: boolean;
+  design_system: boolean;
+  frame_width: number;
+  slice_tolerance: number;
+}
+
+export interface SpiritsAssetsModeDefaults {
+  count: number;
+  bg_color: string;
+  tolerance: number;
+  feather: number;
+  padding: number;
+  remove_holes: boolean;
+}
+
+export interface SpiritsGifModeDefaults {
+  frames: number;
+  delay_ms: number;
+  same_first_last: boolean;
+  align: string;
+  ping_pong: boolean;
+  loop: number;
+  tolerance: number;
+  remove_holes: boolean;
+}
+
+export interface ServerModeDefaults {
+  standard: StandardModeDefaults;
+  app_proto: AppProtoModeDefaults;
+  spirits_assets: SpiritsAssetsModeDefaults;
+  spirits_gif: SpiritsGifModeDefaults;
+}
+
+export interface ServerConfigPayload {
+  config_path: string;
+  exists: boolean;
+  provider: ServerProviderConfig;
+  gallery: ServerGalleryConfig;
+  defaults: ServerModeDefaults;
+}
+
+export interface ServerConfigSchema {
+  models: string[];
+  default_model: string;
+  image_sizes: string[];
+  default_image_size: string;
+  aspect_ratios: LabeledOption[];
+  aesthetics: LabeledOption[];
+  aligns: LabeledOption[];
+  bg_colors: LabeledOption[];
+  limits: Record<string, { min: number; max: number }>;
+}
+
+export interface ServerConfigResponse {
+  config: ServerConfigPayload;
+  schema: ServerConfigSchema;
+  runtime: {
+    lan_url: string;
+    local_url: string;
+    root_dir: string;
+    active_max_workers: number;
+  };
+  restart_required: boolean;
+}
+
+export interface ServerConfigPatch {
+  provider?: Partial<Omit<ServerProviderConfig, 'has_api_key'>> & { clear_api_key?: boolean };
+  gallery?: Partial<Pick<ServerGalleryConfig, 'host' | 'port' | 'lan_ip' | 'max_workers'>>;
+  defaults?: {
+    standard?: Partial<StandardModeDefaults>;
+    app_proto?: Partial<AppProtoModeDefaults>;
+    spirits_assets?: Partial<SpiritsAssetsModeDefaults>;
+    spirits_gif?: Partial<SpiritsGifModeDefaults>;
+  };
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  warning?: boolean;
+  latency_ms: number;
+  status_code: number | null;
+  message: string;
+}
+
+export type SurfaceMode = 'persuade' | 'experience' | 'operate' | 'read';
+export type BuildPath = 'comp-led' | 'code-led';
+export type PlatformType = 'web' | 'ios' | 'android' | 'adaptive' | 'desktop';
+export type ColorStrategy = 'restrained' | 'committed' | 'full_palette';
+export type VisualRole = 'inspiration' | 'asset' | 'baseline';
+export type ConceptWorldTier = 'graphic' | 'interaction' | 'atmosphere';
+export type CreativeRegister = 'grounded' | 'wide-spectrum' | 'moonshot';
+export type WorldLifecycle = 'candidate' | 'verified' | 'canonical' | 'deprecated';
+export type CatalogSaveScope = 'global' | 'local';
+
+export interface StyleFacets {
+  lineage: string;
+  medium: string[];
+  emotion: string[];
+  polarity: string;
+  topology: string;
+}
+
+export interface WorldSpecimens {
+  mood_card: string;
+  hero_sample: string;
+  allow_as_explore_ref: boolean;
+}
+
+export interface WorldGovernance {
+  lifecycle: WorldLifecycle;
+  use_count: number;
+  win_count: number;
+  last_used_at: string;
+  derived_from: string[];
+}
+
+export interface CatalogTaxonomy {
+  axes: Record<string, string[]>;
+  standard_saas_topologies: string[];
+}
+
+export interface CatalogFilterParams {
+  lineage?: string;
+  emotion?: string;
+  polarity?: string;
+  topology?: string;
+  lifecycle?: WorldLifecycle | '';
+  q?: string;
+}
+
+export interface ProductProfile {
+  group: string;
+  title: string;
+  surface_mode: SurfaceMode;
+  default_build_path?: BuildPath;
+  platform: PlatformType;
+  audience: string;
+  core_jobs: string[];
+  constraints: string[];
+  non_goals: string[];
+  updated_at?: string;
+}
+
+export interface VisualGrammar {
+  palette_material: string;
+  type_composition: string;
+  topology_navigation: string;
+  controls_state: string;
+  responsive_motion: string;
+}
+
+export interface DesignTokens {
+  colors: Record<string, string>;
+  fonts: Record<string, string>;
+  font_sizes: Record<string, string>;
+  radii: Record<string, string>;
+  spacing: Record<string, string>;
+}
+
+export interface DesignSystemSpec {
+  group: string;
+  world_id: string;
+  world_name: string;
+  color_strategy: ColorStrategy;
+  grammar: VisualGrammar;
+  tokens: DesignTokens;
+  anchor_refs: string[];
+  notes: string;
+  updated_at?: string;
+}
+
+export interface VisualScope {
+  scene: string;
+  region: string;
+  viewport: string;
+  variant: string;
+}
+
+export interface VisualBindingSource {
+  run_id?: string;
+  artifact_id?: string;
+  path?: string;
+}
+
+export type VisualRegionKind = 'plate' | 'image' | 'texture' | 'text' | 'control' | 'chrome';
+
+export interface VisualRegion {
+  id: string;
+  kind: VisualRegionKind;
+  bbox: [number, number, number, number];
+  note?: string;
+}
+
+export interface VisualBinding {
+  binding_id: string;
+  role: VisualRole;
+  source: VisualBindingSource;
+  label: string;
+  scope?: VisualScope;
+  decision_ref?: string;
+  criteria?: string[];
+  regions?: VisualRegion[];
+  notes?: string;
+  created_at?: string;
+}
+
+export interface VisualBindingPayload {
+  binding_id: string;
+  role: VisualRole;
+  run_id?: string;
+  artifact_id?: string;
+  path?: string;
+  source?: VisualBindingSource;
+  label?: string;
+  scope?: VisualScope;
+  decision_ref?: string;
+  criteria?: string[];
+  regions?: VisualRegion[];
+  notes?: string;
+}
+
+export interface VisualContract {
+  schema_version: string;
+  group: string;
+  updated_at: string;
+  bindings: VisualBinding[];
+}
+
+export interface GroupDesignBundle {
+  schema_version: string;
+  group: string;
+  product: ProductProfile;
+  design_system: DesignSystemSpec;
+  visual_contract: VisualContract;
+  prd?: ProductPRD | null;
+}
+
+export type ScreenRole = 'anchor' | 'companion' | 'modal' | 'edge-state';
+
+export interface PrdEntity {
+  name: string;
+  fields: string[];
+  invariants: string[];
+}
+
+export interface PrdScreenSpec {
+  screen_id: string;
+  title: string;
+  route: string;
+  role: ScreenRole;
+  ux_scene_id: string;
+  platforms: string[];
+  states: string[];
+  summary: string;
+  key_blocks: string[];
+  required_assets: string[];
+  binding_ids: Record<string, string>;
+}
+
+export interface ProductPRD {
+  group: string;
+  version: string;
+  summary: string;
+  entities: PrdEntity[];
+  journeys: string[];
+  screens: PrdScreenSpec[];
+  ux_scene_graph_path: string;
+  updated_at: string;
+}
+
+export interface SuiteConsistencyItem {
+  screen_id: string;
+  cell_key: string;
+  binding_id: string;
+  path: string;
+  observed_polarity: string;
+  delta_luminance: number;
+  delta_warmth: number;
+  polarity_match: boolean;
+  drift_warning: boolean;
+  reason: string;
+}
+
+export interface SuiteConsistencyReport {
+  group: string;
+  anchor_path: string;
+  anchor_polarity: string;
+  anchor_luminance: number;
+  anchor_warmth: number;
+  checked_count: number;
+  drift_count: number;
+  missing_cells: string[];
+  items: SuiteConsistencyItem[];
+}
+
+export interface SuitePlanPayload {
+  only_missing?: boolean;
+  platform?: string;
+  screens?: string[];
+}
+
+export interface SuiteJob {
+  screen_id: string;
+  title: string;
+  route: string;
+  role: ScreenRole | string;
+  platform: string;
+  state: string;
+  aspect_ratio: string;
+  prompt: string;
+  status: string;
+}
+
+export interface SuitePlan {
+  group: string;
+  anchor_refs: string[];
+  total_jobs: number;
+  skipped_bound: number;
+  warnings: string[];
+  jobs: SuiteJob[];
+}
+
+export type TokenExportFormat = 'css' | 'tailwind' | 'w3c-json';
+
+export interface DesignTokensExport {
+  group: string;
+  format: TokenExportFormat | string;
+  content: string;
+}
+
+export interface CodeRecipeVerificationEvidence {
+  probe_hard_defects?: number;
+  visual_diff_overall?: number;
+  palette_match?: number;
+  source_project?: string;
+}
+
+export interface CodeRecipe {
+  id: string;
+  title: string;
+  family_id: string;
+  world_id: string;
+  framework: string;
+  token_snippet: string;
+  layout_pattern: string;
+  motion_rules: string[];
+  verification_evidence: CodeRecipeVerificationEvidence;
+  verified_at: string;
+}
+
+export interface CatalogRecipesResponse {
+  total: number;
+  recipes: CodeRecipe[];
+}
+
+export interface ConceptWorld {
+  id: string;
+  name: string;
+  tier: ConceptWorldTier;
+  modes: SurfaceMode[];
+  form: string;
+  color_strategy: ColorStrategy;
+  grammar: VisualGrammar;
+  tokens: DesignTokens;
+  tags: string[];
+  reference_image: string;
+  hero_image?: string;
+  reference_image_url?: string;
+  hero_image_url?: string;
+  spark?: string;
+  source?: string;
+  standing_exit: boolean;
+  facets?: StyleFacets;
+  specimens?: WorldSpecimens;
+  governance?: WorldGovernance;
+}
+
+export interface CompositionPattern {
+  id: string;
+  name: string;
+  surface: SurfaceMode;
+  form: string;
+  grammar: string[];
+  spark: string;
+  tags: string[];
+}
+
+export interface CatalogWorldsResponse {
+  worlds: ConceptWorld[];
+  compositions: CompositionPattern[];
+  taxonomy?: CatalogTaxonomy;
+}
+
+export type CatalogRollSource = 'hybrid' | 'local' | 'upstream';
+
+export interface CatalogRollPayload {
+  mode: SurfaceMode;
+  seed?: string | null;
+  challengers?: number;
+  source?: CatalogRollSource;
+  register?: CreativeRegister;
+  emotions?: string[];
+  group?: string;
+}
+
+export interface CatalogRollResult {
+  mode: SurfaceMode;
+  build_path: BuildPath | string;
+  seed_ref: string;
+  source_used?: string;
+  register?: CreativeRegister;
+  lead: ConceptWorld;
+  challengers: ConceptWorld[];
+  upstream_challengers?: ConceptWorld[];
+  standing_exit: ConceptWorld | null;
+  composition: CompositionPattern | null;
+  style_variant_prompts: string[];
+}
+
+export interface CatalogSynthesizePayload {
+  mode: SurfaceMode;
+  count?: number;
+  register?: CreativeRegister;
+  emotions?: string[];
+  seed?: string | null;
+}
+
+export interface CatalogSynthesizeResult {
+  mode: SurfaceMode;
+  register: CreativeRegister;
+  worlds: ConceptWorld[];
+}
+
+export interface StyleFamilyNode {
+  id: string;
+  name: string;
+  lineage: string;
+  manifesto: string;
+  core_materials: string[];
+  typography_dna: string;
+  color_dna: string;
+  anti_patterns: string[];
+  signature_elements: string[];
+  emotions: string[];
+  hero_specimen: string;
+  hero_specimen_url?: string;
+  source: string;
+  world_count: number;
+  scene_coverage: string[];
+  worlds: ConceptWorld[];
+}
+
+export interface CatalogFamiliesResponse {
+  families: StyleFamilyNode[];
+}
+
+export interface AssetSearchParams {
+  q?: string;
+  tag?: string;
+  namespace?: string;
+  polarity?: string;
+  group?: string;
+  limit?: number;
+}
+
+export interface IndexedAssetHit {
+  run_id: string;
+  run_title?: string;
+  group?: string;
+  mode?: string;
+  artifact_id: string;
+  kind?: string;
+  label?: string;
+  path?: string;
+  abs_path?: string;
+  width?: number;
+  height?: number;
+  review_status?: ReviewStatus;
+  visual_summary?: string;
+  tags?: string[];
+  reuse_hints?: string[];
+  palette?: ObservedPalette;
+  provenance?: AnnotationProvenance;
+  score?: number;
+}
+
+export interface AssetSearchFacets {
+  namespaces: Record<string, number>;
+  top_tags: Array<{ tag: string; count: number }>;
+}
+
+export interface AssetSearchResponse {
+  items: IndexedAssetHit[];
+  total: number;
+  facets: AssetSearchFacets;
+}
+
+export interface RunAnnotateResponse {
+  run_id: string;
+  updated_count: number;
+  manifest: RunManifestDetail;
+}
+
+export interface CatalogGapsCell {
+  count: number;
+  world_ids: string[];
+}
+
+export interface CatalogGapsMatrixRow {
+  family_id: string;
+  family_name: string;
+  lineage: string;
+  has_specimen: boolean;
+  hero_specimen_url?: string;
+  world_count: number;
+  cells: Record<string, CatalogGapsCell>;
+}
+
+export interface CatalogGapsResponse {
+  summary: {
+    total_families: number;
+    families_with_specimen: number;
+    families_without_specimen_count: number;
+    total_worlds: number;
+    pending_review_artifacts: number;
+  };
+  scenes: string[];
+  families_without_specimen: Array<{
+    id: string;
+    name: string;
+    lineage: string;
+    world_count: number;
+  }>;
+  matrix: CatalogGapsMatrixRow[];
+  recommended_actions: Array<{
+    type: string;
+    family_id?: string;
+    scene?: string;
+    command: string;
+    reason: string;
+  }>;
+}
+
+export interface PendingAnnotationItem {
+  run_id: string;
+  artifact_id: string;
+  group: string;
+  mode: string;
+  label: string;
+  title: string;
+  width: number;
+  height: number;
+  path: string;
+  abs_path: string;
+  current_source: string;
+  visual_summary: string;
+  tags: string[];
+}
+
+export interface PendingAnnotationsResponse {
+  total_pending: number;
+  returned: number;
+  max_source: string;
+  known_namespaces: string[];
+  items: PendingAnnotationItem[];
+}
+
+export type RevisionStatus = 'exploring' | 'candidate' | 'adopted' | 'superseded';
+
+export interface HydratedRevision {
+  revision_id: string;
+  version: number;
+  status: RevisionStatus;
+  run_id?: string;
+  artifact_id?: string;
+  path?: string;
+  thumb_url?: string;
+  file_url?: string;
+  abs_path?: string;
+  prd_screen_hash?: string;
+  design_system_hash?: string;
+  binding_id?: string;
+  notes?: string;
+  created_at: string;
+  review_score?: number | null;
+  review_decision?: string;
+  review_comments_count?: number;
+  review_summary?: string;
+}
+
+export interface WorkspaceSlot {
+  cell_key: string;
+  platform: string;
+  state: string;
+  status: 'adopted' | 'candidate' | 'missing';
+  stale: boolean;
+  stale_reasons: string[];
+  needs_revise?: boolean;
+  active_revision: HydratedRevision | null;
+  revisions: HydratedRevision[];
+}
+
+export interface WorkspaceScreen {
+  screen_id: string;
+  title: string;
+  route: string;
+  role: ScreenRole;
+  ux_scene_id: string;
+  summary: string;
+  key_blocks: string[];
+  required_assets: string[];
+  transitions_to: string[];
+  current_screen_hash: string;
+  slots: WorkspaceSlot[];
+}
+
+export interface WorkspaceFlowEdge {
+  from: string;
+  to: string;
+  target_exists: boolean;
+}
+
+export interface WorkspaceAssetItem {
+  asset_id: string;
+  status: 'bound' | 'missing';
+  used_by_screens: string[];
+  label?: string;
+  thumb_url?: string;
+  binding?: VisualBinding | null;
+}
+
+export interface ProductWorkspaceSnapshot {
+  group: string;
+  has_prd: boolean;
+  product: ProductProfile;
+  design_system_hash: string;
+  anchor_revision_id: string;
+  prd: ProductPRD | null;
+  readiness: {
+    total_slots: number;
+    adopted_slots: number;
+    candidate_slots: number;
+    missing_slots: number;
+    stale_slots: number;
+    revise_slots: number;
+    total_assets: number;
+    bound_assets: number;
+    missing_assets: number;
+    readiness_pct: number;
+  };
+  screens: WorkspaceScreen[];
+  flow_edges: WorkspaceFlowEdge[];
+  assets: WorkspaceAssetItem[];
+  todos: {
+    missing_slots: Array<{ screen_id: string; cell_key: string; route: string }>;
+    stale_slots: Array<{ screen_id: string; cell_key: string; reasons: string[] }>;
+    revise_requested: Array<{
+      screen_id: string;
+      cell_key: string;
+      run_id?: string;
+      artifact_id?: string;
+      summary?: string;
+    }>;
+    missing_assets: Array<{ asset_id: string; used_by_screens: string[] }>;
+  };
+  next_actions: string[];
+}
+
+export interface AdoptScreenRevisionPayload {
+  platform: string;
+  state: string;
+  revision_id: string;
+}
+
+export interface AddScreenRevisionPayload {
+  platform: string;
+  state: string;
+  run_id?: string;
+  artifact_id?: string;
+  adopt?: boolean;
+  notes?: string;
+}
+
+export interface ScreenRevisionMutationResult {
+  revision: HydratedRevision;
+  workspace: ProductWorkspaceSnapshot;
+}
+
+export type TaxonomyAxis = 'lineage' | 'medium' | 'emotion' | 'polarity' | 'topology';
+
+export interface TagGovernancePromotionCandidate {
+  tag: string;
+  namespace: string;
+  value: string;
+  target_axis: TaxonomyAxis | string;
+  count: number;
+  suggested_command: string;
+}
+
+export interface TagGovernanceAliasSuggestion {
+  namespace: string;
+  from: string;
+  to: string;
+  from_count: number;
+  to_count: number;
+  reason: string;
+  suggested_command: string;
+}
+
+export interface TagGovernanceReport {
+  min_count: number;
+  total_unique_tags: number;
+  singleton_tags_count: number;
+  promotion_candidates: TagGovernancePromotionCandidate[];
+  alias_suggestions: TagGovernanceAliasSuggestion[];
+}
+
+export interface TagGovernanceResponse {
+  namespaces: Record<string, Array<{ tag: string; count: number }>>;
+  aliases: Record<string, string>;
+  governance?: TagGovernanceReport;
+}
+
+export interface AddTaxonomyTermPayload {
+  axis: string;
+  term: string;
+  scope?: CatalogSaveScope;
+}
+
+export interface AddTaxonomyTermResponse {
+  axes: Record<string, string[]>;
+}
+
+export interface AddTagAliasPayload {
+  alias: string;
+  canonical: string;
+  scope?: CatalogSaveScope;
+}
+
+export interface AddTagAliasResponse {
+  aliases?: Record<string, string>;
+  alias?: string;
+  canonical?: string;
+  scope?: CatalogSaveScope;
+  saved_path?: string;
+}
+
+export interface CatalogIngestResponse {
+  saved_to: string;
+  card_path: string;
+  world: ConceptWorld;
+  similar_worlds?: Array<Record<string, unknown>>;
+  observed_palette?: ObservedPalette;
 }

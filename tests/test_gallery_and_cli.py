@@ -3,9 +3,11 @@
 import json
 import threading
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from PIL import Image, ImageDraw
+import pytest
 
 from genimages.client import RemoteImageResult
 from genimages.cli import main as cli_main
@@ -106,12 +108,47 @@ def test_gallery_v2_thumbs_boards_review_pingpong_and_cli_runs(tmp_path: Path, c
         # 3 active frames with ping-pong => 3 + 1 = 4 output frames
         assert gif_art["metadata"]["frame_count"] == 4
         assert gif_art["metadata"]["ping_pong"] is True
+        previous = (run_dir / gif_art["path"]).read_bytes()
+        with pytest.raises(HTTPError) as exc:
+            _http_json(f"{base}/api/runs/{run_id}/reprocess", "POST", {"disabled_frames": [0, 1, 2, 3]})
+        assert exc.value.code == 400 and "至少保留" in json.load(exc.value)["error"]
+        assert (run_dir / gif_art["path"]).read_bytes() == previous
 
-        # Thumbnail endpoint returns WebP
-        with urlopen(f"{base}/thumb/{run_id}/raw/sheet.png?w=200", timeout=5) as resp:
+        # Thumbnail width bucketing & static WebP resizing
+        assert WorkspaceStore.quantize_thumb_width(200) == 320
+        assert WorkspaceStore.quantize_thumb_width(480) == 480
+        assert WorkspaceStore.quantize_thumb_width(640) == 720
+        static_webp = run_dir / "raw" / "static_large.webp"
+        Image.new("RGB", (1200, 600), (40, 80, 120)).save(static_webp, format="WEBP")
+        resized_bytes, resized_mime = server.store.get_or_build_thumbnail(run_id, "raw/static_large.webp", max_width=200)
+        assert resized_mime == "image/webp"
+        import io
+        with Image.open(io.BytesIO(resized_bytes)) as out_im:
+            assert out_im.size == (320, 160)
+
+        # Thumbnail endpoint returns WebP with ETag + 304 support
+        thumb_url = f"{base}/thumb/{run_id}/raw/sheet.png?w=200"
+        with urlopen(thumb_url, timeout=5) as resp:
             assert resp.status == 200
             assert resp.headers.get("Content-Type") == "image/webp"
+            thumb_etag = resp.headers.get("ETag")
+            assert thumb_etag
             assert len(resp.read()) > 20
+        with pytest.raises(HTTPError) as not_mod:
+            urlopen(Request(thumb_url, headers={"If-None-Match": thumb_etag}), timeout=5)
+        assert not_mod.value.code == 304
+
+        # Raw file endpoint returns ETag + 304 and longer Cache-Control when versioned
+        file_url_v = f"{base}/files/{run_id}/raw/sheet.png?v=1"
+        with urlopen(file_url_v, timeout=5) as resp:
+            assert resp.status == 200
+            assert "max-age=86400" in (resp.headers.get("Cache-Control") or "")
+            file_etag = resp.headers.get("ETag")
+            assert file_etag
+            assert len(resp.read()) > 20
+        with pytest.raises(HTTPError) as file_304:
+            urlopen(Request(file_url_v, headers={"If-None-Match": file_etag}), timeout=5)
+        assert file_304.value.code == 304
 
         # Unified media stream endpoint for 1-click Gallery Viewer
         code, media = _http_json(f"{base}/api/media?mode=spirits-gif")
@@ -127,6 +164,12 @@ def test_gallery_v2_thumbs_boards_review_pingpong_and_cli_runs(tmp_path: Path, c
         assert code == 201
         code, board = _http_json(f"{base}/api/boards/{board['id']}/items", "POST", {"run_id": run_id, "artifact_id": "animation_gif"})
         assert code == 200 and len(board["items"]) == 1
+        code, edited = _http_json(f"{base}/api/boards/{board['id']}", "PATCH", {
+            "name": " Delivery V2 ", "color": "#abc123", "description": "交付",
+        })
+        assert code == 200 and edited["name"] == "Delivery V2"
+        assert edited["id"] == board["id"] and edited["items"] == board["items"]
+        assert edited["color"] == "#abc123" and edited["description"] == "交付"
         with urlopen(f"{base}/api/boards/{board['id']}/download.zip", timeout=5) as resp:
             assert resp.status == 200 and len(resp.read()) > 100
 

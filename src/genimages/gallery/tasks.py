@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..client import ImageAPIClient
+from ..config import AppConfig, load_config
 from ..contracts.models import (
     AppProtoSpec,
     DEFAULT_IMAGE_SIZE,
@@ -60,23 +61,51 @@ class StudioTask:
 class StudioTaskManager:
     """Runs UI-triggered GenerationPipeline jobs asynchronously while reporting live status."""
 
-    def __init__(self, store: WorkspaceStore, client: ImageAPIClient | None = None, max_workers: int = 3) -> None:
+    def __init__(
+        self,
+        store: WorkspaceStore,
+        client: ImageAPIClient | None = None,
+        max_workers: int | None = None,
+        config: AppConfig | None = None,
+    ) -> None:
         self.store = store
-        self.client = client or ImageAPIClient()
-        self._pool = ThreadPoolExecutor(max_workers=max(1, max_workers), thread_name_prefix="studio-gen")
+        self.config = config or (client.config if client is not None else load_config())
+        self.client = client or ImageAPIClient(self.config)
+        workers = max(1, min(8, int(max_workers if max_workers is not None else self.config.gallery.max_workers)))
+        self.max_workers = workers
+        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="studio-gen")
         self._lock = threading.Lock()
         self._tasks: dict[str, StudioTask] = {}
 
+    def reconfigure(self, config: AppConfig, client: ImageAPIClient | None = None) -> None:
+        """Hot-reload config, client, and worker pool size without dropping tracked tasks."""
+        with self._lock:
+            self.config = config
+            if client is not None:
+                self.client = client
+            new_workers = max(1, min(8, int(config.gallery.max_workers)))
+            if new_workers != self.max_workers:
+                old_pool = self._pool
+                self.max_workers = new_workers
+                self._pool = ThreadPoolExecutor(max_workers=new_workers, thread_name_prefix="studio-gen")
+                old_pool.shutdown(wait=False)
+
     def _build_request(self, payload: dict[str, Any]) -> tuple[GenerationRequest, list[str]]:
+        defs = self.config.defaults
+        prov = self.config.provider
         mode_str = str(payload.get("mode", "standard")).strip().lower()
         prompt = str(payload.get("prompt", "")).strip()
         context = str(payload.get("context", "")).strip()
         group = str(payload.get("group", "")).strip()
         title = str(payload.get("title", "")).strip()
-        image_size = str(payload.get("image_size", DEFAULT_IMAGE_SIZE)).strip().upper()
-        aspect_ratio = payload.get("aspect_ratio") or None
-        model = str(payload.get("model", DEFAULT_MODEL)).strip()
-        count = max(1, min(4, int(payload.get("count", 1))))
+        image_size = str(payload.get("image_size") or prov.default_image_size or DEFAULT_IMAGE_SIZE).strip().upper()
+        raw_aspect = payload.get("aspect_ratio")
+        aspect_ratio = str(raw_aspect).strip() if raw_aspect else None
+        if aspect_ratio is None and mode_str == GenerationModeKind.STANDARD.value and defs.standard.aspect_ratio:
+            aspect_ratio = defs.standard.aspect_ratio
+        model = str(payload.get("model") or prov.resolved_model() or DEFAULT_MODEL).strip()
+        default_std_count = defs.standard.count if mode_str == GenerationModeKind.STANDARD.value else 1
+        count = max(1, min(4, int(payload.get("count", default_std_count))))
 
         # Resolve reference artifacts selected on the canvas -> local absolute paths
         ref_paths: list[str] = []
@@ -103,6 +132,16 @@ class StudioTaskManager:
         for extra in payload.get("images") or []:
             if isinstance(extra, str) and extra.strip():
                 ref_paths.append(extra.strip())
+        if payload.get("inherit_design") and group:
+            from ..storage.design_store import DesignSystemStore
+
+            ds = DesignSystemStore(self.store.root_dir).load_bundle(group).design_system
+            ds_ctx = ds.to_prompt_context()
+            if ds_ctx:
+                context = f"{ds_ctx}\n{context}".strip() if context else ds_ctx
+            for anchor in ds.resolve_anchor_paths():
+                if anchor not in ref_paths:
+                    ref_paths.append(anchor)
         ref_paths = list(dict.fromkeys(ref_paths))[:16]
 
         mode_enum = GenerationModeKind(mode_str)
@@ -112,12 +151,18 @@ class StudioTaskManager:
         options = payload.get("options") if isinstance(payload.get("options"), dict) else {}
 
         if mode_enum == GenerationModeKind.APP_PROTO:
+            ap_def = defs.app_proto
             proto_raw: dict[str, Any] = {
-                "one-image-per-screen": bool(options.get("one_image_per_screen", True)),
-                "with-block-states": bool(options.get("with_block_states", False)),
-                "design-system": bool(options.get("design_system", False)),
-                "aesthetic": str(options.get("aesthetic", "auto")),
+                "one-image-per-screen": bool(options.get("one_image_per_screen", ap_def.one_image_per_screen)),
+                "with-block-states": bool(options.get("with_block_states", ap_def.with_block_states)),
+                "design-system": bool(options.get("design_system", ap_def.design_system)),
+                "aesthetic": str(options.get("aesthetic") or ap_def.aesthetic),
+                "platform": str(options.get("platform") or "mobile"),
             }
+            if "frame_width" in options:
+                proto_raw["frame-width"] = int(options["frame_width"])
+            elif proto_raw["platform"] not in {"web", "desktop"}:
+                proto_raw["frame-width"] = ap_def.frame_width
             if ref_paths:
                 proto_raw["style-ref"] = ref_paths
             screens_raw = options.get("screens")
@@ -130,8 +175,9 @@ class StudioTaskManager:
                 proto_raw["style-variants"] = options["style_variants"]
             app_proto = AppProtoSpec.from_dict(proto_raw)
         elif mode_enum == GenerationModeKind.SPIRITS_ASSETS:
+            sa_def = defs.spirits_assets
             sa_raw: dict[str, Any] = {
-                "count": int(options.get("count", 8)),
+                "count": int(options.get("count", sa_def.count)),
             }
             if ref_paths:
                 sa_raw["style-ref"] = ref_paths
@@ -142,10 +188,11 @@ class StudioTaskManager:
                 sa_raw["items"] = [x.strip() for x in items_raw.replace("，", ",").split(",") if x.strip()]
             spirits_assets = SpiritsAssetsSpec.from_dict(sa_raw)
         elif mode_enum == GenerationModeKind.SPIRITS_GIF:
+            sg_def = defs.spirits_gif
             sg_raw: dict[str, Any] = {
-                "frames": int(options.get("frames", 12)),
-                "same-first-last": bool(options.get("same_first_last", True)),
-                "delay": str(options.get("delay", "60ms")),
+                "frames": int(options.get("frames", sg_def.frames)),
+                "same-first-last": bool(options.get("same_first_last", sg_def.same_first_last)),
+                "delay": str(options.get("delay") or f"{sg_def.delay_ms}ms"),
             }
             if ref_paths:
                 sg_raw["style-ref"] = ref_paths

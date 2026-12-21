@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { getActiveTopScope, registerKeyScope } from '@/shared/hooks/useKeyScope';
+import { describe, expect, it } from 'vitest';
 
 describe('useKeyScope priority stack', () => {
   it('gives precedence to higher priority scopes (viewer > pack > detail > canvas)', () => {

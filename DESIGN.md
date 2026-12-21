@@ -102,3 +102,13 @@ genimages --gallery='{"port": 8765, "dir": "./output"}'
 - **血缘图谱（Lineage DAG）**：`RunManifest.parent_refs` 记录跨 Run 衍生关系，`CanvasGraphBuilder` 自动融合 Run 内 Stage 关系（风格探索 → 主屏锚点 → 其余屏 → 组件状态 / 设计系统）与跨 Run 风格参考关系。
 - **空间布局持久化**：`canvas.json` 按 `scope`（全部 / 项目分组 / 模式）保存拖拽坐标与视口状态，未手动移动的节点按血缘 DAG 自动分层排布。
 - **上下文悬浮创作栏**：点选/多选画布上任意 1~N 张节点作为参考图，底部浮现 Prompt 创作栏，一键切换 `app-proto`（沿风格扩页）/ `spirits-assets`（同画风扩素材）/ `spirits-gif`（循环动效）/ `standard`（自由变体）；通过 `POST /api/generate` 异步执行，画布即时展示脉冲占位节点与虚线连接，完成后自动展开成品并连线。
+
+---
+
+## 6. 配置契约、模式默认值与暗色主题（Settings & Warm Obsidian）
+
+- **分层契约（SSOT）**：`单次请求显式参数 > config.toml [defaults.*] > 代码内置常量`。
+  - **服务端配置（`~/.config/genimages/config.toml`）**：包含 `[provider]`（含 `default_image_size`）、`[gallery]`（含 `max_workers`）与 `[defaults.standard|app_proto|spirits_assets|spirits_gif]`；通过 `GET /api/config` 下发脱敏配置与权威枚举（模型、尺寸、美学预设、GIF 对齐、选底策略），`PATCH /api/config` 原子写回（`0o600`）并热更新 `ImageAPIClient` 与 `StudioTaskManager` 并发池，`POST /api/config/test` 提供连通性探测。
+  - **客户端偏好（`localStorage` `genimages.prefs.v1`）**：持久化主题（`system`/`light`/`dark`）、默认视图与聚合、每页加载上限、透明/普通图默认检验底色、素材卡片密度、网格线、GIF 像素锐利渲染、画布自动匹配模式。
+- **Warm Obsidian 暗色主题**：`web/index.html` 内联首屏防闪烁脚本驱动 `data-theme`，全站与画布连线/点阵/棋盘格全部走 CSS 变量。
+- **设置中心（`SettingsModal`）**：侧边栏底部内置三态主题快切与设置入口（缺 `api_key` 时琥珀指示点提醒），支持 `⌘,` / `Ctrl+,` 呼出；本地偏好即时生效，服务端配置提供底部 `Dirty Bar` 统一保存与关闭拦截。

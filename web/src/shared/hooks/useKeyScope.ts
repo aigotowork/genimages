@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react';
 
-export type KeyScopeName = 'canvas' | 'detail' | 'pack' | 'dialog' | 'viewer';
+export type KeyScopeName = 'canvas' | 'detail' | 'pack' | 'dialog' | 'drawer' | 'viewer' | 'confirm';
 
 const SCOPE_PRIORITY: Record<KeyScopeName, number> = {
   canvas: 10,
   detail: 20,
   pack: 30,
   dialog: 40,
+  drawer: 45,
   viewer: 50,
+  confirm: 60,
 };
 
 interface ScopeEntry {
@@ -29,7 +31,8 @@ function isEditableTarget(el: Element | null): boolean {
 }
 
 function dispatchKeydown(e: KeyboardEvent): void {
-  if (!activeScopes.length) return;
+  if (e.defaultPrevented || e.isComposing || !activeScopes.length) return;
+  if (e.key === 'Escape' && document.querySelector('[data-studio-layer]')) return;
   // Highest priority wins; if tied, most recently registered wins
   let top = activeScopes[0];
   for (let i = 1; i < activeScopes.length; i++) {
@@ -86,8 +89,9 @@ export function useKeyScope(
   const handlerRef = useRef(handler);
   handlerRef.current = handler;
 
+  const allowInInput = options?.allowInInput;
   useEffect(() => {
     if (!enabled) return;
-    return registerKeyScope(scope, (e) => handlerRef.current(e), options);
-  }, [scope, enabled, options?.allowInInput]);
+    return registerKeyScope(scope, (e) => handlerRef.current(e), { allowInInput });
+  }, [scope, enabled, allowInInput]);
 }

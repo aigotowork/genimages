@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import mimetypes
 import re
@@ -21,6 +22,52 @@ from ..config import AppConfig, load_config
 
 TERMINAL_FAILURES = {"FAILURE", "FAILED", "ERROR", "CANCELLED", "CANCELED"}
 TERMINAL_SUCCESSES = {"SUCCESS", "COMPLETED", "SUCCEEDED"}
+DEFAULT_MAX_REF_BYTES = 9_000_000
+
+
+def _prepare_reference_image(path: Path, max_bytes: int = DEFAULT_MAX_REF_BYTES) -> tuple[bytes, str]:
+    """Read a reference image and transparently compress in-memory to JPEG if it exceeds max_bytes.
+
+    Never mutates the source file on disk.
+    """
+    raw_bytes = path.read_bytes()
+    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    if len(raw_bytes) <= max_bytes:
+        return raw_bytes, mime
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(raw_bytes)) as src:
+        if src.mode in ("RGBA", "LA") or (src.mode == "P" and "transparency" in src.info):
+            bg = Image.new("RGB", src.size, (255, 255, 255))
+            rgba = src.convert("RGBA")
+            bg.paste(rgba, mask=rgba.split()[3])
+            img = bg
+        else:
+            img = src.convert("RGB")
+
+        data = raw_bytes
+        for quality in (92, 85, 78):
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=quality, optimize=True)
+            data = buf.getvalue()
+            if len(data) <= max_bytes:
+                return data, "image/jpeg"
+
+        cur = img
+        for _ in range(12):
+            new_w = max(64, int(round(cur.width * 0.85)))
+            new_h = max(64, int(round(cur.height * 0.85)))
+            if (new_w, new_h) == cur.size:
+                break
+            cur = cur.resize((new_w, new_h), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            cur.save(buf, format="JPEG", quality=78, optimize=True)
+            data = buf.getvalue()
+            if len(data) <= max_bytes:
+                return data, "image/jpeg"
+
+        return data, "image/jpeg"
 
 
 @dataclass(frozen=True)
@@ -57,6 +104,83 @@ class ImageAPIClient:
         self._api_key = (api_key or config.provider.api_key).strip()
         self.poll_interval = max(1.0, float(poll_interval if poll_interval is not None else config.provider.poll_interval))
         self.timeout = max(1.0, float(timeout if timeout is not None else config.provider.timeout))
+
+    def reconfigure(self, config: AppConfig) -> None:
+        """Hot-reload endpoint credentials and timing parameters from an updated AppConfig."""
+        self.config = config
+        self.base_url = config.provider.base_url.strip().rstrip("/")
+        self._api_key = config.provider.api_key.strip()
+        self.poll_interval = max(1.0, float(config.provider.poll_interval))
+        self.timeout = max(1.0, float(config.provider.timeout))
+
+    def test_connection(
+        self,
+        *,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        timeout: float = 10.0,
+    ) -> dict[str, Any]:
+        """Lightweight connectivity and auth probe against the configured provider endpoint."""
+        target_url = (base_url if base_url is not None else self.base_url).strip().rstrip("/")
+        target_key = (api_key if api_key is not None and api_key.strip() else self._api_key).strip()
+        if not target_url:
+            return {"ok": False, "latency_ms": 0, "status_code": None, "message": "请先填写 Base URL"}
+        if not target_key:
+            return {"ok": False, "latency_ms": 0, "status_code": None, "message": "请先填写 API Key"}
+
+        probe_url = f"{target_url}/models"
+        req = Request(
+            probe_url,
+            headers={
+                "Authorization": f"Bearer {target_key}",
+                "Accept": "application/json",
+            },
+            method="GET",
+        )
+        started = time.monotonic()
+        try:
+            with urlopen(req, timeout=max(2.0, float(timeout))) as resp:
+                code = int(getattr(resp, "status", 200) or 200)
+                latency = int(round((time.monotonic() - started) * 1000))
+                return {
+                    "ok": 200 <= code < 400,
+                    "latency_ms": latency,
+                    "status_code": code,
+                    "message": f"已连通（HTTP {code}）",
+                }
+        except HTTPError as exc:
+            latency = int(round((time.monotonic() - started) * 1000))
+            code = int(exc.code)
+            if code in (401, 403):
+                return {
+                    "ok": False,
+                    "latency_ms": latency,
+                    "status_code": code,
+                    "message": f"鉴权失败（HTTP {code}），请检查 API Key",
+                }
+            if code == 404:
+                return {
+                    "ok": False,
+                    "warning": True,
+                    "latency_ms": latency,
+                    "status_code": code,
+                    "message": "主机可达但 /models 返回 404，请确认 Base URL 路径是否正确",
+                }
+            return {
+                "ok": False,
+                "latency_ms": latency,
+                "status_code": code,
+                "message": f"服务返回 HTTP {code}：{exc.reason}",
+            }
+        except (URLError, TimeoutError, OSError) as exc:
+            latency = int(round((time.monotonic() - started) * 1000))
+            reason = getattr(exc, "reason", exc)
+            return {
+                "ok": False,
+                "latency_ms": latency,
+                "status_code": None,
+                "message": f"连接失败：{reason}",
+            }
 
     def _require_ready(self) -> tuple[str, str]:
         missing: list[str] = []
@@ -185,13 +309,18 @@ class ImageAPIClient:
             path = Path(path_string).expanduser()
             if not path.is_file():
                 raise ValueError(f"参考图文件不存在：{path}")
-            mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            payload_bytes, mime = _prepare_reference_image(path)
+            upload_name = (
+                f"{path.stem}.jpg"
+                if mime == "image/jpeg" and path.suffix.lower() not in {".jpg", ".jpeg"}
+                else path.name
+            )
             chunks.extend(
                 [
                     f"--{boundary}\r\n".encode(),
-                    f'Content-Disposition: form-data; name="image"; filename="{path.name}"\r\n'.encode(),
+                    f'Content-Disposition: form-data; name="image"; filename="{upload_name}"\r\n'.encode(),
                     f"Content-Type: {mime}\r\n\r\n".encode(),
-                    path.read_bytes(),
+                    payload_bytes,
                     b"\r\n",
                 ]
             )

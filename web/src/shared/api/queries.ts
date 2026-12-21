@@ -1,20 +1,71 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from '@/shared/api/client';
+import { useViewerStore } from '@/features/gallery-viewer/viewerStore';
+import {
+  addTagAlias,
+  addTaxonomyTerm,
+  adoptScreenRevision,
+  apiFetch,
+  deleteGroupBinding,
+  fetchCatalogFamilies,
+  fetchCatalogRecipes,
+  fetchCatalogWorlds,
+  fetchDesignBundles,
+  fetchGroupDesign,
+  fetchProductWorkspace,
+  fetchSuiteAudit,
+  fetchTagGovernance,
+  ingestCatalogReference,
+  patchArtifactAnnotation,
+  patchGroupDesignSystem,
+  patchGroupPrd,
+  patchGroupProduct,
+  rollCatalogDirections,
+  saveCatalogWorld,
+  searchIndexedAssets,
+  synthesizeCatalogWorlds,
+  triggerDesignExplore,
+  triggerRunAnnotate,
+  upsertGroupBinding,
+} from '@/shared/api/client';
 import type {
+  AddTagAliasPayload,
+  AddTaxonomyTermPayload,
+  AdoptScreenRevisionPayload,
+  AgentFeedbackPacket,
+  ArtifactAnnotationPatch,
+  ArtifactRecord,
+  ArtifactReviewPatchPayload,
+  AssetSearchParams,
   BoardRecord,
   CanvasFilterParams,
   CanvasGraphResponse,
+  CatalogFilterParams,
+  CatalogGapsResponse,
+  CatalogRollPayload,
+  CatalogSaveScope,
+  CatalogSynthesizePayload,
+  ConceptWorld,
+  ConnectionTestResult,
+  DesignSystemSpec,
   GeneratePayload,
+  GroupDesignBundle,
   GroupRecord,
   MediaStreamResponse,
   OverviewResponse,
+  PendingAnnotationsResponse,
+  ProductPRD,
+  ProductProfile,
   ReprocessPayload,
   ResolvedBoardDetail,
   ReviewStatus,
   RunManifestDetail,
+  RunReviewPatchPayload,
+  ServerConfigPatch,
+  ServerConfigResponse,
   StudioTask,
+  VisualBindingPayload,
 } from '@/shared/api/types';
 import { useUiStore } from '@/shared/store/uiStore';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function buildFilterParams(view: string, search: string): URLSearchParams {
   const p = new URLSearchParams();
@@ -49,6 +100,22 @@ export const queryKeys = {
   canvas: (filters: CanvasFilterParams) => ['canvas', filters] as const,
   canvasAll: ['canvas'] as const,
   tasks: ['tasks'] as const,
+  serverConfig: ['serverConfig'] as const,
+  designAll: ['design'] as const,
+  designGroup: (group: string) => ['design', group] as const,
+  productWorkspace: (group: string) => ['design', group, 'workspace'] as const,
+  suiteAudit: (group: string) => ['design', group, 'suite-audit'] as const,
+  catalogWorldsAll: ['catalog', 'worlds'] as const,
+  catalogWorlds: (params?: CatalogFilterParams) => ['catalog', 'worlds', params ?? {}] as const,
+  catalogFamilies: ['catalog', 'families'] as const,
+  catalogRecipesAll: ['catalog', 'recipes'] as const,
+  catalogRecipes: (family?: string) => ['catalog', 'recipes', family ?? ''] as const,
+  catalogGaps: ['catalog', 'gaps'] as const,
+  tagGovernance: ['assets', 'tags', 'governance'] as const,
+  assetSearchAll: ['assets', 'search'] as const,
+  assetSearch: (params?: AssetSearchParams) => ['assets', 'search', params ?? {}] as const,
+  pendingAnnotationsAll: ['assets', 'pending'] as const,
+  pendingAnnotations: (limit: number) => ['assets', 'pending', limit] as const,
 };
 
 export function useOverviewQuery(view: string, search: string, limit = 60) {
@@ -67,7 +134,7 @@ export function useOverviewQuery(view: string, search: string, limit = 60) {
 export function useRunDetailQuery(runId: string | null) {
   return useQuery({
     queryKey: queryKeys.run(runId ?? ''),
-    queryFn: () => apiFetch<RunManifestDetail>(`/api/runs/${encodeURIComponent(runId!)}`),
+    queryFn: () => apiFetch<RunManifestDetail>(`/api/runs/${encodeURIComponent(runId ?? '')}`),
     enabled: Boolean(runId),
   });
 }
@@ -75,7 +142,7 @@ export function useRunDetailQuery(runId: string | null) {
 export function useBoardDetailQuery(boardId: string | null) {
   return useQuery({
     queryKey: queryKeys.board(boardId ?? ''),
-    queryFn: () => apiFetch<ResolvedBoardDetail>(`/api/boards/${encodeURIComponent(boardId!)}`),
+    queryFn: () => apiFetch<ResolvedBoardDetail>(`/api/boards/${encodeURIComponent(boardId ?? '')}`),
     enabled: Boolean(boardId),
   });
 }
@@ -111,6 +178,7 @@ export function usePatchRunMutation() {
         body: JSON.stringify(patch),
       }),
     onSuccess: (updated, { runId }) => {
+      useViewerStore.getState().syncRun(updated);
       qc.setQueryData(queryKeys.run(runId), updated);
       qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
       qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
@@ -151,6 +219,7 @@ export function usePatchArtifactMutation() {
         },
       ),
     onSuccess: (updated, { runId }) => {
+      useViewerStore.getState().syncRun(updated);
       qc.setQueryData(queryKeys.run(runId), updated);
       qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
       qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
@@ -169,6 +238,7 @@ export function useReprocessRunMutation() {
       }),
     onSuccess: (updated, { runId }) => {
       useUiStore.getState().bumpCacheBust();
+      useViewerStore.getState().syncRun(updated);
       qc.setQueryData(queryKeys.run(runId), updated);
       qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
       qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
@@ -198,6 +268,54 @@ export function useCreateGroupMutation() {
       apiFetch<GroupRecord>('/api/groups', { method: 'POST', body: JSON.stringify(payload) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
+    },
+  });
+}
+
+export function useUpdateGroupMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      groupId,
+      oldName,
+      payload,
+    }: {
+      groupId: string;
+      oldName?: string;
+      payload: { name?: string; description?: string; color?: string };
+    }) =>
+      apiFetch<GroupRecord>(`/api/groups/${encodeURIComponent(groupId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }).then((updated) => ({ updated, oldName })),
+    onSuccess: ({ updated, oldName }) => {
+      const ui = useUiStore.getState();
+      if (oldName && ui.view === `group:${oldName}` && updated.name !== oldName) {
+        ui.setView(`group:${updated.name}`);
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
+      qc.invalidateQueries({ queryKey: queryKeys.runsAll });
+    },
+  });
+}
+
+export function useDeleteGroupMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ groupId, groupName }: { groupId: string; groupName?: string }) =>
+      apiFetch<{ deleted: string }>(`/api/groups/${encodeURIComponent(groupId)}`, {
+        method: 'DELETE',
+      }).then((res) => ({ res, groupName })),
+    onSuccess: ({ groupName }) => {
+      const ui = useUiStore.getState();
+      if (groupName && ui.view === `group:${groupName}`) {
+        ui.setView('all');
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
+      qc.invalidateQueries({ queryKey: queryKeys.runsAll });
     },
   });
 }
@@ -209,6 +327,27 @@ export function useCreateBoardMutation() {
       apiFetch<BoardRecord>('/api/boards', { method: 'POST', body: JSON.stringify(payload) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+    },
+  });
+}
+
+export function useUpdateBoardMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      boardId,
+      payload,
+    }: {
+      boardId: string;
+      payload: { name?: string; description?: string; color?: string };
+    }) =>
+      apiFetch<BoardRecord>(`/api/boards/${encodeURIComponent(boardId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (_updated, { boardId }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      return qc.invalidateQueries({ queryKey: queryKeys.board(boardId) });
     },
   });
 }
@@ -234,8 +373,10 @@ export function useAddBoardItemMutation() {
         body: JSON.stringify({ run_id: runId, artifact_id: artifactId }),
       }),
     onSuccess: (_data, { boardId }) => {
-      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
-      qc.invalidateQueries({ queryKey: queryKeys.board(boardId) });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.overviewAll }),
+        qc.invalidateQueries({ queryKey: queryKeys.board(boardId) }),
+      ]);
     },
   });
 }
@@ -249,8 +390,10 @@ export function useRemoveBoardItemMutation() {
         { method: 'DELETE' },
       ),
     onSuccess: (_data, { boardId }) => {
-      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
-      qc.invalidateQueries({ queryKey: queryKeys.board(boardId) });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.overviewAll }),
+        qc.invalidateQueries({ queryKey: queryKeys.board(boardId) }),
+      ]);
     },
   });
 }
@@ -259,5 +402,425 @@ export function useGenerateMutation() {
   return useMutation({
     mutationFn: (payload: GeneratePayload) =>
       apiFetch<StudioTask>('/api/generate', { method: 'POST', body: JSON.stringify(payload) }),
+  });
+}
+
+export function useServerConfigQuery() {
+  return useQuery({
+    queryKey: queryKeys.serverConfig,
+    queryFn: () => apiFetch<ServerConfigResponse>('/api/config'),
+    staleTime: 30_000,
+  });
+}
+
+export function useUpdateServerConfigMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: ServerConfigPatch) =>
+      apiFetch<ServerConfigResponse>('/api/config', {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.serverConfig, updated);
+    },
+  });
+}
+
+export function useTestConnectionMutation() {
+  return useMutation({
+    mutationFn: (payload: { base_url?: string; api_key?: string }) =>
+      apiFetch<ConnectionTestResult>('/api/config/test', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+  });
+}
+
+export function useDesignBundlesQuery() {
+  return useQuery({
+    queryKey: queryKeys.designAll,
+    queryFn: fetchDesignBundles,
+  });
+}
+
+export function useGroupDesignQuery(group: string | null) {
+  return useQuery({
+    queryKey: queryKeys.designGroup(group ?? ''),
+    queryFn: () => fetchGroupDesign(group ?? ''),
+    enabled: Boolean(group),
+  });
+}
+
+export function usePatchGroupProductMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, payload }: { group: string; payload: Partial<ProductProfile> }) =>
+      patchGroupProduct(group, payload),
+    onSuccess: (updated, { group }) => {
+      qc.setQueryData(queryKeys.designGroup(group), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function usePatchGroupDesignSystemMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, payload }: { group: string; payload: Partial<DesignSystemSpec> }) =>
+      patchGroupDesignSystem(group, payload),
+    onSuccess: (updated, { group }) => {
+      qc.setQueryData(queryKeys.designGroup(group), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function useSaveGroupPrdMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, payload }: { group: string; payload: ProductPRD }) => patchGroupPrd(group, payload),
+    onSuccess: (updated, { group }) => {
+      qc.setQueryData(queryKeys.designGroup(group), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      qc.invalidateQueries({ queryKey: queryKeys.productWorkspace(group) });
+      qc.invalidateQueries({ queryKey: queryKeys.suiteAudit(group) });
+    },
+  });
+}
+
+export function useProductWorkspaceQuery(group: string | null) {
+  return useQuery({
+    queryKey: queryKeys.productWorkspace(group ?? ''),
+    queryFn: () => fetchProductWorkspace(group ?? ''),
+    enabled: Boolean(group),
+  });
+}
+
+export function useAdoptScreenRevisionMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      group,
+      screenId,
+      payload,
+    }: {
+      group: string;
+      screenId: string;
+      payload: AdoptScreenRevisionPayload;
+    }) => adoptScreenRevision(group, screenId, payload),
+    onSuccess: (res, { group }) => {
+      if (res.workspace) {
+        qc.setQueryData(queryKeys.productWorkspace(group), res.workspace);
+      } else {
+        qc.invalidateQueries({ queryKey: queryKeys.productWorkspace(group) });
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.designGroup(group) });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function useSuiteAuditQuery(group: string | null, enabled = false) {
+  return useQuery({
+    queryKey: queryKeys.suiteAudit(group ?? ''),
+    queryFn: () => fetchSuiteAudit(group ?? ''),
+    enabled: Boolean(group) && enabled,
+  });
+}
+
+export function useCatalogRecipesQuery(family?: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.catalogRecipes(family),
+    queryFn: () => fetchCatalogRecipes(family),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+export function useUpsertGroupBindingMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, payload }: { group: string; payload: VisualBindingPayload }) =>
+      upsertGroupBinding(group, payload),
+    onSuccess: (visualContract, { group }) => {
+      qc.setQueryData<GroupDesignBundle | undefined>(queryKeys.designGroup(group), (prev) =>
+        prev ? { ...prev, visual_contract: visualContract } : prev,
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.designGroup(group) });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function useDeleteGroupBindingMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, bindingId }: { group: string; bindingId: string }) =>
+      deleteGroupBinding(group, bindingId),
+    onSuccess: (res, { group }) => {
+      qc.setQueryData<GroupDesignBundle | undefined>(queryKeys.designGroup(group), (prev) =>
+        prev ? { ...prev, visual_contract: res.visual_contract } : prev,
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.designGroup(group) });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function useCatalogWorldsQuery(params?: CatalogFilterParams, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.catalogWorlds(params),
+    queryFn: () => fetchCatalogWorlds(params),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+    enabled,
+  });
+}
+
+export function useCatalogRollMutation() {
+  return useMutation({
+    mutationFn: (payload: CatalogRollPayload) => rollCatalogDirections(payload),
+  });
+}
+
+export function useCatalogSynthesizeMutation() {
+  return useMutation({
+    mutationFn: (payload: CatalogSynthesizePayload) => synthesizeCatalogWorlds(payload),
+  });
+}
+
+export function useSaveCatalogWorldMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ConceptWorld | { world: ConceptWorld; scope?: CatalogSaveScope }) => {
+      if ('world' in input) {
+        return saveCatalogWorld(input.world, input.scope ?? 'global');
+      }
+      return saveCatalogWorld(input, 'global');
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.catalogWorldsAll });
+    },
+  });
+}
+
+export function useTriggerDesignExploreMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      group,
+      payload,
+    }: {
+      group: string;
+      payload: { worlds: ConceptWorld[]; prompt?: string; aspect_ratio?: string };
+    }) => triggerDesignExplore(group, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.tasks });
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+    },
+  });
+}
+
+export function useCatalogFamiliesQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.catalogFamilies,
+    queryFn: fetchCatalogFamilies,
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+export function useCatalogGapsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.catalogGaps,
+    queryFn: () => apiFetch<CatalogGapsResponse>('/api/catalog/gaps'),
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+export function useTagGovernanceQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.tagGovernance,
+    queryFn: fetchTagGovernance,
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+export function useAddTaxonomyTermMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AddTaxonomyTermPayload) => addTaxonomyTerm(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.tagGovernance });
+      qc.invalidateQueries({ queryKey: queryKeys.catalogWorldsAll });
+      qc.invalidateQueries({ queryKey: queryKeys.catalogFamilies });
+    },
+  });
+}
+
+export function useAddTagAliasMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AddTagAliasPayload) => addTagAlias(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.tagGovernance });
+      qc.invalidateQueries({ queryKey: queryKeys.assetSearchAll });
+    },
+  });
+}
+
+export function useIngestCatalogReferenceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Record<string, unknown>) => ingestCatalogReference(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.catalogWorldsAll });
+      qc.invalidateQueries({ queryKey: queryKeys.catalogFamilies });
+      qc.invalidateQueries({ queryKey: queryKeys.catalogGaps });
+    },
+  });
+}
+
+export function usePendingAnnotationsQuery(limit = 30, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.pendingAnnotations(limit),
+    queryFn: () => {
+      const qs = new URLSearchParams({
+        limit: String(limit),
+        max_source: 'auto-pixel',
+      });
+      return apiFetch<PendingAnnotationsResponse>(`/api/assets/pending?${qs.toString()}`);
+    },
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
+export function useAssetSearchQuery(params?: AssetSearchParams, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.assetSearch(params),
+    queryFn: () => searchIndexedAssets(params),
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+    enabled,
+  });
+}
+
+export function usePatchArtifactAnnotationMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      runId,
+      artifactId,
+      patch,
+    }: {
+      runId: string;
+      artifactId: string;
+      patch: ArtifactAnnotationPatch;
+    }) => patchArtifactAnnotation(runId, artifactId, patch),
+    onSuccess: (res, { runId, artifactId }) => {
+      qc.setQueryData<RunManifestDetail | undefined>(queryKeys.run(runId), (prev) =>
+        prev
+          ? {
+              ...prev,
+              artifacts: prev.artifacts.map((art) => (art.id === artifactId ? res.artifact : art)),
+            }
+          : prev,
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.run(runId) });
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.assetSearchAll });
+    },
+  });
+}
+
+export function useTriggerRunAnnotateMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, force = false }: { runId: string; force?: boolean }) =>
+      triggerRunAnnotate(runId, force),
+    onSuccess: (res, { runId }) => {
+      if (res.manifest) {
+        useViewerStore.getState().syncRun(res.manifest);
+        qc.setQueryData(queryKeys.run(runId), res.manifest);
+      } else {
+        qc.invalidateQueries({ queryKey: queryKeys.run(runId) });
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.assetSearchAll });
+    },
+  });
+}
+
+export async function fetchRunFeedback(runId: string, artifactId?: string): Promise<AgentFeedbackPacket> {
+  const qs = artifactId ? `?artifact_id=${encodeURIComponent(artifactId)}` : '';
+  return apiFetch<AgentFeedbackPacket>(`/api/runs/${encodeURIComponent(runId)}/feedback${qs}`);
+}
+
+export function usePatchArtifactReviewMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      runId,
+      artifactId,
+      patch,
+    }: {
+      runId: string;
+      artifactId: string;
+      patch: ArtifactReviewPatchPayload;
+    }) =>
+      apiFetch<{ run_id: string; artifact: ArtifactRecord; feedback: AgentFeedbackPacket }>(
+        `/api/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(artifactId)}/review`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        },
+      ),
+    onSuccess: (res, { runId, artifactId }) => {
+      if (res.artifact?.review_status) {
+        useViewerStore.getState().updateItemReview(runId, artifactId, res.artifact.review_status);
+      }
+      qc.setQueryData<RunManifestDetail | undefined>(queryKeys.run(runId), (prev) =>
+        prev
+          ? {
+              ...prev,
+              artifacts: prev.artifacts.map((art) => (art.id === artifactId ? res.artifact : art)),
+            }
+          : prev,
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.run(runId) });
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
+      qc.invalidateQueries({ queryKey: queryKeys.boardsAll });
+      qc.invalidateQueries({ queryKey: queryKeys.assetSearchAll });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function usePatchRunReviewMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, patch }: { runId: string; patch: RunReviewPatchPayload }) =>
+      apiFetch<{ run: RunManifestDetail; feedback: AgentFeedbackPacket }>(
+        `/api/runs/${encodeURIComponent(runId)}/review`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        },
+      ),
+    onSuccess: (res, { runId }) => {
+      if (res.run) {
+        useViewerStore.getState().syncRun(res.run);
+        qc.setQueryData(queryKeys.run(runId), res.run);
+      } else {
+        qc.invalidateQueries({ queryKey: queryKeys.run(runId) });
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.overviewAll });
+      qc.invalidateQueries({ queryKey: queryKeys.canvasAll });
+    },
   });
 }

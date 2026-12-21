@@ -1,5 +1,5 @@
-import { create } from 'zustand';
 import type { GenerationMode } from '@/shared/api/types';
+import { create } from 'zustand';
 
 export interface SubRefItem {
   node_id: string;

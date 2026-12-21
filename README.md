@@ -122,6 +122,12 @@ genimages --gallery='{"port": 8765, "dir": "./output"}'
 # 局域网访问：http://<LAN_IP>:8765
 ```
 
+点击卡片图片进入连续看图，按 `←` / `→` 切换。按 `D` 查看任务详情，`Esc` 返回原队列和序号。输入框聚焦时，第一次 `Esc` 只退出输入。GIF 编辑至少保留一帧，未合成的修改会在退出前请求确认。
+
+在画布按 `F` 适应可视区。单击选参考，双击看图或进入子画布。整包参考使用首图，指定素材可从子画布看图器加入。素材的「+集」支持连续切换多个精选集。
+
+`GET /api` 列出接口；`PATCH /api/groups/<group_id>` 与 `PATCH /api/boards/<board_id>` 支持部分更新 `name`、`description`、`color`。精选集按 `run_id` 和 `artifact_id` 标识成员。
+
 ### 5. Agent 高效协作命令
 
 ```bash

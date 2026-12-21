@@ -4,11 +4,8 @@ export function ToastViewport() {
   const message = useToastStore((s) => s.message);
   if (!message) return null;
   return (
-    <div
-      role="status"
-      className="fixed right-5 bottom-5 z-[95] rounded-[10px] border border-slate-700 bg-slate-800/95 px-4 py-2.5 text-[13px] text-white shadow-[0_12px_32px_rgba(0,0,0,0.42)] backdrop-blur-md"
-    >
+    <output className="ui-pop fixed bottom-6 left-1/2 z-[95] -translate-x-1/2 rounded-xl bg-[#1f1e1c] px-4 py-2.5 text-[13px] font-medium text-[#faf9f6] shadow-[var(--shadow-lg)]">
       {message}
-    </div>
+    </output>
   );
 }

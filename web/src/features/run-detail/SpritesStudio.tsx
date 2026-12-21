@@ -1,28 +1,40 @@
-import { useEffect, useMemo, useState } from 'react';
 import { ArtifactActions } from '@/entities/artifact/ArtifactActions';
 import { toViewerSlideFromArtifact } from '@/entities/artifact/model';
 import { useViewerStore } from '@/features/gallery-viewer/viewerStore';
 import { fileUrl, thumbUrl } from '@/shared/api/client';
 import { useReprocessRunMutation } from '@/shared/api/queries';
 import type { ArtifactRecord, BoardRecord, PreviewBg, RunManifestDetail } from '@/shared/api/types';
+import { usePrefsStore } from '@/shared/store/prefsStore';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
+import { SmartImage } from '@/shared/ui/SmartImage';
+import { Loader2, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 type SpritesTab = 'sprites' | 'raw';
 type CardSize = 'size-s' | 'size-m' | 'size-l';
 
 const SIZE_MIN_PX: Record<CardSize, number> = {
-  'size-s': 120,
-  'size-m': 175,
-  'size-l': 250,
+  'size-s': 170,
+  'size-m': 230,
+  'size-l': 310,
 };
 
 const SIZE_IMG_H: Record<CardSize, string> = {
-  'size-s': 'h-24',
-  'size-m': 'h-36',
-  'size-l': 'h-52',
+  'size-s': 'h-28',
+  'size-m': 'h-40',
+  'size-l': 'h-56',
 };
+
+const SIZE_LABEL: Record<CardSize, string> = {
+  'size-s': '小图',
+  'size-m': '中图',
+  'size-l': '大图',
+};
+
+const FIELD_CLS =
+  'cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]';
 
 export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards: BoardRecord[] }) {
   const cacheBust = useUiStore((s) => s.cacheBust);
@@ -30,10 +42,11 @@ export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards:
   const showToast = useToastStore((s) => s.showToast);
   const reprocess = useReprocessRunMutation();
 
+  const initPrefs = usePrefsStore.getState();
   const [tab, setTab] = useState<SpritesTab>('sprites');
-  const [bg, setBg] = useState<PreviewBg>('bg-checker');
-  const [cardSize, setCardSize] = useState<CardSize>('size-m');
-  const [showGrid, setShowGrid] = useState(true);
+  const [bg, setBg] = useState<PreviewBg>(initPrefs.transparentBg);
+  const [cardSize, setCardSize] = useState<CardSize>(initPrefs.spriteCardSize);
+  const [showGrid, setShowGrid] = useState(initPrefs.showSpriteGrid);
   const [removeHoles, setRemoveHoles] = useState(Boolean(run.processing_policy?.remove_holes));
   const [tolerance, setTolerance] = useState<number>(run.processing_policy?.tolerance ?? 30);
   const [padding, setPadding] = useState<number>(run.processing_policy?.padding ?? 4);
@@ -42,12 +55,7 @@ export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards:
     setRemoveHoles(Boolean(run.processing_policy?.remove_holes));
     setTolerance(run.processing_policy?.tolerance ?? 30);
     setPadding(run.processing_policy?.padding ?? 4);
-  }, [
-    run.run_id,
-    run.processing_policy?.remove_holes,
-    run.processing_policy?.tolerance,
-    run.processing_policy?.padding,
-  ]);
+  }, [run.processing_policy?.remove_holes, run.processing_policy?.tolerance, run.processing_policy?.padding]);
 
   const { sprites, raws } = useMemo(() => {
     return {
@@ -102,10 +110,10 @@ export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards:
             y1={l.y1}
             x2={l.x2}
             y2={l.y2}
-            stroke="#818cf8"
+            stroke="#6366f1"
             strokeWidth="1.5"
             strokeDasharray="6 4"
-            strokeOpacity="0.85"
+            strokeOpacity="0.8"
           />
         ))}
       </svg>
@@ -114,158 +122,177 @@ export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards:
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2">
-        <div className="flex items-center gap-1">
-          {([
-            ['sprites', `单体素材 (${sprites.length})`],
-            ['raw', `原始图集 (${raws.length})`],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                tab === key
-                  ? 'bg-[var(--accent)] text-white'
-                  : 'text-[var(--muted)] hover:bg-white/5 hover:text-[var(--text)]'
-              }`}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-sm)]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="inline-flex items-center rounded-[10px] bg-[var(--panel-3)] p-1">
+            {(
+              [
+                ['sprites', `单体素材 (${sprites.length})`],
+                ['raw', `原始图集 (${raws.length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                  tab === key
+                    ? 'bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)]'
+                    : 'text-[var(--muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-2)]">
+            <select
+              aria-label="预览底色"
+              value={bg}
+              onChange={(e) => setBg(e.target.value as PreviewBg)}
+              className={FIELD_CLS}
             >
-              {label}
-            </button>
-          ))}
+              <option value="bg-checker">棋盘格底</option>
+              <option value="bg-light">纯白底</option>
+              <option value="bg-dark">暗黑底</option>
+              <option value="bg-green">绿幕底</option>
+            </select>
+
+            {tab === 'sprites' ? (
+              <fieldset
+                className="m-0 inline-flex min-w-0 items-center rounded-[10px] border-0 bg-[var(--panel-3)] p-0.5"
+                aria-label="卡片尺寸"
+              >
+                {(['size-s', 'size-m', 'size-l'] as CardSize[]).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setCardSize(size)}
+                    aria-pressed={cardSize === size}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                      cardSize === size
+                        ? 'bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {SIZE_LABEL[size]}
+                  </button>
+                ))}
+              </fieldset>
+            ) : (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
+                <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
+                <span>网格切线</span>
+              </label>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs text-[var(--muted)]">
-          <select
-            aria-label="预览底色"
-            value={bg}
-            onChange={(e) => setBg(e.target.value as PreviewBg)}
-            className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
-          >
-            <option value="bg-checker">棋盘格底</option>
-            <option value="bg-dark">暗黑底</option>
-            <option value="bg-light">纯白底</option>
-            <option value="bg-green">绿幕底</option>
-          </select>
-
-          {tab === 'sprites' ? (
-            <select
-              aria-label="卡片尺寸"
-              value={cardSize}
-              onChange={(e) => setCardSize(e.target.value as CardSize)}
-              className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
-            >
-              <option value="size-s">小图</option>
-              <option value="size-m">中图</option>
-              <option value="size-l">大图</option>
-            </select>
-          ) : (
-            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showGrid}
-                onChange={(e) => setShowGrid(e.target.checked)}
-              />
-              <span>网格切线</span>
-            </label>
-          )}
-
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={removeHoles}
-              onChange={(e) => setRemoveHoles(e.target.checked)}
-            />
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--border)] pt-3 text-[12px] text-[var(--text-2)]">
+          <span className="rounded-md bg-[var(--panel-3)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-2)]">
+            重抠图参数
+          </span>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
+            <input type="checkbox" checked={removeHoles} onChange={(e) => setRemoveHoles(e.target.checked)} />
             <span>抠内部空洞</span>
           </label>
-
-          <label className="inline-flex items-center gap-1">
-            <span>容差</span>
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--muted)]">容差</span>
             <input
               type="number"
               min={0}
               max={150}
               value={tolerance}
               onChange={(e) => setTolerance(Number(e.target.value))}
-              className="w-14 rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-16 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             />
           </label>
-
-          <label className="inline-flex items-center gap-1">
-            <span>留白</span>
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--muted)]">留白</span>
             <input
               type="number"
               min={0}
               max={64}
               value={padding}
               onChange={(e) => setPadding(Number(e.target.value))}
-              className="w-14 rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-16 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             />
           </label>
-
           <Button
-            variant="ghost"
+            variant="primary"
             onClick={handleReprocess}
             disabled={reprocess.isPending}
-            className="px-2.5 py-1 text-xs"
+            className="ml-auto px-3 py-1.5 text-xs"
           >
-            {reprocess.isPending ? '抠图中…' : '重抠图'}
+            {reprocess.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            {reprocess.isPending ? '抠图中…' : '重新抠图'}
           </Button>
         </div>
       </div>
 
-      {tab === 'sprites' && (
-        sprites.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
+      {tab === 'sprites' &&
+        (sprites.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--panel)]/60 py-14 text-center text-xs text-[var(--muted)]">
             暂无单体素材
           </div>
         ) : (
           <div
-            className="grid gap-3"
+            className="grid gap-3.5"
             style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${SIZE_MIN_PX[cardSize]}px, 1fr))` }}
           >
             {sprites.map((art) => (
               <div
                 key={art.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--panel-2)] transition hover:border-indigo-400/50"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-sm)] transition duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)]"
               >
                 <div
                   onClick={() => handleOpenViewer(art)}
-                  className={`flex cursor-zoom-in items-center justify-center p-3 ${SIZE_IMG_H[cardSize]} ${bg}`}
+                  className={`relative flex cursor-zoom-in items-center justify-center p-3 ${SIZE_IMG_H[cardSize]} ${bg}`}
                 >
-                  <img
+                  <SmartImage
                     src={thumbUrl(run.run_id, art.path, 360, run.version, cacheBust)}
                     alt={art.label || art.id}
-                    loading="lazy"
                     className="max-h-full max-w-full object-contain"
                   />
-                </div>
-                <div className="flex items-center justify-between gap-1.5 border-t border-[var(--border)] px-2 py-1.5">
-                  <div className="min-w-0">
-                    <div className="truncate text-[11px] font-medium text-[var(--text)]" title={art.label || art.id}>
-                      {art.label || art.id}
-                    </div>
-                    <div className="text-[10px] text-[var(--muted)]">
-                      {art.width}×{art.height}
-                    </div>
+                  <div className="secondary-actions absolute top-2 right-2 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)]/92 p-1 shadow-[var(--shadow-sm)] backdrop-blur-sm">
+                    <ArtifactActions
+                      mode="secondary"
+                      runId={run.run_id}
+                      runDir={run.run_dir}
+                      group={run.group}
+                      version={run.version}
+                      artifact={art}
+                      boards={boards}
+                    />
                   </div>
-                  <ArtifactActions
-                    runId={run.run_id}
-                    runDir={run.run_dir}
-                    version={run.version}
-                    artifact={art}
-                    boards={boards}
-                  />
+                </div>
+                <div className="flex flex-1 flex-col gap-2 border-t border-[var(--border)] p-3">
+                  <div
+                    className="line-clamp-2 text-[12.5px] leading-snug font-medium text-[var(--text)]"
+                    title={art.label || art.id}
+                  >
+                    {art.label || art.id}
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-2">
+                    <span className="text-[11px] tabular-nums text-[var(--muted)]">
+                      {art.width}×{art.height}
+                    </span>
+                    <ArtifactActions mode="review" runId={run.run_id} artifact={art} boards={boards} />
+                  </div>
                 </div>
               </div>
             ))}
           </div>
-        )
-      )}
+        ))}
 
-      {tab === 'raw' && (
-        raws.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
+      {tab === 'raw' &&
+        (raws.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--panel)]/60 py-14 text-center text-xs text-[var(--muted)]">
             暂无原始图集
           </div>
         ) : (
@@ -275,35 +302,37 @@ export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards:
               return (
                 <div
                   key={art.id}
-                  className="flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--panel-2)]"
+                  className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-sm)]"
                 >
                   <div
                     onClick={() => handleOpenViewer(art)}
                     className={`relative flex cursor-zoom-in items-center justify-center p-3 ${bg}`}
                   >
                     <div className="relative inline-block max-w-full">
-                      <img
+                      <SmartImage
                         src={fileUrl(run.run_id, art.path, run.version, cacheBust)}
                         alt={art.label || art.id}
-                        loading="lazy"
+                        fill={false}
+                        wrapperClassName="min-h-[180px]"
                         className="block max-h-[460px] max-w-full object-contain"
                       />
                       {showGrid && renderGridOverlay(grid?.cols, grid?.rows)}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] px-3 py-2">
+                  <div className="flex flex-col gap-2 border-t border-[var(--border)] px-3.5 py-3">
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-medium text-[var(--text)]">
+                      <div className="truncate text-[12.5px] font-medium text-[var(--text)]">
                         {art.label || art.id}
                         {grid?.cols && grid?.rows ? ` (${grid.cols}×${grid.rows})` : ''}
                       </div>
-                      <div className="text-[11px] text-[var(--muted)]">
+                      <div className="text-[11px] tabular-nums text-[var(--muted)]">
                         {art.width}×{art.height}
                       </div>
                     </div>
                     <ArtifactActions
                       runId={run.run_id}
                       runDir={run.run_dir}
+                      group={run.group}
                       version={run.version}
                       artifact={art}
                       boards={boards}
@@ -313,8 +342,7 @@ export function SpritesStudio({ run, boards }: { run: RunManifestDetail; boards:
               );
             })}
           </div>
-        )
-      )}
+        ))}
     </div>
   );
 }

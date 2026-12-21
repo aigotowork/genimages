@@ -57,8 +57,11 @@ class GenerationPipeline:
         run_id, run_dir = self.store.create_run_dir(resolved.mode.value, title)
 
         all_input_refs = list(resolved.images)
-        if resolved.app_proto and resolved.app_proto.style_ref:
-            all_input_refs.extend(resolved.app_proto.style_ref)
+        if resolved.app_proto:
+            if resolved.app_proto.style_ref:
+                all_input_refs.extend(resolved.app_proto.style_ref)
+            for vs in resolved.app_proto.variant_specs:
+                all_input_refs.extend(vs.refs)
         if resolved.spirits_assets and resolved.spirits_assets.style_ref:
             all_input_refs.extend(resolved.spirits_assets.style_ref)
         if resolved.spirits_gif and resolved.spirits_gif.style_ref:
@@ -225,6 +228,14 @@ class GenerationPipeline:
         raw_artifacts = self._collect_raw_artifacts(run_dir, manifest.jobs)
         derived_artifacts = mode.process_outputs(run_dir, manifest, manifest.jobs)
         manifest.artifacts = [*raw_artifacts, *derived_artifacts]
+        try:
+            from .annotation import annotate_run, load_tag_aliases
+            from .catalog.store import default_global_catalog_dir
+
+            aliases = load_tag_aliases(self.store.root_dir, default_global_catalog_dir())
+            annotate_run(run_dir, manifest, aliases=aliases, force=False)
+        except Exception:  # noqa: BLE001
+            pass
         self.store.save_manifest(run_dir, manifest)
 
         if had_failure:
@@ -237,13 +248,13 @@ class GenerationPipeline:
     def reprocess(self, run_id_or_dir: str | Path, overrides: dict[str, Any] | None = None) -> tuple[Path, RunManifest]:
         run_dir, manifest = self.store.load_manifest(run_id_or_dir)
         mode = get_mode(manifest.mode)
-        # Preserve per-artifact review/star state by id across reprocess
-        old_meta = {a.id: (a.starred, a.review_status, a.notes) for a in manifest.artifacts}
+        # Preserve per-artifact review/star/annotation state by id across reprocess
+        old_meta = {a.id: (a.starred, a.review_status, a.notes, a.annotation) for a in manifest.artifacts}
         raw_artifacts = [a for a in manifest.artifacts if a.kind == ArtifactKind.RAW]
         derived = mode.process_outputs(run_dir, manifest, manifest.jobs, overrides=overrides)
         for a in derived:
             if a.id in old_meta:
-                a.starred, a.review_status, a.notes = old_meta[a.id]
+                a.starred, a.review_status, a.notes, a.annotation = old_meta[a.id]
         manifest.artifacts = [*raw_artifacts, *derived]
         self.store.save_manifest(run_dir, manifest)
         return run_dir, manifest

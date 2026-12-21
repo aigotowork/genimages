@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .models import VALID_IMAGE_SIZES, VALID_MODELS
+from .review import DEFAULT_REASON_TAGS
 
 APP_PROTO_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -106,11 +107,320 @@ GALLERY_SCHEMA: dict[str, Any] = {
     },
 }
 
+DESIGN_CONTRACT_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "visual-contract",
+    "type": "object",
+    "description": "连接 genimages 与 ui-ux-walkthrough 的视觉引用契约，显式区分 inspiration / asset / baseline。",
+    "properties": {
+        "group": {"type": "string"},
+        "bindings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["binding_id", "role", "source"],
+                "properties": {
+                    "binding_id": {"type": "string"},
+                    "role": {"type": "string", "enum": ["inspiration", "asset", "baseline"]},
+                    "source": {"type": "object"},
+                    "scope": {
+                        "type": "object",
+                        "properties": {
+                            "scene": {"type": "string"},
+                            "region": {"type": "string"},
+                            "viewport": {"type": "string", "pattern": "^[1-9]\\d{2,4}x[1-9]\\d{2,4}$"},
+                            "variant": {"type": "string"},
+                        },
+                    },
+                    "decision_ref": {"type": "string"},
+                    "criteria": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+    },
+}
+
+CATALOG_INGEST_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "catalog-ingest",
+    "type": "object",
+    "description": "外部参考图确定性入库契约（genimages catalog ingest <image> --json @spec.json）。平台自动提取像素色板并强制 allow_as_explore_ref=false。",
+    "required": ["id", "name", "form"],
+    "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$", "description": "新视觉世界 lowercase slug"},
+        "name": {"type": "string", "description": "视觉世界名称"},
+        "form": {"type": "string", "description": "客观视觉形态与材质/构图描述（禁止平庸套词与直接仿风格）"},
+        "modes": {"type": "array", "items": {"type": "string", "enum": ["persuade", "experience", "operate", "read"]}, "description": "适用页面模式数组（默认 [\"experience\"]）"},
+        "family_id": {"type": "string", "description": "归属基础风格家族 ID（默认跟随 facets.lineage）"},
+        "scene_domain": {"type": "string", "description": "单个细分场景域 slug（如 wedding-seating、gift-music；不可传数组）"},
+        "grammar": {
+            "type": "object",
+            "properties": {
+                "palette_material": {"type": "string"},
+                "type_composition": {"type": "string"},
+                "topology_navigation": {"type": "string"},
+                "controls_state": {"type": "string"},
+                "responsive_motion": {"type": "string"}
+            }
+        },
+        "facets": {
+            "type": "object",
+            "properties": {
+                "lineage": {"type": "string"},
+                "medium": {"type": "array", "items": {"type": "string"}},
+                "emotion": {"type": "array", "items": {"type": "string"}},
+                "polarity": {"type": "string"},
+                "topology": {"type": "string"}
+            }
+        },
+        "tokens": {"type": "object", "description": "可选：colors/fonts/radii 等，缺省自动由像素色板补齐 colors"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "spark": {"type": "string", "description": "可选：创意火花或标志性交互"}
+    }
+}
+
+ANNOTATE_SET_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "annotate-set",
+    "description": "Agent 原生看图后批量写回解读契约（genimages annotate set --json @batch.json）。可传单条对象、对象数组，或 {items: [...]}。",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "required": ["run_id", "artifact_id"],
+        "properties": {
+            "run_id": {"type": "string"},
+            "artifact_id": {"type": "string"},
+            "visual_summary": {"type": "string", "description": "客观成图视觉描述（非复述 prompt）"},
+            "tags": {"type": "array", "items": {"type": "string"}, "description": "全量替换该产物全部命名空间标签（如 element:wax-seal）"},
+            "add_tags": {"type": "array", "items": {"type": "string"}, "description": "在现有标签基础上增量追加（与 tags 互斥优先用于保留 auto-pixel 标签）"},
+            "remove_tags": {"type": "array", "items": {"type": "string"}, "description": "从现有标签中移除指定标签"},
+            "facets": {"type": "object", "description": "增量合并 5 轴正交属性（lineage/medium/emotion/polarity/topology）"},
+            "reuse_hints": {"type": "array", "items": {"type": "string", "enum": ["baseline", "inspiration", "element", "plate", "palette", "layout"]}},
+            "source": {"type": "string", "enum": ["auto-pixel", "vision-llm", "agent-reviewed", "human-edited"], "default": "agent-reviewed"},
+            "model_or_actor": {"type": "string", "description": "可选：记录写入 Agent/模型标识"},
+            "force": {"type": "boolean", "default": False, "description": "是否强制覆盖更高优先级（如 human-edited）解读；也可通过 CLI --force 全局开启"}
+        }
+    }
+}
+
+REVIEW_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "review",
+    "type": "object",
+    "description": "结构化人类评审打分、局部定点批注（Spatial Pinned Comments）、一键复制给 Agent 反馈包与胜率反哺契约。",
+    "properties": {
+        "score": {"type": "integer", "minimum": 1, "maximum": 5, "description": "综合评分（1..5 星）。"},
+        "dimensions": {
+            "type": "object",
+            "description": "可选子维度评分（1..5）：aesthetics / creativity / usability / fidelity。",
+            "properties": {
+                "aesthetics": {"type": "integer", "minimum": 1, "maximum": 5},
+                "creativity": {"type": "integer", "minimum": 1, "maximum": 5},
+                "usability": {"type": "integer", "minimum": 1, "maximum": 5},
+                "fidelity": {"type": "integer", "minimum": 1, "maximum": 5},
+            },
+        },
+        "decision": {
+            "type": "string",
+            "enum": ["adopt", "revise", "reject"],
+            "description": "评审决策结论（自动同步旧 review_status：adopt->approved, reject->rejected, revise->pending）。",
+        },
+        "reason_tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "examples": [list(DEFAULT_REASON_TAGS)],
+            "description": "结构化原因标签（slug 归一化，如 layout-drift、low-contrast、great-composition）。",
+        },
+        "summary": {"type": "string", "description": "一句话总评或修改方向说明。"},
+        "world_id": {"type": "string", "description": "关联 ConceptWorld ID，用于自动反哺 StyleCatalog 胜率与均分统计。"},
+        "comments": {
+            "type": "array",
+            "description": "整图或局部定点批注列表（支持归一化 bbox [x,y,w,h] 或 point [x,y]）。",
+            "items": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "text": {"type": "string"},
+                    "bbox": {
+                        "type": "array",
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "items": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                    },
+                    "point": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                    },
+                    "severity": {"type": "string", "enum": ["issue", "suggestion", "praise"], "default": "issue"},
+                    "resolved": {"type": "boolean", "default": False},
+                    "author": {"type": "string", "default": "human"},
+                    "created_at": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
+PRD_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "prd",
+    "type": "object",
+    "description": "Group 级结构化 ProductPRD 契约（与 ux-scene-graph.yaml 及多屏套件双向联动）。",
+    "required": ["group", "screens"],
+    "properties": {
+        "group": {"type": "string"},
+        "version": {"type": "string", "default": "1.0"},
+        "summary": {"type": "string"},
+        "ux_scene_graph_path": {"type": "string"},
+        "journeys": {"type": "array", "items": {"type": "string"}},
+        "entities": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                    "name": {"type": "string"},
+                    "fields": {"type": "array", "items": {"type": "string"}},
+                    "invariants": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+        "screens": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["screen_id", "title", "route"],
+                "properties": {
+                    "screen_id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+                    "title": {"type": "string"},
+                    "route": {"type": "string"},
+                    "role": {"type": "string", "enum": ["anchor", "companion", "modal", "edge-state"]},
+                    "ux_scene_id": {"type": "string"},
+                    "platforms": {"type": "array", "items": {"type": "string", "enum": ["web", "mobile", "desktop", "ios", "android"]}},
+                    "states": {"type": "array", "items": {"type": "string", "enum": ["default", "empty", "loading", "error", "active", "disabled"]}},
+                    "summary": {"type": "string"},
+                    "key_blocks": {"type": "array", "items": {"type": "string"}},
+                    "required_assets": {"type": "array", "items": {"type": "string"}},
+                    "transitions_to": {"type": "array", "items": {"type": "string"}, "description": "跳转目标 screen_id 列表"},
+                    "binding_ids": {"type": "object", "additionalProperties": {"type": "string"}},
+                    "revisions": {"type": "object", "description": "槽位版本链（由 product add-revision/adopt 维护，prd set 更新定义时自动保留）"},
+                },
+            },
+        },
+    },
+}
+
+SUITE_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "suite",
+    "type": "object",
+    "description": "多屏套件编排请求契约（suite plan / suite run / suite audit）。",
+    "properties": {
+        "platforms": {"type": "array", "items": {"type": "string", "enum": ["web", "mobile", "desktop", "ios", "android"]}},
+        "screen_ids": {"type": "array", "items": {"type": "string"}},
+        "only_missing": {"type": "boolean", "default": True},
+        "dry_run": {"type": "boolean", "default": False},
+    },
+}
+
+RECIPE_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "recipe",
+    "type": "object",
+    "description": "已验证前端代码配方回流契约（准入门禁：verification_evidence.probe_hard_defects 必须为 0）。",
+    "required": ["id", "title", "family_id", "verification_evidence"],
+    "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+        "title": {"type": "string"},
+        "family_id": {"type": "string"},
+        "world_id": {"type": "string"},
+        "framework": {"type": "string", "default": "react-vite"},
+        "token_snippet": {"type": "string"},
+        "layout_pattern": {"type": "string"},
+        "motion_rules": {"type": "array", "items": {"type": "string"}},
+        "verification_evidence": {
+            "type": "object",
+            "required": ["probe_hard_defects"],
+            "properties": {
+                "probe_hard_defects": {"type": "integer", "const": 0},
+                "visual_diff_overall": {"type": "number"},
+                "palette_match": {"type": "number"},
+                "source_project": {"type": "string"},
+            },
+        },
+    },
+}
+
+PRODUCT_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "product",
+    "type": "object",
+    "description": "产品设计资源图谱与槽位版本链契约（genimages product status / add-revision / adopt）。",
+    "properties": {
+        "group": {"type": "string"},
+        "screen_id": {"type": "string"},
+        "platform": {"type": "string", "enum": ["web", "mobile", "desktop", "ios", "android"], "default": "web"},
+        "state": {"type": "string", "enum": ["default", "empty", "loading", "error", "active", "disabled"], "default": "default"},
+        "revision_id": {"type": "string", "description": "槽位版本 ID（product adopt 必填）"},
+        "run_id": {"type": "string"},
+        "artifact_id": {"type": "string"},
+        "path": {"type": "string"},
+        "adopt": {"type": "boolean", "default": False},
+        "notes": {"type": "string"},
+    },
+}
+
+ASSET_KIT_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "asset",
+    "type": "object",
+    "description": "M22 原子视觉素材生产管线契约（genimages asset texture / icons / states / check-seam），强绑定 Group DesignSystemSpec 与确定性后处理。",
+    "properties": {
+        "kind": {
+            "type": "string",
+            "enum": ["texture", "icons", "states"],
+            "description": "原子素材套件类型：texture（无缝材质）| icons（透明图标/徽章+SVG）| states（状态插画）。",
+        },
+        "group": {"type": "string", "description": "目标产品分组名（自动继承 DesignSystemSpec 与锚点参考图）。"},
+        "material": {"type": "string", "description": "texture 模式必填：材质描述。"},
+        "seamless": {"type": "boolean", "default": True, "description": "texture 模式：是否强制无缝平铺约束。"},
+        "tile_size": {"type": "integer", "minimum": 128, "maximum": 4096, "default": 1024},
+        "blend_seam": {"type": "boolean", "default": False, "description": "texture 模式：是否执行半幅偏移余弦修缝并输出 WebP。"},
+        "asset_id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "description": "可选：VisualContract 绑定 ID。"},
+        "items": {"type": "array", "items": {"type": "string"}, "description": "icons 模式：图标名称列表。"},
+        "count": {"type": "integer", "minimum": 1, "maximum": 64, "default": 8, "description": "icons 模式：图标数量。"},
+        "export_svg": {"type": "boolean", "default": True, "description": "icons 模式：是否导出确定性 .svg 矢量化候选。"},
+        "style_note": {"type": "string", "description": "icons 模式：补充风格约束。"},
+        "states": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+            "default": ["empty", "error-404", "loading", "success"],
+            "description": "states 模式：状态 slug 列表。",
+        },
+        "transparent_bg": {"type": "boolean", "default": True, "description": "states 模式：透明底切片（true）或独立画幅（false）。"},
+        "asset_prefix": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "default": "icon"},
+        "auto_bind": {"type": "boolean", "default": False, "description": "生成后自动以 role=asset 回写 Group VisualContract。"},
+        "dry_run": {"type": "boolean", "default": False},
+    },
+}
+
 SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "app-proto": APP_PROTO_SCHEMA,
     "spirits-assets": SPIRITS_ASSETS_SCHEMA,
     "spirits-gif": SPIRITS_GIF_SCHEMA,
     "gallery": GALLERY_SCHEMA,
+    "visual-contract": DESIGN_CONTRACT_SCHEMA,
+    "catalog-ingest": CATALOG_INGEST_SCHEMA,
+    "annotate-set": ANNOTATE_SET_SCHEMA,
+    "review": REVIEW_SCHEMA,
+    "prd": PRD_SCHEMA,
+    "suite": SUITE_SCHEMA,
+    "recipe": RECIPE_SCHEMA,
+    "product": PRODUCT_SCHEMA,
+    "asset": ASSET_KIT_SCHEMA,
 }
 
 
@@ -122,7 +432,7 @@ def get_schema_document(mode: str | None = None) -> dict[str, Any]:
         return SCHEMA_CATALOG[key]
     return {
         "tool": "genimages",
-        "version": "2.2.0",
+        "version": "2.4.0",
         "models": list(VALID_MODELS),
         "image_sizes": list(VALID_IMAGE_SIZES),
         "commands": {
@@ -132,13 +442,33 @@ def get_schema_document(mode: str | None = None) -> dict[str, Any]:
             "reprocess": "对已有 run 目录离线调参重切图/重合成（支持 --ping-pong）",
             "runs": "列出工作目录下的生成记录、分组、精选集与审阅状态",
             "query": "查询并下载已有异步 task_id",
+            "config": "查看、初始化或更新全局配置（API Key、默认模型、画廊端口与局域网 IP）",
             "schema": "输出本工具的机器可读 JSON Schema",
+            "design": "管理多 Group 的 ProductProfile、DesignSystemSpec、DESIGN.md 投影与三格式工程 Token 导出（design export-tokens）",
+            "contract": "管理并导出 Group 的 VisualContract（区分 inspiration / asset / baseline）",
+            "catalog": "四层风格图谱、基础风格家族树（catalog families）、缺口矩阵（catalog gaps）、外部参考采集（catalog ingest）、防收敛抽签（catalog roll）、跨轴杂交（catalog synthesize）、标签统计（catalog tags）与已验证代码配方回流（catalog add-recipe / recipes）",
+            "comp": "参考设计稿坐标网格叠加（comp grid）、区域切料（comp crop）、一键重绘 Plate（comp plate）与内部引擎状态",
+            "annotate": "Pull-Inspect-Push 视觉解读协议：annotate pending（拉取待审队列）、annotate set --json @batch.json（批量写回 agent-reviewed 解读）及 --run/--all",
+            "search": "跨所有 Run 毫秒级检索已打标产物（支持 element:wax-seal / scene:wedding 等命名空间标签与全文组合）",
+            "review": "人类评审打分、局部定点批注、一键复制给 Agent 反馈包（review set / review feedback / review list）与胜率反哺",
+            "prd": "管理 Group 结构化 ProductPRD（prd set / prd show / prd lint）并与 ux-scene-graph.yaml 双向校验",
+            "suite": "多屏 4K 套件编排（suite plan / suite run）与跨页色板/极性一致性体检（suite audit）",
+            "product": "产品设计资源图谱与槽位版本链工作台（product status / add-revision / adopt）：聚合页面矩阵、哈希脏状态、素材复用与 Agent 待办队列",
+            "hook": "为目标前端项目一键安装、查看或卸载 UI 探针编辑期/提交前 Hook（hook install / status / uninstall）",
+            "asset": "原子视觉素材生产管线（asset texture / icons / states / check-seam）：强绑定 Group DesignSystemSpec，支持无缝修缝、SVG 矢量化候选与自动回写 VisualContract",
         },
         "modes": SCHEMA_CATALOG,
         "tips_for_agents": [
             "--context 仅提供场景背景，不能代替 --prompt；具体视觉约束必须写在 prompt 中。",
             "使用 --ref-run <run_id> 可直接继承已有运行的设计系统或主图作为风格参考。",
             "使用 genimages runs --status approved 可直接获取用户在画廊中审核通过的资产路径。",
+            "使用 genimages catalog gaps 查看空缺 4K 标本的风格家族、家族×场景稀疏矩阵与推荐动作。",
+            "使用 genimages catalog ingest <image> --json @spec.json --global 将你审图提炼的外部灵感确定性入库（allow_as_explore_ref=False）。",
+            "使用 genimages catalog roll --mode <persuade|experience|operate|read> --register wide-spectrum|moonshot 获取非收敛视觉方向。",
+            "使用 genimages search 'element:wax-seal scene:wedding-seating' 毫秒级跨 Run 检索已打标参考图。",
+            "使用 genimages annotate pending 拉取待审阅产物，用自身视觉看图后通过 genimages annotate set --json @batch.json 批量写回 agent-reviewed 解读。",
+            "使用 genimages review list --decision revise 或 genimages review feedback --run <id> --artifact <aid> 直接拉取含坐标与绝对路径的人类反馈包。",
+            "使用 genimages contract export --group <g> --out visual-contract.json 将显式基准契约交给 ui-ux-walkthrough。",
             "任意 JSON 参数均支持 @file.json 文件引用；--dry-run 可零成本预览分阶段计划。",
         ],
     }

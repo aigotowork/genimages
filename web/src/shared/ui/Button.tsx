@@ -1,20 +1,29 @@
-import type { ButtonHTMLAttributes, AnchorHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from 'react';
 
-export type ButtonVariant = 'primary' | 'ghost' | 'danger' | 'mini' | 'mini-accent' | 'icon';
+export type ButtonVariant =
+  | 'primary'
+  | 'ghost'
+  | 'subtle'
+  | 'danger'
+  | 'danger-solid'
+  | 'mini'
+  | 'mini-accent'
+  | 'icon'
+  | 'icon-ghost';
+
+const BASE =
+  'inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 select-none';
 
 const VARIANT_CLS: Record<ButtonVariant, string> = {
-  primary:
-    'inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent bg-[var(--accent)] px-3 py-1.5 text-[13px] font-medium text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap',
-  ghost:
-    'inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 py-1.5 text-[13px] font-medium text-[var(--text)] transition hover:border-[#424b63] disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap',
-  danger:
-    'inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/35 bg-transparent px-3 py-1.5 text-[13px] font-medium text-red-300 transition hover:bg-red-500/15 disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap',
-  mini:
-    'inline-flex items-center justify-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] transition hover:border-[#4b5563] hover:text-[var(--text)] cursor-pointer whitespace-nowrap',
-  'mini-accent':
-    'inline-flex items-center justify-center gap-1 rounded-[5px] border border-indigo-400/55 bg-indigo-500/20 px-1.5 py-0.5 text-[11px] text-indigo-100 transition hover:bg-indigo-500/35 cursor-pointer whitespace-nowrap',
-  icon:
-    'inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-[var(--border)] bg-[var(--panel-2)] text-[var(--text)] transition hover:border-[var(--accent)] hover:text-white cursor-pointer flex-none',
+  primary: `${BASE} rounded-[10px] border border-transparent bg-[var(--accent)] px-3.5 py-2 text-[13px] text-white shadow-[var(--shadow-sm)] hover:bg-[var(--accent-hover)]`,
+  ghost: `${BASE} rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-[13px] text-[var(--text-2)] shadow-[var(--shadow-sm)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]`,
+  subtle: `${BASE} rounded-[10px] border border-transparent bg-transparent px-2.5 py-1.5 text-[13px] text-[var(--text-2)] hover:bg-[var(--panel-3)] hover:text-[var(--text)]`,
+  danger: `${BASE} rounded-[10px] border border-[var(--danger)]/35 bg-[var(--panel)] px-3 py-2 text-[13px] text-[var(--danger)] shadow-[var(--shadow-sm)] hover:border-[var(--danger)]/60 hover:bg-[var(--danger-soft)]`,
+  'danger-solid': `${BASE} rounded-[10px] border border-transparent bg-[var(--danger)] px-3.5 py-2 text-[13px] text-white shadow-[var(--shadow-sm)] hover:bg-red-700`,
+  mini: `${BASE} gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[11px] text-[var(--text-2)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]`,
+  'mini-accent': `${BASE} gap-1 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[11px] text-[var(--accent)] hover:border-[var(--accent)]`,
+  icon: `${BASE} h-[32px] w-[32px] flex-none rounded-[10px] border border-[var(--border)] bg-[var(--panel)] text-[var(--text-2)] shadow-[var(--shadow-sm)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]`,
+  'icon-ghost': `${BASE} h-[32px] w-[32px] flex-none rounded-[10px] text-[var(--text-2)] hover:bg-[var(--panel-3)] hover:text-[var(--text)]`,
 };
 
 export function buttonClass(variant: ButtonVariant = 'ghost', extra = ''): string {

@@ -49,22 +49,37 @@ def _resolve_variants(
     spec: AppProtoSpec,
     prompt: str,
     context: str,
-) -> list[tuple[str, str, AestheticProfile, str]]:
-    """Return list of (variant_id, variant_label, aesthetic_profile, extra_style_prompt)."""
+) -> list[tuple[str, str, AestheticProfile, str, tuple[str, ...], bool]]:
+    """Return list of (variant_id, variant_label, aesthetic_profile, extra_style_prompt, variant_refs, inspiration_only)."""
     primary = resolve_aesthetic(spec.aesthetic, prompt, context)
-    if not spec.style_variants:
-        return [("", "", primary, "")]
+    if not spec.style_variants and not spec.variant_specs:
+        return [("", "", primary, "", (), False)]
 
     if len(spec.style_variants) == 1 and spec.style_variants[0].startswith("__auto_count__:"):
         n = int(spec.style_variants[0].split(":", 1)[1])
         start_keys = [primary.key] if primary.key in AESTHETIC_PROFILES else []
         ordered_keys = [*start_keys, *[k for k in AESTHETIC_PROFILES if k not in start_keys]]
         return [
-            (f"v{idx}-{key}", AESTHETIC_PROFILES[key].title, AESTHETIC_PROFILES[key], "")
+            (f"v{idx}-{key}", AESTHETIC_PROFILES[key].title, AESTHETIC_PROFILES[key], "", (), False)
             for idx, key in enumerate(ordered_keys[:n], 1)
         ]
 
-    resolved: list[tuple[str, str, AestheticProfile, str]] = []
+    if spec.variant_specs:
+        resolved_specs: list[tuple[str, str, AestheticProfile, str, tuple[str, ...], bool]] = []
+        for idx, vs in enumerate(spec.variant_specs, 1):
+            key = vs.label.strip().lower()
+            if vs.aesthetic:
+                prof = resolve_aesthetic(vs.aesthetic, vs.desc, context, prefer_custom=True)
+                extra = "" if key == vs.aesthetic else vs.desc
+                resolved_specs.append((f"v{idx}-{_safe_slug(vs.label or vs.aesthetic)}", vs.label or prof.title, prof, extra, vs.refs, vs.inspiration_only))
+            elif key in AESTHETIC_PROFILES:
+                prof = AESTHETIC_PROFILES[key]
+                resolved_specs.append((f"v{idx}-{key}", prof.title, prof, "", vs.refs, vs.inspiration_only))
+            else:
+                resolved_specs.append((f"v{idx}-{_safe_slug(vs.label)}", vs.label, CUSTOM_CRAFT_PROFILE, vs.desc or vs.label, vs.refs, vs.inspiration_only))
+        return resolved_specs
+
+    resolved: list[tuple[str, str, AestheticProfile, str, tuple[str, ...], bool]] = []
     for idx, raw_item in enumerate(spec.style_variants, 1):
         explicit_aes = ""
         item_text = raw_item.strip()
@@ -75,13 +90,12 @@ def _resolve_variants(
         if explicit_aes:
             prof = resolve_aesthetic(explicit_aes, item_text, context, prefer_custom=True)
             extra = "" if key == explicit_aes else item_text
-            resolved.append((f"v{idx}-{_safe_slug(item_text or explicit_aes)}", item_text or prof.title, prof, extra))
+            resolved.append((f"v{idx}-{_safe_slug(item_text or explicit_aes)}", item_text or prof.title, prof, extra, (), False))
         elif key in AESTHETIC_PROFILES:
             prof = AESTHETIC_PROFILES[key]
-            resolved.append((f"v{idx}-{key}", prof.title, prof, ""))
+            resolved.append((f"v{idx}-{key}", prof.title, prof, "", (), False))
         else:
-            # Custom style variant: NEVER pollute with hardcoded light/dark preset templates!
-            resolved.append((f"v{idx}-{_safe_slug(item_text)}", item_text, CUSTOM_CRAFT_PROFILE, item_text))
+            resolved.append((f"v{idx}-{_safe_slug(item_text)}", item_text, CUSTOM_CRAFT_PROFILE, item_text, (), False))
     return resolved
 
 
@@ -95,6 +109,8 @@ class AppProtoMode(GenerationMode):
         spec = request.app_proto or AppProtoSpec()
         if request.aspect_ratio:
             return request.aspect_ratio
+        if spec.is_desktop_canvas:
+            return "16:9"
         return "9:16" if spec.one_image_per_screen else "16:9"
 
     def build_processing_policy(self, request: GenerationRequest) -> dict[str, Any]:
@@ -127,30 +143,43 @@ class AppProtoMode(GenerationMode):
         *,
         single_screen: bool,
         is_followup: bool = False,
+        inspiration_only: bool = False,
         extra_style: str = "",
     ) -> list[str]:
         constraints = [*profile.to_director_lines()]
         if extra_style:
             constraints.insert(0, f"Specific Style Variant Direction: {extra_style}")
-        constraints.extend([
-            f"Logical mobile viewport width: {spec.frame_width}px, natural full vertical height for all content.",
-            "Authentic, concise, real-world UI copy and numerals in the user's language (zero placeholder gibberish, zero schema keys like 'hero' or 'quick_grid' printed on screen).",
-        ])
-        if single_screen:
+        if spec.is_desktop_canvas:
             constraints.extend([
-                f"Presentation framing: ONE clean vertical mobile app screen centered on a pure solid {self.policy.bg_color} outer margin (about 6-8% clean white border on all sides for crisp extraction), with soft modern iOS corner radius (28px) and subtle hairline edge — NO physical phone hardware bezel, NO 3D tilt, NO hand holding a phone, NO text labels outside the screen.",
-                "Use the full vertical resolution for lush visual polish, real focal imagery/gradients, generous breathing room, and tactile depth inside the interface.",
+                f"Logical desktop web viewport width: {spec.frame_width}px (widescreen 16:9 full-bleed browser canvas).",
+                "Authentic, concise, real-world UI copy and numerals for THIS target product (zero placeholder gibberish, zero schema keys).",
+                "Presentation framing: FULL-BLEED edge-to-edge desktop web page filling 100% of the canvas — ZERO white outer margin, ZERO rounded phone/tablet bezel, ZERO mobile bottom tab bar, ZERO browser window chrome.",
+                "Use wide editorial desktop proportions, bold typographic hierarchy, asymmetric grid rhythm, and generous breathing room.",
             ])
         else:
             constraints.extend([
-                f"Board presentation: place each mobile screen / UI frame as a clean, well-separated rectangle on a pure solid {self.policy.bg_color} canvas with generous white gutter spacing (>= 8% of width) between frames.",
-                "NO physical phone hardware bezels, NO 3D perspective, NO floating captions or headings outside the rectangular frames.",
+                f"Logical mobile viewport width: {spec.frame_width}px, natural full vertical height for all content.",
+                "Authentic, concise, real-world UI copy and numerals in the user's language (zero placeholder gibberish, zero schema keys like 'hero' or 'quick_grid' printed on screen).",
             ])
-        if is_followup:
+            if single_screen:
+                constraints.extend([
+                    f"Presentation framing: ONE clean vertical mobile app screen centered on a pure solid {self.policy.bg_color} outer margin (about 6-8% clean white border on all sides for crisp extraction), with soft modern iOS corner radius (28px) and subtle hairline edge — NO physical phone hardware bezel, NO 3D tilt, NO hand holding a phone, NO text labels outside the screen.",
+                    "Use the full vertical resolution for lush visual polish, real focal imagery/gradients, generous breathing room, and tactile depth inside the interface.",
+                ])
+            else:
+                constraints.extend([
+                    f"Board presentation: place each mobile screen / UI frame as a clean, well-separated rectangle on a pure solid {self.policy.bg_color} canvas with generous white gutter spacing (>= 8% of width) between frames.",
+                    "NO physical phone hardware bezels, NO 3D perspective, NO floating captions or headings outside the rectangular frames.",
+                ])
+        if inspiration_only:
+            constraints.append(
+                "Inspiration Transfer Discipline: Use any attached reference card STRICTLY for surface materiality, color tension, lighting atmosphere, and typographic mood — NEVER copy its subject matter, domain words, or literal UI labels; invent 100% original layout and authentic copy for the target product."
+            )
+        elif is_followup:
             constraints.append(
                 "Visual Continuity: STRICTLY inherit the exact color palette, surface language, typography style, icon craft, corner radii, and elevation language from the attached reference UI image(s)."
             )
-            if single_screen:
+            if single_screen and not spec.is_desktop_canvas:
                 constraints.append(
                     "Navigation State Accuracy: If a bottom tab bar or navigation bar is shown, highlight ONLY the tab/item corresponding to THIS screen (never blindly copy the active tab state from the reference anchor screen)."
                 )
@@ -174,11 +203,18 @@ class AppProtoMode(GenerationMode):
         variant_label: str,
         profile: AestheticProfile,
         extra_style: str,
+        variant_refs: tuple[str, ...] = (),
+        inspiration_only: bool = False,
     ) -> list[PlannedJob]:
         prefix = f"{variant_id}-" if variant_id else ""
-        base_refs = list(dict.fromkeys([*spec.style_ref, *request.images]))
-        has_external_ref = bool(spec.style_ref)
-        variant_meta = {"variant": variant_id or "default", "variant_label": variant_label or profile.title, "aesthetic": profile.key}
+        base_refs = list(dict.fromkeys([*variant_refs, *spec.style_ref, *request.images]))
+        has_external_ref = bool(variant_refs or spec.style_ref)
+        variant_meta = {
+            "variant": variant_id or "default",
+            "variant_label": variant_label or profile.title,
+            "aesthetic": profile.key,
+            "desktop_canvas": spec.is_desktop_canvas,
+        }
         planned: list[PlannedJob] = []
         stage_offset = 0
         explore_job_key: str | None = None
@@ -209,7 +245,7 @@ class AppProtoMode(GenerationMode):
                     aspect_ratio="16:9",
                     stage=0,
                     refs=base_refs,
-                    image_size_override="2K",
+                    image_size_override="4K",
                     metadata=dict(variant_meta),
                 )
             )
@@ -244,7 +280,8 @@ class AppProtoMode(GenerationMode):
                         spec,
                         profile,
                         single_screen=True,
-                        is_followup=bool(dep_jobs) or has_external_ref,
+                        is_followup=bool(dep_jobs) or (has_external_ref and not inspiration_only),
+                        inspiration_only=inspiration_only and bool(base_refs) and not dep_jobs,
                         extra_style=extra_style,
                     ),
                 )
@@ -369,8 +406,19 @@ class AppProtoMode(GenerationMode):
         spec = request.app_proto or AppProtoSpec()
         variants = _resolve_variants(spec, request.prompt, request.context)
         all_jobs: list[PlannedJob] = []
-        for variant_id, variant_label, profile, extra_style in variants:
-            all_jobs.extend(self._plan_single_variant(request, spec, variant_id, variant_label, profile, extra_style))
+        for variant_id, variant_label, profile, extra_style, variant_refs, inspiration_only in variants:
+            all_jobs.extend(
+                self._plan_single_variant(
+                    request,
+                    spec,
+                    variant_id,
+                    variant_label,
+                    profile,
+                    extra_style,
+                    variant_refs=variant_refs,
+                    inspiration_only=inspiration_only,
+                )
+            )
         # Sort by stage so execution plan reads naturally across parallel variants
         all_jobs.sort(key=lambda j: j.stage)
         return all_jobs
@@ -429,11 +477,38 @@ class AppProtoMode(GenerationMode):
                         )
                     )
             else:
+                is_desktop_single = bool(job.metadata.get("desktop_canvas")) and job.role in {"screen_anchor", "screen"}
                 for raw_rel in job.raw_paths:
                     src = run_dir / raw_rel
                     if not src.is_file():
                         continue
                     sid = f"{variant}_{job.screen_id}" if (multi_variant and job.screen_id) else job.screen_id
+                    if is_desktop_single:
+                        dst_name = f"{sid or 'desktop'}_frame_{next_idx:02d}{src.suffix or '.png'}"
+                        dst = frames_dir / dst_name
+                        shutil.copy2(src, dst)
+                        with Image.open(dst) as im:
+                            w, h = im.size
+                        artifacts.append(
+                            ArtifactRecord(
+                                id=f"{sid or 'desktop'}_frame_{next_idx:02d}",
+                                kind=ArtifactKind.PROTO_FRAME,
+                                path=str(dst.relative_to(run_dir)),
+                                width=w,
+                                height=h,
+                                file_size=dst.stat().st_size,
+                                source_raw=raw_rel,
+                                label=variant_label or sid or f"Desktop Frame {next_idx}",
+                                metadata={
+                                    "variant": variant,
+                                    "variant_label": variant_label,
+                                    "frame_role": "screen",
+                                    "desktop_canvas": True,
+                                },
+                            )
+                        )
+                        next_idx += 1
+                        continue
                     expected_labels = job.metadata.get("expected_labels") or None
                     sliced = slice_proto_frames(
                         src,

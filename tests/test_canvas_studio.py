@@ -346,3 +346,44 @@ def test_canvas_filters_group_frames_and_archived_stats(tmp_path: Path):
     finally:
         server.close()
 
+
+
+def test_canvas_auto_layout_packs_groups_into_readable_viewport():
+    def _node(nid: str, group: str, w: int, h: int) -> dict:
+        return {"id": nid, "run_id": nid, "group": group, "width": w, "height": h}
+
+    # Mirrors a realistic workspace: one 15-frame design group plus four smaller groups.
+    specs = [("Alpha", 3, 260, 220), ("Beta", 3, 260, 220), ("Gamma", 4, 260, 220), ("Delta", 4, 260, 220), ("Design", 15, 210, 410)]
+    nodes: list[dict] = []
+    edges: list[dict] = []
+    for gname, count, w, h in specs:
+        for i in range(count):
+            nid = f"{gname}-{i}"
+            nodes.append(_node(nid, gname, w, h))
+            if i > 0:
+                edges.append({"from": f"{gname}-{i - 1}", "to": nid, "relation": "anchor"})
+
+    pos = CanvasGraphBuilder._compute_auto_layout(nodes, edges)
+    bounds: dict[str, list[float]] = {}
+    for n in nodes:
+        x, y = pos[n["id"]]["x"], pos[n["id"]]["y"]
+        b = bounds.setdefault(n["group"], [x, y, x + n["width"], y + n["height"]])
+        b[0] = min(b[0], x)
+        b[1] = min(b[1], y)
+        b[2] = max(b[2], x + n["width"])
+        b[3] = max(b[3], y + n["height"])
+
+    # Group frames (36px side padding, 56/32 vertical) must never overlap.
+    frames = [(b[0] - 36.0, b[1] - 56.0, b[2] + 36.0, b[3] + 32.0) for b in bounds.values()]
+    for i, a in enumerate(frames):
+        for b in frames[i + 1 :]:
+            overlap = a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+            assert not overlap, f"group frames overlap: {a} vs {b}"
+
+    x1 = min(f[0] for f in frames)
+    y1 = min(f[1] for f in frames)
+    x2 = max(f[2] for f in frames)
+    y2 = max(f[3] for f in frames)
+    # Must fit a 1440x900 studio stage (usable ~1152x640) at a readable zoom.
+    zoom = min(1152.0 / (x2 - x1), 640.0 / (y2 - y1))
+    assert zoom > 0.24, f"canvas auto layout is too sprawling to read (zoom={zoom:.3f})"

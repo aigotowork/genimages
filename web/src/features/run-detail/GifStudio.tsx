@@ -1,20 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
 import { toViewerSlideFromArtifact } from '@/entities/artifact/model';
 import { useViewerStore } from '@/features/gallery-viewer/viewerStore';
 import { copyToClipboard, fileUrl, thumbUrl } from '@/shared/api/client';
 import { useReprocessRunMutation } from '@/shared/api/queries';
 import type { ArtifactRecord, PreviewBg, RunManifestDetail } from '@/shared/api/types';
 import { useKeyScope } from '@/shared/hooks/useKeyScope';
+import { usePrefsStore } from '@/shared/store/prefsStore';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Button, LinkButton } from '@/shared/ui/Button';
+import { SmartImage } from '@/shared/ui/SmartImage';
+import { Pause, Play, Plus, SkipBack, SkipForward, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { alignmentLabels } from './RunMetadata';
 
 function parseInitialDelay(run: RunManifestDetail): number {
   const rawMs = run.mode_config?.delay_ms;
   if (typeof rawMs === 'number' && Number.isFinite(rawMs) && rawMs > 0) return rawMs;
   const rawStr = run.mode_config?.delay;
   if (typeof rawStr === 'string') {
-    const n = parseInt(rawStr, 10);
+    const n = Number.parseInt(rawStr, 10);
     if (Number.isFinite(n) && n > 0) return n;
   }
   return 80;
@@ -38,7 +42,13 @@ function arraysEqual(a: number[], b: number[]): boolean {
   return true;
 }
 
-export function GifStudio({ run }: { run: RunManifestDetail }) {
+const FIELD_CLS =
+  'cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]';
+
+export function GifStudio({
+  run,
+  onDirtyChange,
+}: { run: RunManifestDetail; onDirtyChange: (dirty: boolean) => void }) {
   const cacheBust = useUiStore((s) => s.cacheBust);
   const openViewer = useViewerStore((s) => s.open);
   const showToast = useToastStore((s) => s.showToast);
@@ -61,9 +71,10 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
   const initTolerance = run.processing_policy?.tolerance ?? 30;
   const initDisabled = useMemo(() => getInitialDisabled(run, frames), [run, frames]);
 
-  const [bg, setBg] = useState<PreviewBg>('bg-checker');
+  const initPrefs = usePrefsStore.getState();
+  const [bg, setBg] = useState<PreviewBg>(initPrefs.transparentBg);
   const [speed, setSpeed] = useState<number>(1);
-  const [pixelated, setPixelated] = useState(false);
+  const [pixelated, setPixelated] = useState(initPrefs.gifPixelated);
   const [pingPong, setPingPong] = useState(initPingPong);
   const [delayMs, setDelayMs] = useState(initDelay);
   const [align, setAlign] = useState<string>(initAlign);
@@ -73,16 +84,6 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
 
   const [playing, setPlaying] = useState(true);
   const [seqCursor, setSeqCursor] = useState(0);
-
-  useEffect(() => {
-    setPingPong(initPingPong);
-    setDelayMs(initDelay);
-    setAlign(initAlign);
-    setRemoveHoles(initRemoveHoles);
-    setTolerance(initTolerance);
-    setDisabledFrames(initDisabled);
-    setSeqCursor(0);
-  }, [run.run_id, initPingPong, initDelay, initAlign, initRemoveHoles, initTolerance, initDisabled]);
 
   const disabledSet = useMemo(() => new Set(disabledFrames), [disabledFrames]);
 
@@ -99,6 +100,8 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
     [frames, disabledSet],
   );
 
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  const canExclude = new Set(activeFrames.map((f, i) => f.frame_index ?? i)).size > 1;
   const playbackSequence = useMemo(() => {
     if (activeFrames.length === 0) return [];
     if (!pingPong || activeFrames.length <= 2) return activeFrames;
@@ -124,7 +127,9 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
     setPlaying(false);
     const curId = currentFrame?.id;
     const curIdx = activeFrames.findIndex((f) => f.id === curId);
-    const nextIdx = (((curIdx >= 0 ? curIdx : 0) + delta) % activeFrames.length + activeFrames.length) % activeFrames.length;
+    const nextIdx =
+      ((((curIdx >= 0 ? curIdx : 0) + delta) % activeFrames.length) + activeFrames.length) %
+      activeFrames.length;
     setSeqCursor(nextIdx);
   };
 
@@ -144,6 +149,7 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
   const toggleFrameDisabled = (frameIdx: number) => {
     setDisabledFrames((prev) => {
       const exists = prev.includes(frameIdx);
+      if (!exists && !canExclude) return prev;
       const next = exists ? prev.filter((i) => i !== frameIdx) : [...prev, frameIdx].sort((a, b) => a - b);
       return next;
     });
@@ -158,6 +164,7 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
   };
 
   const handleReprocess = async () => {
+    if (!activeFrames.length || reprocess.isPending) return;
     try {
       await reprocess.mutateAsync({
         runId: run.run_id,
@@ -192,141 +199,140 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
   const stageArt = useNativeAnim ? (webpArt ?? gifArt) : currentFrame;
   const stageSrc = stageArt ? fileUrl(run.run_id, stageArt.path, run.version, cacheBust) : '';
 
+  const rowTag =
+    'inline-flex flex-none items-center rounded-md bg-[var(--panel-3)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-2)]';
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2 text-xs text-[var(--muted)]">
-        <select
-          aria-label="预览底色"
-          value={bg}
-          onChange={(e) => setBg(e.target.value as PreviewBg)}
-          className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
-        >
-          <option value="bg-checker">棋盘格底</option>
-          <option value="bg-dark">暗黑底</option>
-          <option value="bg-light">纯白底</option>
-          <option value="bg-green">绿幕底</option>
-        </select>
-
-        <select
-          aria-label="播放倍速"
-          value={speed}
-          onChange={(e) => setSpeed(Number(e.target.value))}
-          className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
-        >
-          <option value={0.25}>0.25x</option>
-          <option value={0.5}>0.5x</option>
-          <option value={1}>1x</option>
-          <option value={1.5}>1.5x</option>
-          <option value={2}>2x</option>
-        </select>
-
-        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-          <input type="checkbox" checked={pixelated} onChange={(e) => setPixelated(e.target.checked)} />
-          <span>像素清晰</span>
-        </label>
-
-        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-          <input type="checkbox" checked={pingPong} onChange={(e) => setPingPong(e.target.checked)} />
-          <span>往返循环</span>
-        </label>
-
-        <label className="inline-flex items-center gap-1">
-          <span>延迟(ms)</span>
-          <input
-            type="number"
-            min={16}
-            max={2000}
-            step={10}
-            value={delayMs}
-            onChange={(e) => setDelayMs(Math.max(16, Number(e.target.value) || 80))}
-            className="w-16 rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-
-        <label className="inline-flex items-center gap-1">
-          <span>对齐</span>
+      {/* Preview controls + server composition controls, visually separated by intent */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-sm)]">
+        <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-[var(--text-2)]">
+          <span className={rowTag}>即时预览</span>
           <select
-            value={align}
-            onChange={(e) => setAlign(e.target.value)}
-            className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            aria-label="预览底色"
+            value={bg}
+            onChange={(e) => setBg(e.target.value as PreviewBg)}
+            className={FIELD_CLS}
           >
-            <option value="cell">cell</option>
-            <option value="center">center</option>
-            <option value="bottom-center">bottom-center</option>
+            <option value="bg-checker">棋盘格底</option>
+            <option value="bg-light">纯白底</option>
+            <option value="bg-dark">暗黑底</option>
+            <option value="bg-green">绿幕底</option>
           </select>
-        </label>
 
-        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={removeHoles}
-            onChange={(e) => setRemoveHoles(e.target.checked)}
-          />
-          <span>抠内部空洞</span>
-        </label>
+          <select
+            aria-label="播放倍速"
+            value={speed}
+            onChange={(e) => setSpeed(Number(e.target.value))}
+            className={FIELD_CLS}
+          >
+            <option value={0.25}>0.25x</option>
+            <option value={0.5}>0.5x</option>
+            <option value={1}>1x</option>
+            <option value={1.5}>1.5x</option>
+            <option value={2}>2x</option>
+          </select>
 
-        <label className="inline-flex items-center gap-1">
-          <span>容差</span>
-          <input
-            type="number"
-            min={0}
-            max={150}
-            value={tolerance}
-            onChange={(e) => setTolerance(Number(e.target.value))}
-            className="w-14 rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-
-        <Button
-          variant="ghost"
-          onClick={handleReprocess}
-          disabled={reprocess.isPending}
-          className={`px-2.5 py-1 text-xs ${
-            dirty
-              ? '!border-amber-400/65 !bg-amber-500/20 !text-amber-200 hover:!bg-amber-500/30'
-              : ''
-          }`}
-        >
-          {reprocess.isPending ? '合成中…' : dirty ? '重新合成 *' : '重新合成'}
-        </Button>
-
-        <div className="ml-auto flex items-center gap-1.5">
-          {gifArt && (
-            <LinkButton
-              variant="mini"
-              href={fileUrl(run.run_id, gifArt.path, run.version, cacheBust)}
-              download
-              className="px-2 py-1"
-            >
-              下载 GIF
-            </LinkButton>
-          )}
-          {webpArt && (
-            <LinkButton
-              variant="mini"
-              href={fileUrl(run.run_id, webpArt.path, run.version, cacheBust)}
-              download
-              className="px-2 py-1"
-            >
-              下载 WebP
-            </LinkButton>
-          )}
-          {gifAbsPath && (
-            <Button
-              variant="mini"
-              onClick={() => copyToClipboard(gifAbsPath, '已复制 GIF 绝对路径')}
-              className="px-2 py-1"
-            >
-              复制 GIF 路径
-            </Button>
-          )}
+          <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
+            <input type="checkbox" checked={pixelated} onChange={(e) => setPixelated(e.target.checked)} />
+            <span>像素清晰</span>
+          </label>
         </div>
+
+        <fieldset
+          disabled={reprocess.isPending}
+          className="m-0 flex min-w-0 flex-wrap items-center gap-2.5 border-t border-[var(--border)] pt-3 text-[12px] text-[var(--text-2)]"
+        >
+          <span className={rowTag}>服务端合成</span>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
+            <input type="checkbox" checked={pingPong} onChange={(e) => setPingPong(e.target.checked)} />
+            <span>往返循环</span>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--muted)]">延迟</span>
+            <input
+              type="number"
+              min={16}
+              max={2000}
+              step={10}
+              value={delayMs}
+              onChange={(e) => setDelayMs(Math.max(16, Number(e.target.value) || 80))}
+              className="w-16 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            />
+            <span className="text-[var(--muted)]">ms</span>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--muted)]">对齐</span>
+            <select value={align} onChange={(e) => setAlign(e.target.value)} className={FIELD_CLS}>
+              {Object.entries(alignmentLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
+            <input type="checkbox" checked={removeHoles} onChange={(e) => setRemoveHoles(e.target.checked)} />
+            <span>抠内部空洞</span>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--muted)]">容差</span>
+            <input
+              type="number"
+              min={0}
+              max={150}
+              value={tolerance}
+              onChange={(e) => setTolerance(Number(e.target.value))}
+              className="w-16 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            />
+          </label>
+
+          <Button
+            variant={dirty ? 'primary' : 'ghost'}
+            onClick={handleReprocess}
+            disabled={reprocess.isPending || !activeFrames.length}
+            className="px-3 py-1.5 text-xs"
+          >
+            {dirty && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+            {reprocess.isPending ? '合成中…' : dirty ? '重新合成 *' : '重新合成'}
+          </Button>
+
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {gifArt && (
+              <LinkButton
+                variant="mini"
+                href={fileUrl(run.run_id, gifArt.path, run.version, cacheBust)}
+                download
+              >
+                下载 GIF
+              </LinkButton>
+            )}
+            {webpArt && (
+              <LinkButton
+                variant="mini"
+                href={fileUrl(run.run_id, webpArt.path, run.version, cacheBust)}
+                download
+              >
+                下载 WebP
+              </LinkButton>
+            )}
+            {gifAbsPath && (
+              <Button variant="mini" onClick={() => copyToClipboard(gifAbsPath, '已复制 GIF 绝对路径')}>
+                复制 GIF 路径
+              </Button>
+            )}
+          </div>
+        </fieldset>
       </div>
 
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--panel-2)] p-4">
+      <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 shadow-[var(--shadow-sm)]">
         <div
           onClick={handleOpenStageViewer}
-          className={`flex h-[320px] w-full max-w-[520px] cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] p-4 ${bg}`}
+          className={`flex h-[200px] w-full max-w-[560px] cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] p-4 sm:h-[340px] ${bg}`}
         >
           {stageSrc ? (
             <img
@@ -339,22 +345,35 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => stepFrame(-1)} className="px-2.5 py-1 text-xs" title="上一帧 (←)">
-            ◀ 上一帧
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => stepFrame(-1)}
+            className="h-8 px-2.5 py-1 text-xs"
+            title="上一帧 (←)"
+            aria-label="上一帧"
+          >
+            <SkipBack className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="primary"
             onClick={() => setPlaying((p) => !p)}
-            className="min-w-[84px] px-3 py-1 text-xs"
+            className="h-8 min-w-[92px] px-3.5 py-1 text-xs"
             title="播放 / 暂停 (Space)"
           >
-            {playing ? '⏸ 暂停' : '▶ 播放'}
+            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {playing ? '暂停' : '播放'}
           </Button>
-          <Button variant="ghost" onClick={() => stepFrame(1)} className="px-2.5 py-1 text-xs" title="下一帧 (→)">
-            下一帧 ▶
+          <Button
+            variant="ghost"
+            onClick={() => stepFrame(1)}
+            className="h-8 px-2.5 py-1 text-xs"
+            title="下一帧 (→)"
+            aria-label="下一帧"
+          >
+            <SkipForward className="h-3.5 w-3.5" />
           </Button>
-          <span className="ml-2 text-xs tabular-nums text-[var(--muted)]">
+          <span className="ml-2 text-[12px] tabular-nums text-[var(--muted)]">
             有效帧 {activeFrames.length} / {frames.length}
             {!useNativeAnim && currentFrame ? ` · 当前 #${(currentFrame.frame_index ?? 0) + 1}` : ''}
             {useNativeAnim ? ' · 合成预览' : ''}
@@ -362,10 +381,18 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between text-xs text-[var(--muted)]">
-          <span>帧序列（点击定位，右上角 × / + 剔除或恢复帧）</span>
-          <span>快捷键：← / → 步进，Space 播放/暂停</span>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+          <span>帧序列 · 横向滚动查看</span>
+          <div className="flex items-center gap-2">
+            {!canExclude && <output className="font-medium text-amber-700">至少保留 1 帧</output>}
+            {disabledFrames.length > 0 && (
+              <Button variant="mini" disabled={reprocess.isPending} onClick={() => setDisabledFrames([])}>
+                恢复全部帧
+              </Button>
+            )}
+            <span className="hidden md:inline">← / → 步进 · Space 播放/暂停</span>
+          </div>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2">
           {frames.map((art, idx) => {
@@ -376,40 +403,42 @@ export function GifStudio({ run }: { run: RunManifestDetail }) {
               <div
                 key={art.id}
                 onClick={() => !isDisabled && handleSeekFrame(art)}
-                className={`relative flex w-24 flex-none flex-col overflow-hidden rounded-lg border transition ${
+                className={`relative flex w-24 flex-none flex-col overflow-hidden rounded-xl border bg-[var(--panel)] transition ${
                   isDisabled
-                    ? 'border-dashed border-red-500/40 opacity-45'
+                    ? 'border-dashed border-red-300 opacity-50'
                     : isCurrent
-                      ? 'border-[var(--accent)] ring-2 ring-indigo-500/40 cursor-pointer'
-                      : 'border-[var(--border)] hover:border-slate-500 cursor-pointer'
+                      ? 'cursor-pointer border-[var(--accent)] ring-2 ring-[var(--accent)]/25'
+                      : 'cursor-pointer border-[var(--border)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 <button
                   type="button"
-                  title={isDisabled ? '恢复此帧' : '剔除此帧'}
+                  disabled={reprocess.isPending || (!isDisabled && !canExclude)}
+                  title={isDisabled ? '恢复此帧' : !canExclude ? '至少保留 1 帧' : '剔除此帧'}
+                  aria-label={isDisabled ? '恢复此帧' : '剔除此帧'}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleFrameDisabled(fIdx);
                   }}
-                  className={`absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                  className={`absolute top-1 right-1 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border text-[11px] font-bold shadow-sm backdrop-blur-sm transition-colors disabled:opacity-40 ${
                     isDisabled
-                      ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-200 hover:bg-emerald-500/40'
-                      : 'border-red-400/50 bg-black/70 text-red-300 hover:bg-red-500/40'
+                      ? 'border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success)] hover:brightness-110'
+                      : 'border-[var(--danger-border)] bg-[var(--panel)]/90 text-[var(--danger)] hover:bg-[var(--danger-soft)]'
                   }`}
                 >
-                  {isDisabled ? '+' : '×'}
+                  {isDisabled ? <Plus className="h-3 w-3" /> : <X className="h-3 w-3" />}
                 </button>
                 <div className={`flex h-20 items-center justify-center p-1.5 ${bg}`}>
-                  <img
+                  <SmartImage
                     src={thumbUrl(run.run_id, art.path, 160, run.version, cacheBust)}
                     alt={art.label || `Frame ${fIdx + 1}`}
-                    loading="lazy"
+                    retryable={false}
                     className={`max-h-full max-w-full object-contain ${pixelated ? 'pixelated' : ''}`}
                   />
                 </div>
                 <div className="flex items-center justify-between bg-[var(--panel-2)] px-1.5 py-1 text-[10px] text-[var(--muted)]">
                   <span className={isDisabled ? 'line-through' : ''}>#{fIdx + 1}</span>
-                  <span>
+                  <span className="tabular-nums">
                     {art.width}×{art.height}
                   </span>
                 </div>

@@ -173,8 +173,8 @@ def test_style_engine_does_not_restrict_custom_directions_and_isolates_states():
     for j in jobs:
         by_role.setdefault(j.role, []).append(j)
 
-    # Style explore defaults to 2K for fast iteration
-    assert all(j.image_size_override == "2K" for j in by_role["style_explore"])
+    # Style explore defaults to 4K for uncompromising first-shot visual quality
+    assert all(j.image_size_override == "4K" for j in by_role["style_explore"])
     # Custom variants must NEVER inject hardcoded #F5F5F7 / Apple Native Craft light-mode overrides
     for j in jobs:
         assert "#F5F5F7" not in j.prompt

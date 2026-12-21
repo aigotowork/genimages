@@ -1,12 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
 import { ModeBadge } from '@/entities/artifact/ModeBadge';
 import { isTransparentMode } from '@/entities/artifact/model';
 import { useViewerStore } from '@/features/gallery-viewer/viewerStore';
@@ -16,12 +7,27 @@ import type { CanvasNode, CanvasViewport, StudioTask, ViewerSlide } from '@/shar
 import { useKeyScope } from '@/shared/hooks/useKeyScope';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
+import { Button } from '@/shared/ui/Button';
+import { Menu } from '@/shared/ui/Menu';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, HelpCircle, Info, Layers, Loader2, Maximize2, Minus, Plus, Star } from 'lucide-react';
+import {
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { CanvasComposer } from './CanvasComposer';
 import { CanvasNodeCard, isPackNode } from './CanvasNodeCard';
 import { PackSubCanvasModal } from './PackSubCanvasModal';
 import { useCanvasStore } from './canvasStore';
 
-const MIN_ZOOM = 0.2;
+import { computeCanvasPinchViewport } from '@/shared/gestures/canvasPinch';
+import { fitWorkspace, frameBounds } from './geometry';
+const MIN_ZOOM = 0.01;
 const MAX_ZOOM = 2.2;
 const TASK_CARD_W = 240;
 const TASK_CARD_H = 150;
@@ -59,16 +65,27 @@ function bezierPath(x1: number, y1: number, x2: number, y2: number): { d: string
   };
 }
 
+type CanvasPointerMap = Map<number, { x: number; y: number }>;
+
 type DragMode =
   | {
       kind: 'pan';
+      pointerId: number;
       startClientX: number;
       startClientY: number;
       origX: number;
       origY: number;
+      fromPinch?: boolean;
+    }
+  | {
+      kind: 'pinch';
+      startMid: { x: number; y: number };
+      startDist: number;
+      startViewport: CanvasViewport;
     }
   | {
       kind: 'marquee';
+      pointerId: number;
       startLocalX: number;
       startLocalY: number;
       curLocalX: number;
@@ -76,20 +93,24 @@ type DragMode =
     }
   | {
       kind: 'nodes';
+      pointerId: number;
       ids: string[];
       startClientX: number;
       startClientY: number;
       initialPositions: Record<string, { x: number; y: number }>;
       moved: boolean;
+      pointerType: string;
     }
   | {
       kind: 'task';
+      pointerId: number;
       taskId: string;
       startClientX: number;
       startClientY: number;
       origX: number;
       origY: number;
       moved: boolean;
+      pointerType: string;
     };
 
 export function CanvasStudio({ active }: { active: boolean }) {
@@ -116,16 +137,21 @@ export function CanvasStudio({ active }: { active: boolean }) {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragMode | null>(null);
+  const activePointersRef = useRef<CanvasPointerMap>(new Map());
   const saveLayoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
   const pendingViewportRef = useRef<CanvasViewport | null>(null);
-  const initializedScopeRef = useRef<string | null>(null);
+  const fitMode = useRef(true);
+  const [safeArea, setSafeArea] = useState({ top: 0, bottom: 0 });
+  const [hoverId, setHoverId] = useState<string | null>(null);
 
   const [viewport, setViewport] = useState<CanvasViewport>({ x: 0, y: 0, zoom: 1 });
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
 
   const [posOverrides, setPosOverrides] = useState<Record<string, { x: number; y: number }>>({});
+  const posOverridesRef = useRef(posOverrides);
+  posOverridesRef.current = posOverrides;
   const [activeTasks, setActiveTasks] = useState<StudioTask[]>([]);
   const [taskPosOverrides, setTaskPosOverrides] = useState<Record<string, { x: number; y: number }>>({});
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -143,36 +169,35 @@ export function CanvasStudio({ active }: { active: boolean }) {
       return ov ? { ...n, x: ov.x, y: ov.y } : n;
     });
   }, [rawNodes, posOverrides]);
+  const positionedNodesRef = useRef(positionedNodes);
+  positionedNodesRef.current = positionedNodes;
 
   const nodeMap = useMemo(() => new Map(positionedNodes.map((n) => [n.id, n])), [positionedNodes]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
-  const flushLayoutSave = useCallback(
-    (targetScope: string) => {
-      if (saveLayoutTimerRef.current) {
-        clearTimeout(saveLayoutTimerRef.current);
-      }
-      saveLayoutTimerRef.current = setTimeout(() => {
-        const positions = { ...pendingPositionsRef.current };
-        const vp = pendingViewportRef.current;
-        pendingPositionsRef.current = {};
-        pendingViewportRef.current = null;
-        const hasPos = Object.keys(positions).length > 0;
-        if (!hasPos && !vp) return;
-        void apiFetch('/api/canvas/layout', {
-          method: 'POST',
-          body: JSON.stringify({
-            scope: targetScope,
-            ...(hasPos ? { positions } : {}),
-            ...(vp ? { viewport: vp } : {}),
-          }),
-        }).catch(() => {
-          // Silent fallback for transient layout save failures
-        });
-      }, 320);
-    },
-    [],
-  );
+  const flushLayoutSave = useCallback((targetScope: string) => {
+    if (saveLayoutTimerRef.current) {
+      clearTimeout(saveLayoutTimerRef.current);
+    }
+    saveLayoutTimerRef.current = setTimeout(() => {
+      const positions = { ...pendingPositionsRef.current };
+      const vp = pendingViewportRef.current;
+      pendingPositionsRef.current = {};
+      pendingViewportRef.current = null;
+      const hasPos = Object.keys(positions).length > 0;
+      if (!hasPos && !vp) return;
+      void apiFetch('/api/canvas/layout', {
+        method: 'POST',
+        body: JSON.stringify({
+          scope: targetScope,
+          ...(hasPos ? { positions } : {}),
+          ...(vp ? { viewport: vp } : {}),
+        }),
+      }).catch(() => {
+        // Silent fallback for transient layout save failures
+      });
+    }, 320);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -181,49 +206,30 @@ export function CanvasStudio({ active }: { active: boolean }) {
   }, []);
 
   const fitView = useCallback(
-    (nodesToFit?: CanvasNode[], persist = false) => {
+    (nodesToFit?: CanvasNode[], persist = false, minZoom = 0) => {
       const stage = stageRef.current;
-      const list = nodesToFit ?? positionedNodes;
+      const list = nodesToFit ?? positionedNodesRef.current;
       if (!stage) return;
       const rect = stage.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      if (!list.length) {
-        const next = { x: 0, y: 0, zoom: 1 };
-        setViewport(next);
-        if (persist) {
-          pendingViewportRef.current = next;
-          flushLayoutSave(scope);
-        }
-        return;
-      }
-      let minX = Number.POSITIVE_INFINITY;
-      let minY = Number.POSITIVE_INFINITY;
-      let maxX = Number.NEGATIVE_INFINITY;
-      let maxY = Number.NEGATIVE_INFINITY;
-      for (const n of list) {
-        minX = Math.min(minX, n.x);
-        minY = Math.min(minY, n.y);
-        maxX = Math.max(maxX, n.x + n.width);
-        maxY = Math.max(maxY, n.y + n.height);
-      }
-      const padTop = 72;
-      const padBottom = 170;
-      const padX = 72;
-      const contentW = Math.max(1, maxX - minX);
-      const contentH = Math.max(1, maxY - minY);
-      const availW = Math.max(120, rect.width - padX * 2);
-      const availH = Math.max(120, rect.height - padTop - padBottom);
-      const zoom = clampZoom(Math.min(1.05, availW / contentW, availH / contentH));
-      const x = Math.round(padX + (availW - contentW * zoom) / 2 - minX * zoom);
-      const y = Math.round(padTop + (availH - contentH * zoom) / 2 - minY * zoom);
-      const next = { x, y, zoom };
+      const composer = stage.querySelector('[data-composer]')?.getBoundingClientRect();
+      const hud = stage.querySelector('[data-hud]')?.getBoundingClientRect();
+      if (!composer || !hud) return;
+      const next = fitWorkspace(
+        list,
+        rect.width,
+        hud.bottom - rect.top + 14,
+        composer.top - rect.top - 16,
+        minZoom,
+      );
+      fitMode.current = true;
       setViewport(next);
       if (persist) {
         pendingViewportRef.current = next;
         flushLayoutSave(scope);
       }
     },
-    [positionedNodes, scope, flushLayoutSave],
+    [scope, flushLayoutSave],
   );
 
   // Sync active tasks & viewport when graph data loads
@@ -243,21 +249,40 @@ export function CanvasStudio({ active }: { active: boolean }) {
     });
   }, [data]);
 
-  useEffect(() => {
-    if (!active || !data) return;
-    if (initializedScopeRef.current === data.scope) return;
-    initializedScopeRef.current = data.scope;
+  const lastFilters = useRef(filters);
+  useLayoutEffect(() => {
+    if (lastFilters.current === filters) return;
+    lastFilters.current = filters;
+    fitMode.current = true;
     setPosOverrides({});
-    if (data.viewport) {
-      setViewport({
-        x: data.viewport.x,
-        y: data.viewport.y,
-        zoom: clampZoom(data.viewport.zoom || 1),
-      });
-    } else {
-      requestAnimationFrame(() => fitView(data.nodes, false));
-    }
-  }, [active, data, fitView]);
+  }, [filters]);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !data) return;
+    let width = stage.clientWidth;
+    const resize = () => {
+      const hud = stage.querySelector<HTMLElement>('[data-hud]');
+      const composer = stage.querySelector<HTMLElement>('[data-composer]');
+      if (hud && composer) {
+        const nextTop = hud.offsetTop + hud.offsetHeight + 4;
+        const nextBottom = composer.offsetTop - 4;
+        setSafeArea((prev) =>
+          prev.top === nextTop && prev.bottom === nextBottom ? prev : { top: nextTop, bottom: nextBottom },
+        );
+      }
+      // First paint on narrow stages keeps a readable zoom instead of shrinking the board to dots.
+      if (fitMode.current || width !== stage.clientWidth) {
+        fitView(undefined, false, stage.clientWidth < 640 ? 0.2 : 0);
+      }
+      width = stage.clientWidth;
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(stage);
+    for (const el of stage.querySelectorAll('[data-composer],[data-hud]')) observer.observe(el);
+    return () => observer.disconnect();
+  }, [data, fitView]);
 
   // Poll /api/tasks every 3.5s while activeTasks exist
   useEffect(() => {
@@ -314,6 +339,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
     const stage = stageRef.current;
     if (!stage || !active) return;
     const onWheel = (e: WheelEvent) => {
+      if ((e.target as Element).closest('[data-composer]')) return;
       e.preventDefault();
       const rect = stage.getBoundingClientRect();
       const mx = e.clientX - rect.left;
@@ -329,6 +355,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
         x: mx - worldX * nextZoom,
         y: my - worldY * nextZoom,
       };
+      fitMode.current = false;
       setViewport(next);
       pendingViewportRef.current = next;
       flushLayoutSave(scope);
@@ -356,6 +383,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
         x: cx - worldX * nextZoom,
         y: cy - worldY * nextZoom,
       };
+      fitMode.current = false;
       setViewport(next);
       pendingViewportRef.current = next;
       flushLayoutSave(scope);
@@ -380,6 +408,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
       x: cx - worldX,
       y: cy - worldY,
     };
+    fitMode.current = false;
     setViewport(next);
     pendingViewportRef.current = next;
     flushLayoutSave(scope);
@@ -387,6 +416,9 @@ export function CanvasStudio({ active }: { active: boolean }) {
 
   const handleResetLayout = useCallback(async () => {
     try {
+      if (saveLayoutTimerRef.current) clearTimeout(saveLayoutTimerRef.current);
+      pendingPositionsRef.current = {};
+      pendingViewportRef.current = null;
       await apiFetch('/api/canvas/layout', {
         method: 'POST',
         body: JSON.stringify({ scope, reset: true }),
@@ -404,7 +436,9 @@ export function CanvasStudio({ active }: { active: boolean }) {
 
   const openCanvasGallery = useCallback(
     (targetNodeId: string) => {
-      const galleryNodes = positionedNodes.filter((n) => !isPackNode(n) && Boolean(n.path));
+      const galleryNodes = positionedNodes.filter(
+        (n): n is CanvasNode & { path: string } => !isPackNode(n) && Boolean(n.path),
+      );
       if (!galleryNodes.length) return;
       const idx = Math.max(
         0,
@@ -412,10 +446,10 @@ export function CanvasStudio({ active }: { active: boolean }) {
       );
       const slides: ViewerSlide[] = galleryNodes.map((n) => {
         const isAnim = n.kind === 'animation_gif' || n.kind === 'animation_webp';
-        const src = fileUrl(n.run_id, n.path!, n.version || '', cacheBust);
+        const src = fileUrl(n.run_id, n.path, n.version || '', cacheBust);
         return {
           src,
-          thumbSrc: isAnim ? src : thumbUrl(n.run_id, n.path!, 220, n.version || '', cacheBust),
+          thumbSrc: isAnim ? src : thumbUrl(n.run_id, n.path, 220, n.version || '', cacheBust),
           title: n.title,
           runId: n.run_id,
           runTitle: n.run_title || n.title,
@@ -426,9 +460,13 @@ export function CanvasStudio({ active }: { active: boolean }) {
           reviewStatus: n.review_status,
           isTransparent: isTransparentMode(n.mode, n.kind),
           kind: n.kind,
+          nodeId: n.id,
+          group: n.group,
+          relPath: n.path,
+          version: n.version,
         };
       });
-      openViewer(slides, idx);
+      openViewer(slides, idx, { source: 'canvas' });
     },
     [positionedNodes, cacheBust, openViewer],
   );
@@ -449,10 +487,49 @@ export function CanvasStudio({ active }: { active: boolean }) {
     [scope, qc, showToast],
   );
 
+  const beginCanvasPinch = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const prev = dragRef.current;
+    if (prev?.kind === 'nodes' && prev.moved) {
+      let flushed = false;
+      for (const id of prev.ids) {
+        const ov = posOverridesRef.current[id];
+        if (ov) {
+          pendingPositionsRef.current[id] = { x: ov.x, y: ov.y };
+          flushed = true;
+        }
+      }
+      if (flushed) flushLayoutSave(scope);
+    }
+    const rect = stage.getBoundingClientRect();
+    const startMid = {
+      x: (pts[0].x + pts[1].x) / 2 - rect.left,
+      y: (pts[0].y + pts[1].y) / 2 - rect.top,
+    };
+    const startDist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    dragRef.current = {
+      kind: 'pinch',
+      startMid,
+      startDist,
+      startViewport: { ...viewportRef.current },
+    };
+    setDraggingNodeIdSet(new Set());
+    setMarquee(null);
+    setIsPanning(true);
+  }, [scope, flushLayoutSave]);
+
   const handleNodePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, node: CanvasNode) => {
-      if (e.button !== 0) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.stopPropagation();
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2) {
+        beginCanvasPinch();
+        return;
+      }
       const curSelected = useCanvasStore.getState().selectedIds;
       let nextDragIds: string[];
       if (e.shiftKey) {
@@ -476,45 +553,57 @@ export function CanvasStudio({ active }: { active: boolean }) {
       }
       dragRef.current = {
         kind: 'nodes',
+        pointerId: e.pointerId,
         ids: nextDragIds,
         startClientX: e.clientX,
         startClientY: e.clientY,
         initialPositions,
         moved: false,
+        pointerType: e.pointerType,
       };
       setDraggingNodeIdSet(new Set(nextDragIds));
     },
-    [nodeMap, setSelectedIds, toggleSelectId],
+    [nodeMap, setSelectedIds, toggleSelectId, beginCanvasPinch],
   );
 
-  const handleStagePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    const stage = stageRef.current;
-    if (!stage) return;
-    if (e.shiftKey) {
-      const rect = stage.getBoundingClientRect();
-      const lx = e.clientX - rect.left;
-      const ly = e.clientY - rect.top;
+  const handleStagePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const stage = stageRef.current;
+      if (!stage) return;
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2) {
+        beginCanvasPinch();
+        return;
+      }
+      if (e.shiftKey) {
+        const rect = stage.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        dragRef.current = {
+          kind: 'marquee',
+          pointerId: e.pointerId,
+          startLocalX: lx,
+          startLocalY: ly,
+          curLocalX: lx,
+          curLocalY: ly,
+        };
+        setMarquee({ x: lx, y: ly, w: 0, h: 0 });
+        return;
+      }
+      const cur = viewportRef.current;
       dragRef.current = {
-        kind: 'marquee',
-        startLocalX: lx,
-        startLocalY: ly,
-        curLocalX: lx,
-        curLocalY: ly,
+        kind: 'pan',
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: cur.x,
+        origY: cur.y,
       };
-      setMarquee({ x: lx, y: ly, w: 0, h: 0 });
-      return;
-    }
-    const cur = viewportRef.current;
-    dragRef.current = {
-      kind: 'pan',
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      origX: cur.x,
-      origY: cur.y,
-    };
-    setIsPanning(true);
-  }, []);
+      setIsPanning(true);
+    },
+    [beginCanvasPinch],
+  );
 
   const getTaskPos = useCallback(
     (task: StudioTask, idx: number): { x: number; y: number } => {
@@ -534,29 +623,64 @@ export function CanvasStudio({ active }: { active: boolean }) {
 
   const handleTaskPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, task: StudioTask, pos: { x: number; y: number }) => {
-      if (e.button !== 0) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.stopPropagation();
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2) {
+        beginCanvasPinch();
+        return;
+      }
       dragRef.current = {
         kind: 'task',
+        pointerId: e.pointerId,
         taskId: task.task_id,
         startClientX: e.clientX,
         startClientY: e.clientY,
         origX: pos.x,
         origY: pos.y,
         moved: false,
+        pointerType: e.pointerType,
       };
     },
-    [],
+    [beginCanvasPinch],
   );
 
-  // Global pointermove / pointerup for active drag operations
+  // Global pointermove / pointerup / pointercancel for active drag & pinch operations
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
+      if (activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
       const d = dragRef.current;
       if (!d) return;
+      if (d.kind === 'pinch') {
+        const stage = stageRef.current;
+        const pts = Array.from(activePointersRef.current.values());
+        if (!stage || pts.length < 2) return;
+        const rect = stage.getBoundingClientRect();
+        const curMid = {
+          x: (pts[0].x + pts[1].x) / 2 - rect.left,
+          y: (pts[0].y + pts[1].y) / 2 - rect.top,
+        };
+        const curDist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const next = computeCanvasPinchViewport(
+          d.startViewport,
+          d.startMid,
+          d.startDist,
+          curMid,
+          curDist,
+          MIN_ZOOM,
+          MAX_ZOOM,
+        );
+        fitMode.current = false;
+        setViewport(next);
+        return;
+      }
+      if (d.pointerId !== e.pointerId) return;
       if (d.kind === 'pan') {
         const dx = e.clientX - d.startClientX;
         const dy = e.clientY - d.startClientY;
+        fitMode.current = false;
         setViewport((prev) => ({ ...prev, x: d.origX + dx, y: d.origY + dy }));
         return;
       }
@@ -574,10 +698,14 @@ export function CanvasStudio({ active }: { active: boolean }) {
         return;
       }
       if (d.kind === 'nodes') {
+        const slop = d.pointerType === 'touch' ? 8 : 2;
+        const screenDist = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY);
+        if (!d.moved && screenDist < slop) return;
+        d.moved = true;
         const zoom = viewportRef.current.zoom || 1;
         const dx = (e.clientX - d.startClientX) / zoom;
         const dy = (e.clientY - d.startClientY) / zoom;
-        if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) d.moved = true;
+        fitMode.current = false;
         setPosOverrides((prev) => {
           const next = { ...prev };
           for (const id of d.ids) {
@@ -589,10 +717,13 @@ export function CanvasStudio({ active }: { active: boolean }) {
         return;
       }
       if (d.kind === 'task') {
+        const slop = d.pointerType === 'touch' ? 8 : 2;
+        const screenDist = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY);
+        if (!d.moved && screenDist < slop) return;
+        d.moved = true;
         const zoom = viewportRef.current.zoom || 1;
         const dx = (e.clientX - d.startClientX) / zoom;
         const dy = (e.clientY - d.startClientY) / zoom;
-        if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) d.moved = true;
         setTaskPosOverrides((prev) => ({
           ...prev,
           [d.taskId]: { x: Math.round(d.origX + dx), y: Math.round(d.origY + dy) },
@@ -600,15 +731,52 @@ export function CanvasStudio({ active }: { active: boolean }) {
       }
     };
 
-    const onPointerUp = (e: PointerEvent) => {
+    const finishPointer = (e: PointerEvent, cancelled: boolean) => {
+      activePointersRef.current.delete(e.pointerId);
       const d = dragRef.current;
       if (!d) return;
+
+      if (d.kind === 'pinch') {
+        if (!cancelled && activePointersRef.current.size >= 2) {
+          beginCanvasPinch();
+          return;
+        }
+        if (!cancelled && activePointersRef.current.size === 1) {
+          const [remainingId, remaining] = Array.from(activePointersRef.current.entries())[0];
+          const cur = viewportRef.current;
+          dragRef.current = {
+            kind: 'pan',
+            pointerId: remainingId,
+            startClientX: remaining.x,
+            startClientY: remaining.y,
+            origX: cur.x,
+            origY: cur.y,
+            fromPinch: true,
+          };
+          return;
+        }
+        if (activePointersRef.current.size > 0) return;
+        dragRef.current = null;
+        setIsPanning(false);
+        pendingViewportRef.current = viewportRef.current;
+        flushLayoutSave(scope);
+        return;
+      }
+
+      if (d.pointerId !== e.pointerId) return;
       dragRef.current = null;
+
+      if (cancelled) {
+        setIsPanning(false);
+        setMarquee(null);
+        setDraggingNodeIdSet(new Set());
+        return;
+      }
 
       if (d.kind === 'pan') {
         setIsPanning(false);
         const moved = Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) > 3;
-        if (moved) {
+        if (moved || d.fromPinch) {
           pendingViewportRef.current = viewportRef.current;
           flushLayoutSave(scope);
         } else {
@@ -628,7 +796,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
         const wy1 = (minScreenY - vp.y) / vp.zoom;
         const wx2 = (maxScreenX - vp.x) / vp.zoom;
         const wy2 = (maxScreenY - vp.y) / vp.zoom;
-        const matched = positionedNodes
+        const matched = positionedNodesRef.current
           .filter((n) => n.x + n.width >= wx1 && n.x <= wx2 && n.y + n.height >= wy1 && n.y <= wy2)
           .map((n) => n.id);
         setSelectedIds(matched);
@@ -668,13 +836,18 @@ export function CanvasStudio({ active }: { active: boolean }) {
       }
     };
 
+    const onPointerUp = (e: PointerEvent) => finishPointer(e, false);
+    const onPointerCancel = (e: PointerEvent) => finishPointer(e, true);
+
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
     };
-  }, [scope, positionedNodes, flushLayoutSave, clearSelection, setSelectedIds]);
+  }, [scope, beginCanvasPinch, flushLayoutSave, clearSelection, setSelectedIds]);
 
   // Keyboard shortcuts
   useKeyScope('canvas', active && !detailRunId && !compareRunIds && !openPackId, (e) => {
@@ -695,6 +868,11 @@ export function CanvasStudio({ active }: { active: boolean }) {
       }
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      const openMenu = stageRef.current?.querySelector<HTMLDetailsElement>('details[data-menu][open]');
+      if (openMenu) {
+        openMenu.open = false;
+        return;
+      }
       clearSelection();
     }
   });
@@ -719,25 +897,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
       count: number;
     }> = [];
     for (const [name, list] of buckets.entries()) {
-      let minX = Number.POSITIVE_INFINITY;
-      let minY = Number.POSITIVE_INFINITY;
-      let maxX = Number.NEGATIVE_INFINITY;
-      let maxY = Number.NEGATIVE_INFINITY;
-      for (const n of list) {
-        minX = Math.min(minX, n.x);
-        minY = Math.min(minY, n.y);
-        maxX = Math.max(maxX, n.x + n.width);
-        maxY = Math.max(maxY, n.y + n.height);
-      }
-      frames.push({
-        name,
-        color: colorMap.get(name) || '#6366f1',
-        x: minX - 28,
-        y: minY - 46,
-        w: maxX - minX + 56,
-        h: maxY - minY + 72,
-        count: list.length,
-      });
+      frames.push({ name, color: colorMap.get(name) || '#6366f1', ...frameBounds(list), count: list.length });
     }
     return frames;
   }, [positionedNodes, groupFramesMeta]);
@@ -761,7 +921,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
   );
 
   const openPack = useMemo(
-    () => (openPackId ? positionedNodes.find((n) => n.id === openPackId) ?? null : null),
+    () => (openPackId ? (positionedNodes.find((n) => n.id === openPackId) ?? null) : null),
     [openPackId, positionedNodes],
   );
 
@@ -775,6 +935,23 @@ export function CanvasStudio({ active }: { active: boolean }) {
     };
   }, [viewport]);
 
+  const actionNode = nodeMap.get(hoverId ?? selectedIds.at(-1) ?? '');
+  const actionBarW = 236;
+  const actionBarH = 40;
+  const stageW = stageRef.current?.clientWidth ?? 1200;
+  const actNodeLeft = viewport.x + (actionNode?.x ?? 0) * viewport.zoom;
+  const actNodeRight = viewport.x + ((actionNode?.x ?? 0) + (actionNode?.width ?? 0)) * viewport.zoom;
+  const nodeTop = viewport.y + (actionNode?.y ?? 0) * viewport.zoom;
+  const nodeBottom = nodeTop + (actionNode?.height ?? 0) * viewport.zoom;
+  const actionBarLeft = Math.max(
+    8,
+    Math.min(stageW - actionBarW - 8, Math.round((actNodeLeft + actNodeRight) / 2 - actionBarW / 2)),
+  );
+  const preferredBarTop =
+    nodeTop - actionBarH - 6 >= safeArea.top ? nodeTop - actionBarH - 6 : nodeBottom + 6;
+  const actionBarTop = Math.max(safeArea.top, Math.min(preferredBarTop, safeArea.bottom - actionBarH));
+  const barBtn =
+    'flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[12px] font-medium whitespace-nowrap text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]';
   const activeGroup = filters.group;
   const dotSize = Math.max(12, 24 * viewport.zoom);
 
@@ -783,100 +960,150 @@ export function CanvasStudio({ active }: { active: boolean }) {
   return (
     <div
       ref={stageRef}
+      onPointerLeave={() => setHoverId(null)}
+      onPointerMove={(e) => {
+        if (!(e.target as Element).closest('[data-node-id],[data-node-actions]')) setHoverId(null);
+      }}
       onPointerDown={handleStagePointerDown}
       style={{
         backgroundSize: `${dotSize}px ${dotSize}px`,
         backgroundPosition: `${viewport.x}px ${viewport.y}px`,
       }}
-      className={`canvas-dots relative h-full w-full overflow-hidden bg-[var(--bg)] select-none ${
-        viewport.zoom < 0.55 ? 'canvas-zoom-low' : ''
+      className={`canvas-dots relative h-full w-full touch-none overscroll-none overflow-hidden bg-[var(--bg)] select-none ${
+        viewport.zoom < 0.85 ? 'canvas-zoom-low' : ''
       } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
     >
-      {/* Top-left hint + active tasks pill */}
-      <div
-        onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto absolute left-3.5 top-3.5 z-30 flex flex-wrap items-center gap-2"
-      >
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--panel)]/88 px-2.5 py-1.5 text-[11px] text-[var(--muted)] backdrop-blur-md">
-          滚轮缩放 · 拖拽平移 · Shift 框选 · 双击预览/进入子画布
-        </div>
-        {activeTasks.length > 0 && (
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/45 bg-indigo-500/20 px-2.5 py-1.5 text-[11px] font-medium text-indigo-100 backdrop-blur-md">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" />
+      {/* Active generation tasks pill (kept clear of the HUD on narrow screens) */}
+      {activeTasks.length > 0 && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="pointer-events-auto absolute left-3 top-3.5 z-30 max-md:top-16"
+        >
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--panel)]/95 px-3 py-1.5 text-[12px] font-medium text-[var(--accent)] shadow-[var(--shadow-md)] backdrop-blur-md">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-50" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent)]" />
+            </span>
             <span>{activeTasks.length} 个生成任务进行中</span>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Top-right HUD */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto absolute right-3.5 top-3.5 z-30 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)]/90 p-1 shadow-lg backdrop-blur-md"
+        data-hud
+        className="pointer-events-auto absolute top-3.5 right-3.5 z-30 flex items-center gap-0.5 rounded-xl border border-[var(--border)] bg-[var(--panel)]/95 p-1 shadow-[var(--shadow-md)] backdrop-blur-md"
       >
         <button
           type="button"
           title="缩小"
+          aria-label="缩小"
           onClick={() => zoomBy(0.84)}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-sm text-[var(--text)] transition hover:bg-white/8"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
         >
-          −
+          <Minus className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           title="重置为 100% (0)"
           onClick={resetZoom100}
-          className="min-w-[50px] cursor-pointer rounded-lg px-1.5 py-1 text-center text-[12px] font-medium text-[var(--text)] transition hover:bg-white/8"
+          className="h-8 min-w-[50px] cursor-pointer rounded-lg px-1.5 text-center text-[12px] font-semibold tabular-nums text-[var(--text)] transition-colors hover:bg-[var(--panel-3)]"
         >
           {Math.round(viewport.zoom * 100)}%
         </button>
         <button
           type="button"
           title="放大"
+          aria-label="放大"
           onClick={() => zoomBy(1.19)}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-sm text-[var(--text)] transition hover:bg-white/8"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
         >
-          +
+          <Plus className="h-3.5 w-3.5" />
         </button>
-        <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
+        <div className="mx-1 h-4 w-px bg-[var(--border)]" />
         <button
           type="button"
           title="适应画布 (F)"
+          aria-label="适应画布"
           onClick={() => fitView(undefined, true)}
-          className="cursor-pointer rounded-lg px-2 py-1 text-[12px] text-[var(--text)] transition hover:bg-white/8"
+          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
         >
-          适应
+          <Maximize2 className="h-3.5 w-3.5 sm:hidden" />
+          <span className="max-sm:hidden">适应</span>
         </button>
         <button
           type="button"
           title="重置节点坐标并自动整理"
+          aria-label="自动整理画布"
           onClick={() => void handleResetLayout()}
-          className="cursor-pointer rounded-lg px-2 py-1 text-[12px] text-[var(--text)] transition hover:bg-white/8"
+          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
         >
-          自动整理
+          <Layers className="h-3.5 w-3.5 sm:hidden" />
+          <span className="max-sm:hidden">自动整理</span>
         </button>
+        <div className="mx-1 hidden h-4 w-px bg-[var(--border)] md:block" />
+        <div className="hidden md:block">
+          <Menu
+            title="画布操作提示"
+            align="right"
+            widthClass="w-64"
+            triggerClassName="h-8 w-8 border-0 bg-transparent shadow-none"
+            trigger={<HelpCircle className="h-4 w-4" />}
+          >
+            <div className="space-y-1.5 p-1.5 text-[12px] text-[var(--text-2)]">
+              <div className="pb-1 text-[11px] font-semibold tracking-wider text-[var(--muted)]">
+                画布操作
+              </div>
+              {[
+                ['滚轮', '缩放画布'],
+                ['拖拽空白', '平移画布'],
+                ['Shift + 拖拽', '框选多个节点'],
+                ['双击节点', '看图 / 进入子画布'],
+                ['单击节点', '设为风格参考'],
+                ['空格', '打开选中节点'],
+                ['F / 0', '适应画布 / 重置 100%'],
+                ['Esc', '取消选择'],
+              ].map(([key, desc]) => (
+                <div key={key} className="flex items-center justify-between gap-3">
+                  <kbd className="rounded-md border border-[var(--border)] bg-[var(--panel-2)] px-1.5 py-0.5 font-sans text-[11px] text-[var(--text-2)]">
+                    {key}
+                  </kbd>
+                  <span className="text-right text-[var(--text-2)]">{desc}</span>
+                </div>
+              ))}
+            </div>
+          </Menu>
+        </div>
       </div>
 
       {/* Loading / Error / Empty states */}
       {isLoading && !data && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-[13px] text-[var(--muted)]">
+          <Loader2 className="h-4 w-4 animate-spin" />
           正在加载画布…
         </div>
       )}
       {isError && (
-        <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-red-300">
+        <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-[13px] text-[var(--danger)]">
+          <AlertCircle className="h-5 w-5" />
           <span>画布加载失败</span>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 py-1.5 text-xs text-[var(--text)]"
-          >
+          <Button variant="ghost" onClick={() => void refetch()} className="px-3 py-1.5 text-xs">
             重试
-          </button>
+          </Button>
         </div>
       )}
       {!isLoading && !isError && positionedNodes.length === 0 && activeTasks.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">
-          当前筛选下暂无画布节点，可在下方直接输入提示词生成
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
+          <div className="flex max-w-xs flex-col items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/92 px-6 py-5 text-center shadow-[var(--shadow-sm)]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--panel-3)] text-[var(--muted)]">
+              <Layers className="h-4 w-4" />
+            </span>
+            <span className="text-[13px] font-semibold text-[var(--text)]">当前筛选下暂无画布节点</span>
+            <span className="text-[12px] leading-relaxed text-[var(--muted)]">
+              在下方输入提示词，即可在画布中生成新的节点
+            </span>
+          </div>
         </div>
       )}
 
@@ -885,6 +1112,11 @@ export function CanvasStudio({ active }: { active: boolean }) {
         style={{
           transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`,
           transformOrigin: '0 0',
+        }}
+        onPointerOver={(e) => {
+          if (e.pointerType !== 'mouse') return;
+          const id = (e.target as Element).closest<HTMLElement>('[data-node-id]')?.dataset.nodeId;
+          if (id) setHoverId(id);
         }}
         className="absolute left-0 top-0"
       >
@@ -896,18 +1128,31 @@ export function CanvasStudio({ active }: { active: boolean }) {
               transform: `translate3d(${frame.x}px, ${frame.y}px, 0)`,
               width: frame.w,
               height: frame.h,
-              borderColor: `${frame.color}44`,
-              backgroundColor: `${frame.color}0d`,
+              borderColor: `${frame.color}66`,
+              backgroundColor: `${frame.color}0e`,
             }}
-            className="pointer-events-none absolute left-0 top-0 rounded-2xl border border-dashed"
+            className="pointer-events-none absolute top-0 left-0 rounded-2xl border border-dashed"
           >
-            <div className="cframe-head inline-flex items-center gap-1.5 px-3 py-2">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: frame.color }}
-              />
-              <span className="text-[12px] font-semibold text-[var(--text)]/90">{frame.name}</span>
-              <span className="text-[11px] text-[var(--muted)]">{frame.count}</span>
+            <div
+              className="cframe-head inline-flex items-center gap-1.5 px-3 py-2"
+              style={
+                viewport.zoom < 0.5
+                  ? {
+                      transform: `scale(${1 / viewport.zoom}) translateY(-65%)`,
+                      maxWidth: frame.w * viewport.zoom,
+                      padding: 0,
+                      whiteSpace: 'nowrap',
+                    }
+                  : undefined
+              }
+            >
+              <span className="truncate rounded-lg border border-[var(--border)] bg-[var(--panel)]/92 px-2 py-0.5 text-[12px] font-semibold text-[var(--text)] shadow-[var(--shadow-sm)] backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: frame.color }} />
+                  {frame.name}
+                  <span className="font-normal text-[var(--muted)]">{frame.count}</span>
+                </span>
+              </span>
             </div>
           </div>
         ))}
@@ -971,7 +1216,6 @@ export function CanvasStudio({ active }: { active: boolean }) {
             isDragging={draggingNodeIdSet.has(node.id)}
             onPointerDown={handleNodePointerDown}
             onDoubleClick={handleNodeDoubleClick}
-            onOpenGallery={openCanvasGallery}
             onOpenPack={setOpenPackId}
             onToggleRef={handleToggleRef}
             onOpenDetail={openDetail}
@@ -991,12 +1235,12 @@ export function CanvasStudio({ active }: { active: boolean }) {
                 width: TASK_CARD_W,
                 minHeight: TASK_CARD_H,
               }}
-              className="absolute left-0 top-0 z-20 flex cursor-grab flex-col justify-between rounded-xl border border-dashed border-indigo-400/70 bg-[var(--panel)]/95 p-3 shadow-[0_12px_32px_rgba(99,102,241,0.22)] active:cursor-grabbing"
+              className="absolute top-0 left-0 z-20 flex cursor-grab flex-col justify-between rounded-2xl border border-dashed border-[var(--accent-border)] bg-[var(--panel)]/95 p-3 shadow-[0_14px_36px_-12px_rgba(79,70,229,0.35)] active:cursor-grabbing"
             >
               <div className="flex items-center justify-between gap-2">
                 <ModeBadge mode={task.mode} />
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-200">
-                  <span className="h-1.5 w-1.5 animate-ping rounded-full bg-indigo-400" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent)]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
                   {task.status === 'queued' ? '排队中' : '生成中'}
                 </span>
               </div>
@@ -1011,6 +1255,45 @@ export function CanvasStudio({ active }: { active: boolean }) {
         })}
       </div>
 
+      {/* Screen-space node action bar: fixed pixel size regardless of canvas zoom (F-08) */}
+      {actionNode &&
+        !draggingNodeIdSet.size &&
+        !isPanning &&
+        nodeBottom > safeArea.top &&
+        nodeTop < safeArea.bottom && (
+          <div
+            data-node-actions
+            title={`${actionNode.group ? `${actionNode.group} · ` : ''}${actionNode.title}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{ left: actionBarLeft, top: actionBarTop, width: actionBarW, height: actionBarH }}
+            className="ui-pop absolute z-30 flex items-center gap-0.5 rounded-xl border border-[var(--border-strong)] bg-[var(--panel)]/97 p-1 shadow-[var(--shadow-lg)] backdrop-blur-md"
+          >
+            <button type="button" onClick={() => handleNodeDoubleClick(actionNode)} className={barBtn}>
+              {isPackNode(actionNode) ? (
+                <Layers className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+              {isPackNode(actionNode) ? '子画布' : '看图'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleRef(actionNode)}
+              className={`${barBtn} ${
+                selectedSet.has(actionNode.id)
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]'
+                  : ''
+              }`}
+            >
+              <Star className={`h-3.5 w-3.5 ${selectedSet.has(actionNode.id) ? 'fill-current' : ''}`} />
+              {selectedSet.has(actionNode.id) ? '取消参考' : '设为参考'}
+            </button>
+            <button type="button" onClick={() => openDetail(actionNode.run_id)} className={barBtn}>
+              <Info className="h-3.5 w-3.5" />
+              详情
+            </button>
+          </div>
+        )}
       {/* Shift+drag marquee box */}
       {marquee && (
         <div
@@ -1020,7 +1303,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
             width: marquee.w,
             height: marquee.h,
           }}
-          className="pointer-events-none absolute z-30 rounded border border-indigo-400 bg-indigo-500/15"
+          className="pointer-events-none absolute z-30 rounded-md border border-[var(--accent)] bg-[var(--accent)]/10"
         />
       )}
 
@@ -1031,9 +1314,7 @@ export function CanvasStudio({ active }: { active: boolean }) {
         activeGroup={activeGroup}
         viewportCenter={viewportCenter}
         onSubmitted={(task) => {
-          setActiveTasks((prev) =>
-            prev.some((t) => t.task_id === task.task_id) ? prev : [...prev, task],
-          );
+          setActiveTasks((prev) => (prev.some((t) => t.task_id === task.task_id) ? prev : [...prev, task]));
         }}
       />
 
