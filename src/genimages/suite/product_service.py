@@ -9,7 +9,13 @@ from typing import Any
 from ..catalog import StyleCatalogStore
 from ..contracts.collab import ActorRef, AgentProposal, CollabThread, DesignDecision
 from ..contracts.design_graph import ChangeSetOp, TypedRef, derive_design_links
-from ..contracts.domain_model import BusinessRule, DomainArchitecture, DomainEntity, UserJourney
+from ..contracts.domain_model import (
+    BusinessRule,
+    DomainArchitecture,
+    DomainEntity,
+    UserJourney,
+    export_typescript_contracts,
+)
 from ..contracts.feature_space import ExplorationTopic, FeatureSpace, FeatureSpec
 from ..contracts.feedback import FeedbackItem
 from ..contracts.iteration import Iteration
@@ -80,6 +86,38 @@ class ProductService:
             raise FileNotFoundError(f"未找到产品项目：{project_id}")
         return proj
 
+    def _load_design_tokens(self, project: ProductProject) -> dict[str, Any] | None:
+        if not project.visual_group:
+            return None
+        try:
+            bundle = self.design_store.load_bundle(project.visual_group)
+            if bundle.design_system is not None:
+                return bundle.design_system.tokens.to_dict()
+        except Exception:
+            return None
+        return None
+
+    def _load_visual_bindings(self, project: ProductProject) -> list[dict[str, Any]]:
+        if not project.visual_group:
+            return []
+        try:
+            bundle = self.design_store.load_bundle(project.visual_group)
+            out: list[dict[str, Any]] = []
+            for b in bundle.visual_contract.bindings:
+                if not b.regions:
+                    continue
+                out.append(
+                    {
+                        "binding_id": b.binding_id,
+                        "label": b.label or b.binding_id,
+                        "scene": (b.scope.scene if b.scope is not None else ""),
+                        "regions": [r.to_dict() for r in b.regions],
+                    }
+                )
+            return out
+        except Exception:
+            return []
+
     def hydrate(
         self,
         project: ProductProject,
@@ -88,7 +126,7 @@ class ProductService:
         iteration: str = "",
         sections: str | list[str] | set[str] | None = None,
     ) -> dict[str, Any]:
-        return build_hydrated_product_project(
+        payload = build_hydrated_product_project(
             project,
             wstore=self.wstore,
             design_store=self.design_store,
@@ -98,6 +136,111 @@ class ProductService:
             iteration=iteration,
             sections=sections,
         )
+
+        # V7: Re-evaluate lint with design_tokens when linked design system exists (LINT-019)
+        design_tokens = self._load_design_tokens(project)
+        if design_tokens is not None:
+            lint = lint_product_project(project, design_tokens=design_tokens)
+            if "lint" in payload:
+                payload["lint"] = lint
+            if isinstance(payload.get("stats"), dict):
+                payload["stats"]["lint_score"] = lint["score"]
+                payload["stats"]["lint_errors"] = lint["error_count"]
+                payload["stats"]["lint_warnings"] = lint["warning_count"]
+
+        # V7: Bidirectional effective_components & visual_contract.regions hydration on every screen node
+        flow = payload.get("flow")
+        if isinstance(flow, dict) and isinstance(flow.get("nodes"), list):
+            comps_by_id = {c.component_id: c for c in project.components}
+            visual_bindings = self._load_visual_bindings(project)
+            for hnode in flow["nodes"]:
+                if not isinstance(hnode, dict):
+                    continue
+                sid = str(hnode.get("screen_id") or "").strip().lower()
+                ux_scene_id = str(hnode.get("ux_scene_id") or "").strip().lower()
+                role = str(hnode.get("role") or "").strip().lower()
+
+                # 1. Merge project.components (used_by_screens / region_bindings) + node.bound_components
+                eff_comps: list[dict[str, Any]] = []
+                seen_cids: set[str] = set()
+                for comp in project.components:
+                    matches_screen = sid in [s.lower() for s in comp.used_by_screens]
+                    matches_region = any(rb.lower().startswith(f"{sid}#") for rb in comp.region_bindings)
+                    if (matches_screen or matches_region) and comp.component_id not in seen_cids:
+                        seen_cids.add(comp.component_id)
+                        eff_comps.append(comp.to_dict())
+                for bref in hnode.get("bound_components") or []:
+                    if not isinstance(bref, dict):
+                        continue
+                    cid = str(bref.get("resource_id") or "").strip().lower()
+                    if not cid or cid in seen_cids:
+                        continue
+                    seen_cids.add(cid)
+                    if cid in comps_by_id:
+                        eff_comps.append(comps_by_id[cid].to_dict())
+                    else:
+                        eff_comps.append(
+                            {
+                                "component_id": cid,
+                                "name": str(bref.get("title") or cid),
+                                "purpose": "",
+                                "props_ts": "",
+                                "states": [],
+                                "a11y_rules": [],
+                                "visual_crop_url": "",
+                                "region_bindings": [],
+                                "code_snippet": "",
+                                "recipe_id": "",
+                                "used_by_screens": [sid],
+                            }
+                        )
+                hnode["effective_components"] = eff_comps
+
+                # 2. Bind matching visual_contract.regions with exact bbox & component bindings
+                sid_underscore = sid.replace("-", "_")
+                sid_tokens = [t for t in sid_underscore.split("_") if len(t) >= 4]
+                screen_regions: list[dict[str, Any]] = []
+                seen_rids: set[str] = set()
+                for vb in visual_bindings:
+                    scene = str(vb.get("scene") or "").strip().lower()
+                    bid = str(vb.get("binding_id") or "").strip().lower()
+                    scene_tokens = {t for t in scene.split("_") if len(t) >= 4}
+                    matched = (
+                        (ux_scene_id and scene == ux_scene_id)
+                        or (scene and scene in (sid, sid_underscore))
+                        or (sid and sid in bid)
+                        or (role == "anchor" and "home" in bid)
+                        or (bool(sid_tokens) and bool(scene_tokens) and any(t in scene_tokens for t in sid_tokens))
+                    )
+                    if not matched:
+                        continue
+                    for reg in vb.get("regions") or []:
+                        rid = str(reg.get("id") or "").strip()
+                        if not rid or rid in seen_rids:
+                            continue
+                        seen_rids.add(rid)
+                        rkey = f"{sid}#{rid}".lower()
+                        bound_cids = [
+                            c["component_id"]
+                            for c in eff_comps
+                            if any(rb.lower() == rkey for rb in (c.get("region_bindings") or []))
+                        ]
+                        screen_regions.append(
+                            {
+                                "id": rid,
+                                "region_id": rid,
+                                "label": rid,
+                                "kind": str(reg.get("kind") or ""),
+                                "role": str(reg.get("kind") or ""),
+                                "notes": str(reg.get("note") or ""),
+                                "bbox": list(reg.get("bbox") or []),
+                                "binding_id": vb["binding_id"],
+                                "bound_components": bound_cids,
+                            }
+                        )
+                hnode["regions"] = screen_regions
+
+        return payload
 
     def show(
         self,
@@ -111,7 +254,16 @@ class ProductService:
         return self.hydrate(proj, view=view, iteration=iteration, sections=sections)
 
     def lint(self, project_id: str) -> dict[str, Any]:
-        return lint_product_project(self.get_project(project_id))
+        proj = self.get_project(project_id)
+        return lint_product_project(proj, design_tokens=self._load_design_tokens(proj))
+
+    def export_typescript_types(self, project_id: str) -> dict[str, str]:
+        proj = self.get_project(project_id)
+        return {
+            "project_id": proj.id,
+            "filename": f"{proj.id}.contracts.ts",
+            "typescript": export_typescript_contracts(proj),
+        }
 
     def impact(self, project_id: str, ref: str) -> dict[str, Any]:
         return analyze_product_impact(self.get_project(project_id), ref)

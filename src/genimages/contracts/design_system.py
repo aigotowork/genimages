@@ -189,15 +189,19 @@ class DesignTokens:
     font_sizes: dict[str, str] = field(default_factory=dict)
     radii: dict[str, str] = field(default_factory=dict)
     spacing: dict[str, str] = field(default_factory=dict)
+    motion: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, dict[str, str]]:
-        return {
+        out: dict[str, dict[str, str]] = {
             "colors": dict(self.colors),
             "fonts": dict(self.fonts),
             "font_sizes": dict(self.font_sizes),
             "radii": dict(self.radii),
             "spacing": dict(self.spacing),
         }
+        if self.motion:
+            out["motion"] = dict(self.motion)
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> "DesignTokens":
@@ -214,6 +218,7 @@ class DesignTokens:
             font_sizes=_map("font_sizes"),
             radii=_map("radii"),
             spacing=_map("spacing"),
+            motion=_map("motion"),
         )
 
 

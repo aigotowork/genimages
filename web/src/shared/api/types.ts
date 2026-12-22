@@ -1572,6 +1572,19 @@ export interface ComponentSpec {
   states: string[];
   recipe_id: string;
   used_by_screens: string[];
+  props_ts?: string;
+  a11y_rules?: string[];
+  visual_crop_url?: string;
+  region_bindings?: string[];
+  code_snippet?: string;
+}
+
+export interface ScreenRegionOverlay {
+  region_id: string;
+  label?: string;
+  bbox: [number, number, number, number];
+  role?: string;
+  notes?: string;
 }
 
 export interface ScreenNode {
@@ -1601,6 +1614,8 @@ export interface ScreenNode {
   required_assets?: string[];
   implements_features?: string[];
   touches_entities?: string[];
+  regions?: ScreenRegionOverlay[];
+  effective_components?: ComponentSpec[];
   slots: WorkspaceSlot[];
   screen_audit?: {
     audited?: boolean;
@@ -1768,6 +1783,13 @@ export interface EntityStateMachine {
   transitions: StateTransition[];
 }
 
+export interface DomainCommandContract {
+  name: string;
+  method?: string;
+  endpoint?: string;
+  summary?: string;
+}
+
 export interface DomainEntity {
   entity_id: string;
   name: string;
@@ -1777,6 +1799,7 @@ export interface DomainEntity {
   invariants: string[];
   relations: EntityRelation[];
   state_machine: EntityStateMachine | null;
+  commands?: DomainCommandContract[];
   rev?: number;
 }
 

@@ -33,12 +33,23 @@ export type WorkbenchSpace = 'brief' | 'map' | 'stream';
 
 const STORAGE_PRODUCT_KEY = 'genimages:v32:active-product';
 
+export interface ActiveProductContextInfo {
+  id: string;
+  title: string;
+  visualGroup: string;
+}
+
 export interface ProductWorkbenchShellProps {
   overview?: OverviewResponse;
   onRefresh?: () => void;
+  onActiveProductChange?: (info: ActiveProductContextInfo) => void;
 }
 
-export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchShellProps) {
+export function ProductWorkbenchShell({
+  overview,
+  onRefresh,
+  onActiveProductChange,
+}: ProductWorkbenchShellProps) {
   const listQuery = useProductProjectsQuery();
   const products = listQuery.data?.products ?? [];
 
@@ -90,6 +101,27 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
       /* ignore */
     }
   }, [selectedId]);
+
+  // Broadcast active product context to sibling workbenches (Visual / Library)
+  useEffect(() => {
+    if (!onActiveProductChange) return;
+    if (project) {
+      onActiveProductChange({
+        id: project.id,
+        title: project.title,
+        visualGroup: project.visual_group || '',
+      });
+      return;
+    }
+    const matchedSummary = products.find((p) => p.id === activeId);
+    if (matchedSummary) {
+      onActiveProductChange({
+        id: matchedSummary.id,
+        title: matchedSummary.title,
+        visualGroup: matchedSummary.visual_group || '',
+      });
+    }
+  }, [project, products, activeId, onActiveProductChange]);
 
   // Smart Progressive Disclosure landing:
   // New 0-image product (<=1 screen and no features/comps) -> 'brief'
@@ -180,7 +212,7 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
     }
     if (targetRef.startsWith('feature:')) {
       setMapInspectorTab('scope');
-      setMapCausalRef(targetRef);
+      setMapCausalRef(targetRef === 'feature:all' ? null : targetRef);
       setSpace('map');
       return;
     }
@@ -236,7 +268,7 @@ export function ProductWorkbenchShell({ overview, onRefresh }: ProductWorkbenchS
     shortLabel: string;
     icon: typeof Compass;
   }> = [
-    { id: 'brief', step: '01', label: '活文档与决策', shortLabel: '活文档', icon: Compass },
+    { id: 'brief', step: '01', label: '规划与决策', shortLabel: '规划', icon: Compass },
     { id: 'map', step: '02', label: '产品画布', shortLabel: '画布', icon: GitBranch },
     { id: 'stream', step: '03', label: '演进与验闭', shortLabel: '演进', icon: History },
   ];

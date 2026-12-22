@@ -20,6 +20,9 @@ const LINT_RULES_CATALOG: Array<{ id: string; label: string }> = [
   { id: 'LINT-014', label: '页面明确用户目标且旅程控制在 1~6 步' },
   { id: 'LINT-015', label: '数据页已声明 loading/empty/error 边界态' },
   { id: 'LINT-016', label: 'MVP 页面具备页面规约或结构线框' },
+  { id: 'LINT-017', label: 'MVP 页面规约正文非存根且具备完整结构线框' },
+  { id: 'LINT-018', label: '已锁定决策（ADR）的下游受影响对象无过时冲突' },
+  { id: 'LINT-019', label: 'Design System 具备完整字阶/间距 Token 且无色值漂移' },
 ];
 
 export interface LintDrawerProps {
@@ -90,7 +93,7 @@ export function LintDrawer({ open, project, onJumpToTarget, onClose }: LintDrawe
               </h2>
             </div>
             <p className="m-0 mt-0.5 text-[11.5px] text-[var(--muted)]">
-              跨层因果校验（LINT-001 ~ LINT-016），点击任意条目直达修复位置
+              跨层因果校验（LINT-001 ~ LINT-019），点击任意条目直达修复位置
             </p>
           </div>
           <Button

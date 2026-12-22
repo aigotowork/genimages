@@ -90,6 +90,9 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
         if len(parts) == 2 and parts[1] == "verify":
             handler._send_json(svc.verify_project(parts[0]))
             return True
+        if len(parts) == 3 and parts[1] == "export" and parts[2] == "types":
+            handler._send_json(svc.export_typescript_types(parts[0]))
+            return True
     return False
 
 

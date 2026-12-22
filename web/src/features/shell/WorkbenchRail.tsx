@@ -44,7 +44,12 @@ const WORKBENCHES: WorkbenchNavItem[] = [
 
 const THEME_CYCLE: ThemeMode[] = ['light', 'dark', 'system'];
 
-export function WorkbenchRail() {
+export interface WorkbenchRailProps {
+  activeProductTitle?: string;
+  activeProductVisualGroup?: string;
+}
+
+export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: WorkbenchRailProps) {
   const workbench = useUiStore((s) => s.workbench);
   const setWorkbench = useUiStore((s) => s.setWorkbench);
   const openSettings = useUiStore((s) => s.openSettings);
@@ -88,13 +93,17 @@ export function WorkbenchRail() {
           <div className="flex flex-col items-center gap-1.5">
             {WORKBENCHES.map((item) => {
               const active = workbench === item.id;
+              const scopedHint =
+                activeProductTitle && (item.id === 'visual' || item.id === 'library')
+                  ? `（当前产品上下文：${activeProductTitle}${activeProductVisualGroup ? ` · ${activeProductVisualGroup}` : ''}）`
+                  : '';
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setWorkbench(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  title={`${item.label} — ${item.description}`}
+                  title={`${item.label} — ${item.description}${scopedHint}`}
                   className={`group relative flex w-[54px] cursor-pointer flex-col items-center gap-1 rounded-[12px] px-1 py-2 transition-colors ${
                     active
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -103,6 +112,12 @@ export function WorkbenchRail() {
                 >
                   {active && (
                     <span className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full bg-[var(--accent)]" />
+                  )}
+                  {!active && activeProductVisualGroup && item.id === 'visual' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
+                    />
                   )}
                   {item.icon}
                   <span className="text-[10px] leading-none font-semibold tracking-tight">

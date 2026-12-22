@@ -501,7 +501,12 @@ class ComponentSpec:
     component_id: str
     name: str
     purpose: str = ""
+    props_ts: str = ""
     states: list[str] = field(default_factory=lambda: ["default", "hover", "disabled"])
+    a11y_rules: list[str] = field(default_factory=list)
+    visual_crop_url: str = ""
+    region_bindings: list[str] = field(default_factory=list)
+    code_snippet: str = ""
     recipe_id: str = ""
     used_by_screens: list[str] = field(default_factory=list)
 
@@ -510,7 +515,12 @@ class ComponentSpec:
             "component_id": self.component_id,
             "name": self.name,
             "purpose": self.purpose,
+            "props_ts": self.props_ts,
             "states": list(self.states),
+            "a11y_rules": list(self.a11y_rules),
+            "visual_crop_url": self.visual_crop_url,
+            "region_bindings": list(self.region_bindings),
+            "code_snippet": self.code_snippet,
             "recipe_id": self.recipe_id,
             "used_by_screens": list(self.used_by_screens),
         }
@@ -523,7 +533,12 @@ class ComponentSpec:
             component_id=cid,
             name=name or cid,
             purpose=str(data.get("purpose") or "").strip(),
+            props_ts=str(data.get("props_ts") or "").strip(),
             states=_clean_list(data.get("states")) or ["default", "hover", "disabled"],
+            a11y_rules=_clean_list(data.get("a11y_rules")),
+            visual_crop_url=str(data.get("visual_crop_url") or "").strip(),
+            region_bindings=_clean_list(data.get("region_bindings")),
+            code_snippet=str(data.get("code_snippet") or ""),
             recipe_id=str(data.get("recipe_id") or "").strip(),
             used_by_screens=_clean_list(data.get("used_by_screens")),
         )

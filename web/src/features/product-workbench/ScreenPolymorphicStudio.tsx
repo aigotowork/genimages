@@ -105,6 +105,8 @@ export function ScreenPolymorphicStudio({
   const [slotIdx, setSlotIdx] = useState(0);
   const [sliderPct, setSliderPct] = useState(50);
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
+  const [showRegionOverlay, setShowRegionOverlay] = useState(true);
+  const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
 
   const liveBoxRef = useRef<HTMLDivElement | null>(null);
   const [liveBoxWidth, setLiveBoxWidth] = useState(860);
@@ -134,6 +136,8 @@ export function ScreenPolymorphicStudio({
       setSlotIdx(0);
       setEditingWf(false);
       setEditingSpecMd(false);
+      setShowRegionOverlay(true);
+      setHoveredRegionId(null);
     }
   }, [screenId, initialMode]);
 
@@ -193,7 +197,35 @@ export function ScreenPolymorphicStudio({
     return runDetailQuery.data.artifacts.find((a) => a.id === activeRev.artifact_id) ?? null;
   }, [runDetailQuery.data, activeRev?.artifact_id]);
 
+  // V7 Regions Overlay: prefer hydrated node.regions, fallback to project.baseline_regions
+  const screenRegions = useMemo(() => {
+    if (!node) return [];
+    if (node.regions && node.regions.length > 0) {
+      return node.regions;
+    }
+    const matchedBaselines = (project.baseline_regions ?? []).filter((b) => b.screen_id === node.screen_id);
+    return matchedBaselines.flatMap((b) =>
+      (b.regions ?? []).map((r) => ({
+        region_id: r.id,
+        label: r.id,
+        bbox: r.bbox,
+        role: r.kind,
+        notes: r.note,
+      })),
+    );
+  }, [node, project.baseline_regions]);
+
+  // V7 Effective Components: prefer hydrated node.effective_components, fallback to project.components
+  const effectiveComponents = useMemo(() => {
+    if (!node) return [];
+    if (node.effective_components && node.effective_components.length > 0) {
+      return node.effective_components;
+    }
+    return project.components.filter((c) => c.used_by_screens.includes(node.screen_id));
+  }, [node, project.components]);
+
   if (!node) return null;
+  const customBoundComponents = node.bound_components ?? [];
 
   const isPortraitSlot = activeSlot
     ? ['mobile', 'ios', 'android'].includes(activeSlot.platform.toLowerCase())
@@ -214,6 +246,10 @@ export function ScreenPolymorphicStudio({
     (a) => node.required_assets?.includes(a.asset_id) || a.used_by_screens.includes(node.screen_id),
   );
   const customBoundAssets = node.bound_assets ?? [];
+  const boundProductAssetIds = new Set(boundProductAssets.map((a) => a.asset_id));
+  const dedupCustomBoundAssets = customBoundAssets.filter(
+    (ref) => !boundProductAssetIds.has(ref.resource_id),
+  );
   const outgoingEdges = project.flow.edges.filter((e) => e.from_screen === node.screen_id);
   const screenIds = new Set(project.flow.nodes.map((n) => n.screen_id));
   const allFeatures = project.feature_space?.features ?? [];
@@ -645,6 +681,127 @@ export function ScreenPolymorphicStudio({
                 </div>
               )}
 
+              {/* V7 Bound Components & Assets Spec Overview */}
+              {(effectiveComponents.length > 0 ||
+                customBoundComponents.length > 0 ||
+                boundProductAssets.length > 0 ||
+                customBoundAssets.length > 0) && (
+                <div className="flex flex-col gap-3.5 border-t border-[var(--border)] pt-4">
+                  {(effectiveComponents.length > 0 || customBoundComponents.length > 0) && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[11.5px] font-semibold text-[var(--text-2)]">
+                        本屏组件规约 ({effectiveComponents.length || customBoundComponents.length})
+                      </span>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {effectiveComponents.map((comp) => (
+                          <div
+                            key={comp.component_id}
+                            className="flex flex-col gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-[12px] font-semibold text-[var(--text)]">
+                                {comp.name}
+                              </span>
+                              <span className="flex-none rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--muted)]">
+                                {comp.component_id}
+                              </span>
+                            </div>
+                            {comp.purpose && (
+                              <p className="m-0 text-[11px] leading-relaxed text-[var(--text-2)]">
+                                {comp.purpose}
+                              </p>
+                            )}
+                            {comp.states.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {comp.states.map((st) => (
+                                  <span
+                                    key={st}
+                                    className="rounded bg-[var(--accent-soft)]/70 px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--accent)]"
+                                  >
+                                    {st}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {comp.region_bindings && comp.region_bindings.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1 text-[10px] text-[var(--muted)]">
+                                <span>区域：</span>
+                                {comp.region_bindings.map((rb) => (
+                                  <code
+                                    key={rb}
+                                    className="rounded bg-[var(--panel)] px-1 py-0.5 font-mono text-[9.5px] text-[var(--text-2)]"
+                                  >
+                                    {rb}
+                                  </code>
+                                ))}
+                              </div>
+                            )}
+                            {comp.props_ts && (
+                              <pre className="m-0 max-h-24 overflow-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] p-2 font-mono text-[10px] leading-snug text-[var(--text-2)]">
+                                {comp.props_ts}
+                              </pre>
+                            )}
+                          </div>
+                        ))}
+                        {effectiveComponents.length === 0 &&
+                          customBoundComponents.map((ref) => (
+                            <div
+                              key={ref.resource_id}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 px-3 py-2 text-[11.5px]"
+                            >
+                              <span className="truncate font-medium text-[var(--text)]">
+                                {ref.title || ref.resource_id}
+                              </span>
+                              <span className="font-mono text-[10px] text-[var(--muted)]">
+                                {ref.provider}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(boundProductAssets.length > 0 || dedupCustomBoundAssets.length > 0) && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[11.5px] font-semibold text-[var(--text-2)]">
+                        本屏绑定素材 ({boundProductAssets.length + dedupCustomBoundAssets.length})
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {boundProductAssets.map((a) => (
+                          <div
+                            key={a.asset_id}
+                            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 px-2.5 py-1.5 text-[11px]"
+                          >
+                            {a.thumb_url && (
+                              <div className="h-6 w-6 flex-none overflow-hidden rounded bg-[#161513]">
+                                <SmartImage
+                                  src={a.thumb_url}
+                                  alt={a.asset_id}
+                                  className="h-full w-full object-contain"
+                                />
+                              </div>
+                            )}
+                            <span className="font-medium text-[var(--text)]">{a.label || a.asset_id}</span>
+                            <span className="font-mono text-[9.5px] text-[var(--muted)]">{a.asset_id}</span>
+                          </div>
+                        ))}
+                        {dedupCustomBoundAssets.map((ref) => (
+                          <div
+                            key={ref.resource_id}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="font-medium text-[var(--text)]">
+                              {ref.title || ref.resource_id}
+                            </span>
+                            <span className="font-mono text-[9.5px] text-[var(--muted)]">{ref.provider}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Screen-Targeted Feedbacks */}
               {screenFeedbacks.length > 0 && (
                 <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
@@ -826,44 +983,61 @@ export function ScreenPolymorphicStudio({
                   </div>
                 )}
 
-                <div className="inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setCompSubMode('view')}
-                    className={`min-h-7.5 cursor-pointer rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
-                      compSubMode === 'view'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    单图审阅
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!prevImg || !activeImg}
-                    onClick={() => setCompSubMode('compare')}
-                    className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
-                      compSubMode === 'compare'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    <Columns2 className="h-3 w-3" />
-                    版本对比
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!activeRev?.run_id || !activeRev.artifact_id}
-                    onClick={() => setCompSubMode('annotate')}
-                    className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
-                      compSubMode === 'annotate'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    <Crosshair className="h-3 w-3" />
-                    图上批注
-                  </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {compSubMode === 'view' && screenRegions.length > 0 && (
+                    <button
+                      type="button"
+                      aria-pressed={showRegionOverlay}
+                      onClick={() => setShowRegionOverlay((v) => !v)}
+                      className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[9px] border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                        showRegionOverlay
+                          ? 'border-[#f59e0b]/60 bg-[#f59e0b]/15 text-[#d97706] dark:text-[#fbbf24]'
+                          : 'border-[var(--border)] bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      显示区域标注 ({screenRegions.length})
+                    </button>
+                  )}
+                  <div className="inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setCompSubMode('view')}
+                      className={`min-h-7.5 cursor-pointer rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                        compSubMode === 'view'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      单图审阅
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!prevImg || !activeImg}
+                      onClick={() => setCompSubMode('compare')}
+                      className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                        compSubMode === 'compare'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      <Columns2 className="h-3 w-3" />
+                      版本对比
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!activeRev?.run_id || !activeRev.artifact_id}
+                      onClick={() => setCompSubMode('annotate')}
+                      className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                        compSubMode === 'annotate'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      <Crosshair className="h-3 w-3" />
+                      图上批注
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -927,12 +1101,101 @@ export function ScreenPolymorphicStudio({
                   />
                 </div>
               ) : (
-                <div className="flex items-center justify-center rounded-2xl border border-[var(--border)] bg-[#161513] p-3 ring-1 ring-inset ring-black/10 shadow-[var(--shadow-sm)]">
-                  <SmartImage
-                    src={activeImg}
-                    alt={`${node.title} v${activeRev?.version ?? 1}`}
-                    className={`max-h-[70vh] rounded-lg object-contain ${isPortraitSlot ? 'max-w-[380px]' : 'w-full'}`}
-                  />
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-center rounded-2xl border border-[var(--border)] bg-[#161513] p-3 ring-1 ring-inset ring-black/10 shadow-[var(--shadow-sm)]">
+                    <div
+                      className={`relative inline-block overflow-hidden rounded-lg ${isPortraitSlot ? 'max-w-[380px]' : 'w-full'}`}
+                    >
+                      <SmartImage
+                        src={activeImg}
+                        alt={`${node.title} v${activeRev?.version ?? 1}`}
+                        className="block max-h-[70vh] w-full object-contain"
+                      />
+                      {showRegionOverlay && screenRegions.length > 0 && (
+                        <div
+                          aria-label="4K 视觉稿区域标注层"
+                          className="pointer-events-none absolute inset-0"
+                        >
+                          {screenRegions.map((reg) => {
+                            const [x, y, w, h] = reg.bbox;
+                            const isHot = hoveredRegionId === reg.region_id;
+                            return (
+                              <div
+                                key={reg.region_id}
+                                style={{
+                                  left: `${x * 100}%`,
+                                  top: `${y * 100}%`,
+                                  width: `${w * 100}%`,
+                                  height: `${h * 100}%`,
+                                }}
+                                className={`absolute rounded-[4px] border-2 border-dashed transition-colors ${
+                                  isHot
+                                    ? 'border-[#fbbf24] bg-[#fbbf24]/20 shadow-[0_0_0_1px_rgba(251,191,36,0.5)]'
+                                    : 'border-[#f59e0b]/85 bg-[#f59e0b]/10'
+                                }`}
+                              >
+                                <span className="inline-flex max-w-full items-center gap-1 truncate rounded-br-[4px] bg-[#161513]/88 px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold text-[#fbbf24] shadow-sm">
+                                  {reg.label || reg.region_id}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Compact Region -> Component Binding Strip */}
+                  {screenRegions.length > 0 && (
+                    <div className="flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-[var(--text-2)]">
+                          区域坐标与组件映射 ({screenRegions.length})
+                        </span>
+                        <span className="font-mono text-[10px] text-[var(--muted)]">
+                          悬停条目可在 4K 图上高亮对应 bbox
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {screenRegions.map((reg) => {
+                          const matchedComps = effectiveComponents.filter((c) =>
+                            (c.region_bindings ?? []).some(
+                              (rb) => rb === reg.region_id || rb.endsWith(`#${reg.region_id}`),
+                            ),
+                          );
+                          const [, , w, h] = reg.bbox;
+                          const isHot = hoveredRegionId === reg.region_id;
+                          return (
+                            <div
+                              key={reg.region_id}
+                              onMouseEnter={() => setHoveredRegionId(reg.region_id)}
+                              onMouseLeave={() => setHoveredRegionId(null)}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+                                isHot
+                                  ? 'border-[#f59e0b] bg-[#f59e0b]/10 text-[var(--text)]'
+                                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-2)]'
+                              }`}
+                            >
+                              <code className="font-mono text-[10.5px] font-semibold text-[var(--text)]">
+                                {reg.label || reg.region_id}
+                              </code>
+                              <span className="font-mono text-[9.5px] text-[var(--muted)]">
+                                {Math.round(w * 100)}%×{Math.round(h * 100)}%
+                              </span>
+                              {matchedComps.map((c) => (
+                                <span
+                                  key={c.component_id}
+                                  className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[var(--accent)]"
+                                >
+                                  → {c.name}
+                                </span>
+                              ))}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1239,7 +1502,7 @@ export function ScreenPolymorphicStudio({
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
                 <Package className="h-3.5 w-3.5" />
-                本屏素材 ({boundProductAssets.length + customBoundAssets.length})
+                本屏素材 ({boundProductAssets.length + dedupCustomBoundAssets.length})
               </span>
               <button
                 type="button"
@@ -1276,7 +1539,7 @@ export function ScreenPolymorphicStudio({
                   </div>
                 </div>
               ))}
-              {customBoundAssets.map((ref) => (
+              {dedupCustomBoundAssets.map((ref) => (
                 <div
                   key={ref.resource_id}
                   className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-[11.5px]"
@@ -1287,7 +1550,7 @@ export function ScreenPolymorphicStudio({
                   <span className="font-mono text-[10px] text-[var(--muted)]">{ref.provider}</span>
                 </div>
               ))}
-              {boundProductAssets.length === 0 && customBoundAssets.length === 0 && (
+              {boundProductAssets.length === 0 && dedupCustomBoundAssets.length === 0 && (
                 <div className="rounded-xl border border-dashed border-[var(--border)] py-4 text-center text-[11px] text-[var(--muted)]">
                   尚未绑定本屏专属素材
                 </div>

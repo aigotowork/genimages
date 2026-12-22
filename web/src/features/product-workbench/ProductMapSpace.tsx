@@ -138,14 +138,26 @@ export function ProductMapSpace({
 
   const INSPECTOR_TABS: Array<{ id: MapInspectorTab; label: string; count?: number; icon: typeof Layers }> = [
     { id: 'scope', label: '功能范围', count: features.length, icon: Layers },
-    { id: 'domain', label: '领域与状态机', count: entities.length, icon: Boxes },
-    { id: 'system', label: '视觉与素材', icon: Palette },
+    { id: 'domain', label: '领域与命令契约', count: entities.length, icon: Boxes },
+    { id: 'system', label: '视觉与组件', count: project.components.length, icon: Palette },
   ];
 
+  const entityCommands = useMemo(
+    () =>
+      entities.flatMap((ent) =>
+        (ent.commands ?? []).map((cmd) => ({
+          entityId: ent.entity_id,
+          entityName: ent.name,
+          ...cmd,
+        })),
+      ),
+    [entities],
+  );
+
   return (
-    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[var(--bg)]">
-      {/* Main Full-Bleed Spatial Canvas (>= 85% viewport when inspector collapsed) */}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-row overflow-hidden bg-[var(--bg)]">
+      {/* Main Spatial Canvas: flex-1 min-w-0 so opening desktop inspector sits side-by-side without overlaying */}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <FlowCanvasStage
           project={project}
           embedded
@@ -167,11 +179,11 @@ export function ProductMapSpace({
         />
       )}
 
-      {/* Collapsible Right-Side Map Inspector (~440px split on lg+, slide-over drawer on mobile) */}
+      {/* Collapsible Right-Side Map Inspector (side-by-side 420px flex panel on lg+, slide-over drawer on mobile) */}
       {inspectorOpen && (
         <aside
           aria-label="结构与规范检视器"
-          className="fixed inset-y-0 right-0 z-40 flex h-full w-full max-w-[440px] flex-none flex-col border-l border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-lg)] lg:static lg:z-auto lg:w-[440px] lg:shadow-none"
+          className="fixed inset-y-0 right-0 z-40 flex h-full w-full max-w-[420px] flex-none flex-col border-l border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-lg)] lg:static lg:z-auto lg:w-[420px] lg:max-w-[420px] lg:flex-none lg:shadow-none"
         >
           {/* Inspector Header */}
           <div className="flex flex-none items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
@@ -338,14 +350,14 @@ export function ProductMapSpace({
                     onClick={onGoExplore}
                     className="min-h-8 w-full justify-center text-xs text-[var(--accent)]"
                   >
-                    前往完整探索与范围矩阵
+                    前往方案探索对比台
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </Button>
                 )}
               </div>
             )}
 
-            {/* 2. Domain & State Machine Tab */}
+            {/* 2. Domain & Command Contracts Tab */}
             {inspectorTab === 'domain' && (
               <div className="flex flex-col">
                 {entities.length > 0 && (
@@ -373,6 +385,40 @@ export function ProductMapSpace({
                           </button>
                         );
                       })}
+                    </div>
+                  </div>
+                )}
+                {entityCommands.length > 0 && (
+                  <div className="flex flex-col gap-2 border-b border-[var(--border)] bg-[var(--bg)]/40 px-4 py-3">
+                    <span className="text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                      命令与 API 契约 ({entityCommands.length})
+                    </span>
+                    <div className="flex flex-col gap-1.5">
+                      {entityCommands.map((cmd, idx) => (
+                        <div
+                          key={`${cmd.entityId}-${cmd.name}-${idx}`}
+                          className="flex flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-mono text-[11px] font-semibold text-[var(--text)]">
+                              {cmd.entityName}.{cmd.name}
+                            </span>
+                            {cmd.method && (
+                              <span className="flex-none rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[var(--accent)]">
+                                {cmd.method}
+                              </span>
+                            )}
+                          </div>
+                          {cmd.endpoint && (
+                            <code className="truncate font-mono text-[10.5px] text-[var(--text-2)]">
+                              {cmd.endpoint}
+                            </code>
+                          )}
+                          {cmd.summary && (
+                            <span className="text-[11px] text-[var(--muted)]">{cmd.summary}</span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}

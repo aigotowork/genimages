@@ -1,10 +1,13 @@
-"""Deterministic consistency lint (LINT-001..LINT-016) and impact analysis engine (V5/V6 · ADR-017/T-64)."""
+"""Deterministic consistency lint (LINT-001..LINT-019) and impact analysis engine (V5/V6/V7 · ADR-017/ADR-019)."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..contracts.product_project import ProductProject
+
+_HEX_COLOR_RE = re.compile(r"(?<![0-9A-Fa-f])#[0-9A-Fa-f]{6}(?![0-9A-Fa-f])")
 
 
 def _issue(rule_id: str, severity: str, target_ref: str, message: str, hint: str) -> dict[str, str]:
@@ -17,8 +20,11 @@ def _issue(rule_id: str, severity: str, target_ref: str, message: str, hint: str
     }
 
 
-def lint_product_project(project: ProductProject) -> dict[str, Any]:
-    """Run all 16 deterministic cross-layer consistency & methodology checks (LINT-001..LINT-016)."""
+def lint_product_project(
+    project: ProductProject,
+    design_tokens: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run all 19 deterministic cross-layer consistency & methodology checks (LINT-001..LINT-019)."""
     issues: list[dict[str, str]] = []
 
     feature_ids = {f.feature_id for f in project.feature_space.features}
@@ -298,6 +304,132 @@ def lint_product_project(project: ProductProject) -> dict[str, Any]:
                     "请在进入视觉探索或编码前至少补齐 spec_md 或 wireframe 结构骨架",
                 )
             )
+
+    # LINT-017 (warning): Stub Spec / Missing Wireframe — MVP screen with stub spec_md (< 80 chars) or empty wireframe
+    for node in project.nodes:
+        if not any(fid in mvp_feature_ids for fid in node.implements_features):
+            continue
+        spec_clean = node.spec_md.strip()
+        is_non_draft = node.status != "draft"
+        is_single_line_stub = bool(spec_clean) and len(spec_clean) < 80 and "\n" not in spec_clean
+        if (is_non_draft and (len(spec_clean) < 80 or len(node.wireframe) == 0)) or is_single_line_stub:
+            reasons: list[str] = []
+            if len(spec_clean) < 80:
+                reasons.append(f"spec_md 过短（{len(spec_clean)} 字符）")
+            if is_non_draft and len(node.wireframe) == 0:
+                reasons.append("wireframe 为空")
+            issues.append(
+                _issue(
+                    "LINT-017",
+                    "warning",
+                    f"screen:{node.screen_id}#spec",
+                    f"MVP 页面「{node.title}」存在存根规约预警（{'、'.join(reasons)}），无法直接指导工程实现",
+                    "请补齐结构化页面构建契约（布局、区域映射、状态矩阵、交互与验收清单，>= 80 字符）及真实 wireframe 块",
+                )
+            )
+
+    # LINT-018 (warning): Decision Downstream Alignment — accepted DesignDecision unscoped or pointing to stale draft screens
+    screens_by_id = {n.screen_id: n for n in project.nodes}
+    project_converging = project.concept.status != "draft" or any(n.status != "draft" for n in project.nodes)
+    for dec in project.decisions:
+        if dec.status != "accepted":
+            continue
+        if not dec.affected_refs:
+            issues.append(
+                _issue(
+                    "LINT-018",
+                    "warning",
+                    f"decision:{dec.decision_id}",
+                    f"已采纳决策「{dec.title}」缺少 affected_refs，无法追踪下游页面或规则同步状态",
+                    "请在决策的 affected_refs 中声明受影响的 screen:/feature:/rule:/topic: 引用",
+                )
+            )
+            continue
+        draft_targets: list[str] = []
+        for raw_ref in dec.affected_refs:
+            base_ref = str(raw_ref or "").split("#", 1)[0].strip()
+            if base_ref.startswith("screen:"):
+                sid = base_ref.split(":", 1)[1].strip()
+                snode = screens_by_id.get(sid)
+                if (
+                    snode is not None
+                    and snode.status == "draft"
+                    and (project_converging or not snode.spec_md.strip())
+                    and sid not in draft_targets
+                ):
+                    draft_targets.append(sid)
+            elif base_ref.startswith("feature:"):
+                fid = base_ref.split(":", 1)[1].strip()
+                for snode in project.nodes:
+                    if (
+                        fid in snode.implements_features
+                        and snode.status == "draft"
+                        and (project_converging or not snode.spec_md.strip())
+                        and snode.screen_id not in draft_targets
+                    ):
+                        draft_targets.append(snode.screen_id)
+            elif base_ref.startswith("topic:"):
+                tid = base_ref.split(":", 1)[1].strip()
+                for feat in project.feature_space.features:
+                    if feat.topic_id == tid:
+                        for snode in project.nodes:
+                            if (
+                                feat.feature_id in snode.implements_features
+                                and snode.status == "draft"
+                                and (project_converging or not snode.spec_md.strip())
+                                and snode.screen_id not in draft_targets
+                            ):
+                                draft_targets.append(snode.screen_id)
+        if draft_targets:
+            issues.append(
+                _issue(
+                    "LINT-018",
+                    "warning",
+                    f"decision:{dec.decision_id}",
+                    f"已采纳决策「{dec.title}」关联的下游页面仍处于 draft 状态：{', '.join(draft_targets)}",
+                    "请核对决策结论是否已同步至受影响页面规约，并将页面状态推进为 proposed 或 approved",
+                )
+            )
+
+    # LINT-019 (warning): Design System Token Completeness & Hex Drift
+    if isinstance(design_tokens, dict):
+        font_sizes = design_tokens.get("font_sizes")
+        spacing = design_tokens.get("spacing")
+        missing_scales: list[str] = []
+        if not isinstance(font_sizes, dict) or len(font_sizes) == 0:
+            missing_scales.append("font_sizes")
+        if not isinstance(spacing, dict) or len(spacing) == 0:
+            missing_scales.append("spacing")
+        if missing_scales:
+            issues.append(
+                _issue(
+                    "LINT-019",
+                    "warning",
+                    "system",
+                    f"设计系统缺少关键 Token 刻度：{', '.join(missing_scales)}",
+                    "请在设计系统 tokens 中补齐 font_sizes 与 spacing 完整刻度，避免编码阶段自由发挥",
+                )
+            )
+        locked_colors_raw = design_tokens.get("colors")
+        if isinstance(locked_colors_raw, dict) and locked_colors_raw:
+            locked_hex = {
+                str(v).strip().upper()
+                for v in locked_colors_raw.values()
+                if isinstance(v, str) and _HEX_COLOR_RE.fullmatch(v.strip())
+            }
+            if locked_hex and project.concept.body_md:
+                found_hex = list(dict.fromkeys(m.group(0).upper() for m in _HEX_COLOR_RE.finditer(project.concept.body_md)))
+                drifted = [hx for hx in found_hex if hx not in locked_hex]
+                if drifted:
+                    issues.append(
+                        _issue(
+                            "LINT-019",
+                            "warning",
+                            "system",
+                            f"brief.md 中存在与设计系统锁定色板漂移的色值：{', '.join(drifted)}",
+                            "请将 brief.md 中的硬编码色值对齐至设计系统 colors Token",
+                        )
+                    )
 
     error_count = sum(1 for it in issues if it["severity"] == "error")
     warning_count = sum(1 for it in issues if it["severity"] == "warning")

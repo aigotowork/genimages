@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .product_project import ProductProject
 
 VALID_RELATION_KINDS = frozenset({"1:1", "1:N", "N:M", "owns", "references"})
 VALID_RULE_SEVERITIES = frozenset({"must", "should"})
@@ -192,7 +195,7 @@ class EntityStateMachine:
 
 @dataclass
 class DomainEntity:
-    """A core domain entity with attributes, invariants, relations, and optional state machine."""
+    """A core domain entity with attributes, invariants, relations, commands, and optional state machine."""
 
     entity_id: str = field(default_factory=lambda: f"ent-{uuid.uuid4().hex[:6]}")
     name: str = ""
@@ -201,6 +204,7 @@ class DomainEntity:
     attributes: list[EntityAttribute] = field(default_factory=list)
     invariants: list[str] = field(default_factory=list)
     relations: list[EntityRelation] = field(default_factory=list)
+    commands: list[dict[str, str]] = field(default_factory=list)
     state_machine: EntityStateMachine | None = None
     rev: int = 1
 
@@ -227,6 +231,7 @@ class DomainEntity:
             "attributes": [a.to_dict() for a in self.attributes],
             "invariants": list(self.invariants),
             "relations": [r.to_dict() for r in self.relations],
+            "commands": [dict(c) for c in self.commands],
             "state_machine": self.state_machine.to_dict() if self.state_machine is not None else None,
             "rev": self.rev,
         }
@@ -253,6 +258,24 @@ class DomainEntity:
                 relations.append(EntityRelation.from_dict(item, lenient=lenient))
             elif not lenient:
                 raise ValueError("relations 元素必须是对象")
+        commands: list[dict[str, str]] = []
+        for item in data.get("commands") or []:
+            if isinstance(item, dict):
+                cname = str(item.get("name") or "").strip()
+                if not cname:
+                    if not lenient:
+                        raise ValueError("DomainEntity.commands 元素必须包含 name")
+                    continue
+                commands.append(
+                    {
+                        "name": cname,
+                        "method": str(item.get("method") or "POST").strip().upper() or "POST",
+                        "endpoint": str(item.get("endpoint") or "").strip(),
+                        "summary": str(item.get("summary") or "").strip(),
+                    }
+                )
+            elif not lenient:
+                raise ValueError("commands 元素必须是对象")
         rev = int(data.get("rev") or 1)
         if lenient and rev < 1:
             rev = 1
@@ -264,6 +287,7 @@ class DomainEntity:
             attributes=attributes,
             invariants=_clean_str_list(data.get("invariants")),
             relations=relations,
+            commands=commands,
             state_machine=EntityStateMachine.from_dict(data.get("state_machine"), lenient=lenient),
             rev=rev,
         )
@@ -496,3 +520,129 @@ class DomainArchitecture:
         if not lenient:
             arch.validate()
         return arch
+
+
+def _to_pascal_case(raw: str, fallback: str = "Item") -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9]+", " ", str(raw or "")).strip()
+    if not cleaned:
+        return fallback
+    parts = cleaned.split()
+    out = "".join(p[0].upper() + p[1:] for p in parts if p)
+    if out and out[0].isdigit():
+        out = f"{fallback}{out}"
+    return out or fallback
+
+
+def _to_camel_case(raw: str, fallback: str = "exec") -> str:
+    pascal = _to_pascal_case(raw, fallback=fallback)
+    return pascal[0].lower() + pascal[1:] if pascal else fallback
+
+
+def _map_attr_ts_type(attr: EntityAttribute, *, state_type_name: str = "") -> str:
+    raw = str(attr.type or "string").strip().lower()
+    if raw in ("string", "str", "text", "uuid", "url", "email", "timestamp", "datetime", "date"):
+        return "string"
+    if raw in ("number", "int", "integer", "float", "double", "decimal"):
+        return "number"
+    if raw in ("boolean", "bool"):
+        return "boolean"
+    if raw == "enum":
+        if state_type_name and attr.name.strip().lower() in ("status", "state"):
+            return state_type_name
+        if "|" in attr.note:
+            choices = [c.strip() for c in attr.note.split("|") if c.strip()]
+            if choices and all(re.match(r"^[A-Za-z0-9_-]+$", c) for c in choices):
+                return " | ".join(f'"{c}"' for c in choices)
+        return "string"
+    if raw.endswith("[]"):
+        inner = raw[:-2].strip()
+        return f"{_map_attr_ts_type(EntityAttribute(name=attr.name, type=inner))}[]"
+    if raw in ("object", "json", "record", "dict"):
+        return "Record<string, unknown>"
+    return "string"
+
+
+def export_typescript_contracts(project: "ProductProject") -> str:
+    """Generate executable TypeScript interfaces, state unions, command signatures, and component props."""
+    lines: list[str] = [
+        f"/**",
+        f" * Auto-generated TypeScript Domain & Component Contracts for {project.title} ({project.id})",
+        f" * Revision: rev={project.rev}",
+        f" */",
+        "",
+    ]
+
+    if project.architecture.entities:
+        lines.append("// ============================================================================")
+        lines.append("// Domain Entities, State Machines & Command Contracts")
+        lines.append("// ============================================================================")
+        lines.append("")
+        for ent in project.architecture.entities:
+            type_name = _to_pascal_case(ent.name or ent.entity_id, fallback="Entity")
+            state_type_name = ""
+            if ent.state_machine is not None and ent.state_machine.states:
+                state_type_name = f"{type_name}State"
+                union = " | ".join(f'"{s}"' for s in ent.state_machine.states)
+                lines.append(f"export type {state_type_name} = {union};")
+                lines.append("")
+
+            if ent.summary:
+                lines.append(f"/** {ent.summary} */")
+            lines.append(f"export interface {type_name} {{")
+            for attr in ent.attributes:
+                ts_type = _map_attr_ts_type(attr, state_type_name=state_type_name)
+                opt = "" if attr.required else "?"
+                if attr.note:
+                    lines.append(f"  /** {attr.note} */")
+                lines.append(f"  {attr.name}{opt}: {ts_type};")
+            lines.append("}")
+            lines.append("")
+
+            if ent.commands:
+                lines.append(f"export interface {type_name}Commands {{")
+                for cmd in ent.commands:
+                    cname = _to_camel_case(cmd.get("name", "command"))
+                    method = str(cmd.get("method") or "POST").upper()
+                    endpoint = str(cmd.get("endpoint") or "").strip()
+                    summary = str(cmd.get("summary") or "").strip()
+                    doc_parts = [p for p in (summary, f"{method} {endpoint}".strip()) if p]
+                    if doc_parts:
+                        lines.append(f"  /** {' — '.join(doc_parts)} */")
+                    lines.append(f"  {cname}(payload?: Record<string, unknown>): Promise<{type_name}>;")
+                lines.append("}")
+                lines.append("")
+
+    if project.components:
+        lines.append("// ============================================================================")
+        lines.append("// UI Component Contracts")
+        lines.append("// ============================================================================")
+        lines.append("")
+        for comp in project.components:
+            comp_type = _to_pascal_case(comp.component_id or comp.name, fallback="Component")
+            state_union_name = f"{comp_type}State"
+            if comp.states:
+                union = " | ".join(f'"{s}"' for s in comp.states)
+                lines.append(f"export type {state_union_name} = {union};")
+            if comp.purpose:
+                lines.append(f"/** {comp.name} — {comp.purpose} */")
+            raw_props = (comp.props_ts or "").strip()
+            if raw_props:
+                if raw_props.startswith(("export ", "interface ", "type ")):
+                    if not raw_props.startswith("export "):
+                        lines.append(f"export {raw_props}")
+                    else:
+                        lines.append(raw_props)
+                else:
+                    lines.append(f"export interface {comp_type}Props {{")
+                    for prop_line in raw_props.splitlines():
+                        lines.append(f"  {prop_line.strip()}")
+                    lines.append("}")
+            else:
+                lines.append(f"export interface {comp_type}Props {{")
+                if comp.states:
+                    lines.append(f"  state?: {state_union_name};")
+                lines.append("  className?: string;")
+                lines.append("}")
+            lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"

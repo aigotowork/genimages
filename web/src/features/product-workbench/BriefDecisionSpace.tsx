@@ -57,6 +57,23 @@ export function BriefDecisionSpace({
     () => (project.collab?.proposals ?? []).filter((p) => p.status === 'pending'),
     [project.collab?.proposals],
   );
+  const lockedDecisions = useMemo(
+    () => (project.collab?.decisions ?? []).filter((d) => d.status !== 'superseded'),
+    [project.collab?.decisions],
+  );
+  const features = useMemo(() => project.feature_space?.features ?? [], [project.feature_space?.features]);
+  const scopeCounts = useMemo(() => {
+    const counts = { mvp: 0, v2: 0, later: 0, out: 0 };
+    for (const f of features) {
+      if (f.scope in counts) counts[f.scope] += 1;
+    }
+    return counts;
+  }, [features]);
+  const activeIteration = useMemo(() => {
+    const list = project.iterations ?? [];
+    if (list.length === 0) return null;
+    return list.find((it) => it.iteration_id === project.active_iteration_id) ?? list[0] ?? null;
+  }, [project.iterations, project.active_iteration_id]);
   const openTopics = useMemo(
     () => (project.feature_space?.topics ?? []).filter((t) => t.status === 'exploring'),
     [project.feature_space?.topics],
@@ -160,8 +177,8 @@ export function BriefDecisionSpace({
 
   return (
     <div className="mx-auto grid w-full max-w-[1520px] grid-cols-1 items-start gap-6 px-4 py-5 sm:px-7 lg:grid-cols-12">
-      {/* Left 8 cols (~66%): Living Brief (Concept + Iteration Pulse + Personas + Moodboard) */}
-      <div className="min-w-0 lg:col-span-8 [&>div]:mx-0 [&>div]:max-w-none [&>div]:px-0 [&>div]:py-0">
+      {/* Left 8 cols (~66%): Living Brief (Concept + Iteration Pulse + Personas + Moodboard + Compact Scope Summary) */}
+      <div className="flex min-w-0 flex-col gap-5 lg:col-span-8 [&>div]:mx-0 [&>div]:max-w-none [&>div]:px-0 [&>div]:py-0">
         <ConceptMoodboardStage
           project={project}
           onNavigateStage={(legacyTarget) => {
@@ -171,6 +188,74 @@ export function BriefDecisionSpace({
           }}
           onOpenLint={onOpenLint}
         />
+
+        {/* Compact Iteration & Feature Scope Summary (Single Home for Scope Overview) */}
+        <section
+          aria-label="当前迭代与功能范围概览"
+          className="flex flex-col gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-[var(--accent)]" />
+              <h2 className="m-0 text-[14.5px] font-semibold tracking-tight text-[var(--text)]">
+                范围与迭代概览 ({features.length})
+              </h2>
+              {activeIteration && (
+                <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--accent)]">
+                  {activeIteration.title}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onJumpToTarget('feature:all', 'map')}
+              className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline"
+            >
+              在画布中核对落屏
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {(
+              [
+                ['MVP 必做', scopeCounts.mvp, 'text-[var(--accent)]'],
+                ['V2 下期', scopeCounts.v2, 'text-[var(--tone-amber-text)]'],
+                ['Later 规划', scopeCounts.later, 'text-[var(--text-2)]'],
+                ['Out 边界', scopeCounts.out, 'text-[var(--muted)]'],
+              ] as const
+            ).map(([label, count, tone]) => (
+              <div
+                key={label}
+                className="flex items-baseline justify-between rounded-xl border border-[var(--border)]/80 bg-[var(--bg)]/60 px-3 py-2"
+              >
+                <span className="text-[11px] font-medium text-[var(--muted)]">{label}</span>
+                <span className={`font-mono text-[15px] font-bold tabular-nums ${tone}`}>{count}</span>
+              </div>
+            ))}
+          </div>
+
+          {features.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {features.map((feat) => (
+                <button
+                  key={feat.feature_id}
+                  type="button"
+                  onClick={() => onJumpToTarget(`feature:${feat.feature_id}`)}
+                  className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11.5px] text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  <span className="font-mono text-[9.5px] font-bold uppercase text-[var(--muted)]">
+                    {feat.scope}
+                  </span>
+                  <span className="max-w-[200px] truncate font-medium text-[var(--text)]">{feat.title}</span>
+                  <span className="font-mono text-[9.5px] uppercase text-[var(--muted)]">
+                    {feat.priority}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Right 4 cols (~34%): Unified Decision Queue (sticky on desktop) */}
@@ -545,6 +630,62 @@ export function BriefDecisionSpace({
             </div>
           )}
         </div>
+
+        {/* Locked ADRs (Owned by 01 规划与决策) */}
+        <section
+          aria-label="已锁定决策档案"
+          className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[var(--tone-emerald-text)]" />
+              <h2 className="m-0 text-[14px] font-semibold tracking-tight text-[var(--text)]">
+                已锁定决策（ADR · {lockedDecisions.length}）
+              </h2>
+            </div>
+            <span className="font-mono text-[10px] text-[var(--muted)]">Agent 强制注入</span>
+          </div>
+          {lockedDecisions.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--border)] px-3 py-5 text-center text-[11.5px] text-[var(--muted)]">
+              尚无已锁定决策。在探索对比台或上方队列拍板后自动沉淀为 ADR。
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {lockedDecisions.map((dec) => (
+                <article
+                  key={dec.decision_id}
+                  className="flex flex-col gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[12.5px] font-semibold text-[var(--text)]">{dec.title}</span>
+                    <span className="flex-none rounded-full bg-[var(--tone-emerald-bg)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[var(--tone-emerald-text)]">
+                      {dec.status}
+                    </span>
+                  </div>
+                  {dec.rationale_md && (
+                    <p className="m-0 line-clamp-3 text-[11.5px] leading-relaxed text-[var(--text-2)]">
+                      {renderInlineMarkdown(dec.rationale_md)}
+                    </p>
+                  )}
+                  {dec.affected_refs.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {dec.affected_refs.map((ref) => (
+                        <button
+                          key={ref}
+                          type="button"
+                          onClick={() => onJumpToTarget(ref)}
+                          className="cursor-pointer rounded bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)] hover:text-[var(--accent)]"
+                        >
+                          {ref}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </aside>
     </div>
   );
