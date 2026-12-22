@@ -1208,8 +1208,11 @@ export interface CropReferencePayload {
   label?: string;
   takeaway?: string;
   save_as_reference?: boolean;
+  save_as_new?: boolean;
   pattern_type?: ExternalReferencePatternType;
   tags?: string[];
+  pin_to_product_id?: string;
+  pin_to_screen_id?: string;
 }
 
 export interface CropReferenceResponse {
@@ -1618,7 +1621,28 @@ export interface ComponentSpec {
   visual_crop_url?: string;
   region_bindings?: string[];
   code_snippet?: string;
+  preview_html?: string;
 }
+
+export interface CreateProductComponentPayload {
+  component_id?: string;
+  name: string;
+  purpose?: string;
+  states?: string[];
+  recipe_id?: string;
+  used_by_screens?: string[];
+  props_ts?: string;
+  a11y_rules?: string[];
+  visual_crop_url?: string;
+  region_bindings?: string[];
+  code_snippet?: string;
+  preview_html?: string;
+  expected_rev?: number;
+}
+
+export type PatchProductComponentPayload = Partial<Omit<ComponentSpec, 'component_id'>> & {
+  expected_rev?: number;
+};
 
 export interface ScreenRegionOverlay {
   region_id: string;

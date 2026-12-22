@@ -19,7 +19,7 @@ from ..contracts.domain_model import (
 from ..contracts.feature_space import ExplorationTopic, FeatureSpace, FeatureSpec
 from ..contracts.feedback import FeedbackItem
 from ..contracts.iteration import Iteration
-from ..contracts.product_project import ConceptSpace, ProductProject, ScreenNode
+from ..contracts.product_project import ComponentSpec, ConceptSpace, MoodboardItem, ProductProject, ScreenNode
 from ..storage.design_store import DesignSystemStore
 from ..storage.product_store import (
     ProductProjectStore,
@@ -190,6 +190,7 @@ class ProductService:
                                 "visual_crop_url": "",
                                 "region_bindings": [],
                                 "code_snippet": "",
+                                "preview_html": "",
                                 "recipe_id": "",
                                 "used_by_screens": [sid],
                             }
@@ -402,6 +403,98 @@ class ProductService:
             sync_design=True,
         )
         return saved
+
+    # ---- Components ----
+
+    def upsert_component(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        component_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, ComponentSpec]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> ComponentSpec:
+            if require_existing and p.get_component(component_id) is None:
+                raise FileNotFoundError(f"产品 {p.id} 中未找到组件：{component_id}")
+            return p.upsert_component(data, component_id=component_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def delete_component(
+        self, project_id: str, component_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_component(component_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    def pin_moodboard_item(
+        self,
+        project_id: str,
+        *,
+        provider: str = "references",
+        resource_id: str = "",
+        title: str,
+        image_url: str = "",
+        url: str = "",
+        note: str = "",
+        tags: list[str] | None = None,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, MoodboardItem]:
+        clean_tags = [str(t).strip() for t in (tags or []) if str(t).strip()]
+
+        def _op(p: ProductProject) -> MoodboardItem:
+            existing = next(
+                (
+                    m
+                    for m in p.concept.moodboard
+                    if (image_url and m.image_url == image_url)
+                    or (
+                        resource_id
+                        and m.provider == provider
+                        and m.resource_id == resource_id
+                        and (not image_url or m.image_url == image_url)
+                    )
+                ),
+                None,
+            )
+            if existing is not None:
+                changed = False
+                for t in clean_tags:
+                    if t not in existing.tags:
+                        existing.tags.append(t)
+                        changed = True
+                if note and not existing.note:
+                    existing.note = note
+                    changed = True
+                if changed:
+                    p.concept.refresh_hash(bump_rev=True)
+                    p._bump_rev()
+                return existing
+            item = MoodboardItem.from_dict(
+                {
+                    "provider": provider,
+                    "resource_id": resource_id,
+                    "title": title,
+                    "url": url,
+                    "image_url": image_url,
+                    "note": note,
+                    "tags": clean_tags,
+                },
+                lenient=False,
+            )
+            p.concept.moodboard.append(item)
+            p.concept.refresh_hash(bump_rev=True)
+            p._bump_rev()
+            return item
+
+        return self._mutate(project_id, _op, expected_rev=expected_rev)
 
     # ---- Iterations ----
 
@@ -1184,6 +1277,7 @@ class ProductService:
                                     "component_id": str(c.get("component_id") or ""),
                                     "props_ts": self._truncate_md(" ".join(str(c.get("props_ts") or "").split()), 88),
                                     "states": list(c.get("states") or [])[:4],
+                                    "has_preview": bool(str(c.get("preview_html") or "").strip()),
                                 }
                                 for c in (hn.get("effective_components") or [])[:3]
                             ],

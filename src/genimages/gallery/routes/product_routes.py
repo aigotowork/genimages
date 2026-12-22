@@ -148,6 +148,12 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
         return True
 
+    # ---- Components ----
+    if action == "components" and len(parts) == 2:
+        saved, _ = svc.upsert_component(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
     # ---- Iterations ----
     if action == "iterations" and len(parts) == 2:
         saved, _ = svc.upsert_iteration(
@@ -304,6 +310,14 @@ def handle_patch(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> boo
         handler._send_json(svc.hydrate(saved))
         return True
 
+    # ---- Components ----
+    if action == "components" and len(parts) == 3:
+        saved, _ = svc.upsert_component(
+            pid, body, component_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
     # ---- Iterations ----
     if action == "iterations" and len(parts) == 3:
         saved, _ = svc.upsert_iteration(
@@ -404,6 +418,10 @@ def handle_delete(handler: Any, ctx: Any, path: str) -> bool:
         exp_rev = _query_expected_rev(handler)
         if action == "screens":
             saved = svc.delete_screen(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "components":
+            saved = svc.delete_component(pid, item_id, expected_rev=exp_rev)
             handler._send_json(svc.hydrate(saved))
             return True
         if action == "iterations":

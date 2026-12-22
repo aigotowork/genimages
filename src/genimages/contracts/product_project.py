@@ -511,6 +511,7 @@ class ComponentSpec:
     visual_crop_url: str = ""
     region_bindings: list[str] = field(default_factory=list)
     code_snippet: str = ""
+    preview_html: str = ""
     recipe_id: str = ""
     used_by_screens: list[str] = field(default_factory=list)
 
@@ -525,6 +526,7 @@ class ComponentSpec:
             "visual_crop_url": self.visual_crop_url,
             "region_bindings": list(self.region_bindings),
             "code_snippet": self.code_snippet,
+            "preview_html": self.preview_html,
             "recipe_id": self.recipe_id,
             "used_by_screens": list(self.used_by_screens),
         }
@@ -543,6 +545,7 @@ class ComponentSpec:
             visual_crop_url=str(data.get("visual_crop_url") or "").strip(),
             region_bindings=_clean_list(data.get("region_bindings")),
             code_snippet=str(data.get("code_snippet") or ""),
+            preview_html=str(data.get("preview_html") or ""),
             recipe_id=str(data.get("recipe_id") or "").strip(),
             used_by_screens=_clean_list(data.get("used_by_screens")),
         )
@@ -695,6 +698,68 @@ class ProductProject:
             if j.journey_id.lower() == target:
                 return j
         return None
+
+    def get_component(self, component_id: str) -> ComponentSpec | None:
+        target = component_id.strip().lower()
+        for c in self.components:
+            if c.component_id.lower() == target:
+                return c
+        return None
+
+    # ---- Components ----
+
+    def upsert_component(
+        self,
+        data: dict[str, Any],
+        component_id: str = "",
+        expected_rev: int | None = None,
+    ) -> ComponentSpec:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        raw_id = (component_id or str(data.get("component_id") or data.get("id") or "")).strip()
+        target_id = slugify_product_id(raw_id) if raw_id else ""
+        existing = self.get_component(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "component_id": existing.component_id}
+            merged.pop("expected_rev", None)
+            updated = ComponentSpec.from_dict(merged)
+            idx = self.components.index(existing)
+            self.components[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            payload.pop("expected_rev", None)
+            if target_id:
+                payload["component_id"] = target_id
+            if not str(payload.get("name") or "").strip() and not str(payload.get("component_id") or "").strip():
+                raise ValueError("ComponentSpec.name 或 component_id 不能为空")
+            candidate = ComponentSpec.from_dict(payload)
+            existing_by_slug = self.get_component(candidate.component_id)
+            if existing_by_slug is not None:
+                merged = {**existing_by_slug.to_dict(), **payload, "component_id": existing_by_slug.component_id}
+                updated = ComponentSpec.from_dict(merged)
+                self.components[self.components.index(existing_by_slug)] = updated
+                result = updated
+            else:
+                self.components.append(candidate)
+                result = candidate
+        self._bump_rev()
+        return result
+
+    def delete_component(self, component_id: str, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_component(component_id)
+        if existing is None:
+            raise FileNotFoundError(f"产品 {self.id} 中未找到组件：{component_id}")
+        cid = existing.component_id
+        cid_lower = cid.lower()
+        self.components = [c for c in self.components if c.component_id.lower() != cid_lower]
+        for node in self.nodes:
+            if any(ref.resource_id.strip().lower() == cid_lower for ref in node.bound_components):
+                node.bound_components = [
+                    ref for ref in node.bound_components if ref.resource_id.strip().lower() != cid_lower
+                ]
+        self._bump_rev()
+        return True
 
     # ---- Iterations ----
 
@@ -1587,6 +1652,13 @@ class ProductProject:
                 eid = str(d.get("entity_id") or d.get("id") or "").strip()
                 self.delete_entity(eid, expected_rev=None)
                 summary.append({"op": op, "target": f"entity:{eid}", "status": "ok"})
+            elif op == "upsert_component":
+                comp = self.upsert_component(d, expected_rev=None)
+                summary.append({"op": op, "target": f"component:{comp.component_id}", "status": "ok"})
+            elif op == "delete_component":
+                cid = str(d.get("component_id") or d.get("id") or "").strip()
+                self.delete_component(cid, expected_rev=None)
+                summary.append({"op": op, "target": f"component:{cid}", "status": "ok"})
             elif op == "link_screen":
                 sid = str(d.get("screen_id") or d.get("id") or "").strip()
                 node = self.get_node(sid)

@@ -281,10 +281,32 @@ class ProductProjectStore:
                 except OSError:
                     pass
 
+        components_dir = pdir / "components"
+        stripped_components: list[dict[str, Any]] = []
+        active_comp_preview_files: set[str] = set()
+        for raw_comp in full.get("components") or []:
+            comp_copy = dict(raw_comp)
+            preview_html = str(comp_copy.pop("preview_html", "") or "")
+            cid = str(comp_copy.get("component_id") or "").strip()
+            stripped_components.append(comp_copy)
+            if cid and preview_html.strip():
+                components_dir.mkdir(parents=True, exist_ok=True)
+                preview_name = f"{cid}.preview.html"
+                active_comp_preview_files.add(preview_name)
+                self._atomic_write_text(components_dir / preview_name, preview_html)
+
+        if components_dir.is_dir():
+            for existing_preview in components_dir.glob("*.preview.html"):
+                if existing_preview.name not in active_comp_preview_files:
+                    try:
+                        existing_preview.unlink()
+                    except OSError:
+                        pass
+
         graph_payload = {
             "nodes": stripped_nodes,
             "edges": (full.get("flow") or {}).get("edges") or [],
-            "components": full.get("components") or [],
+            "components": stripped_components,
             "feature_space": full.get("feature_space") or {},
             "architecture": full.get("architecture") or {},
             "links": [lnk.to_dict() for lnk in derive_design_links(project)],
@@ -336,6 +358,19 @@ class ProductProjectStore:
                     ncopy["prototype_html"] = proto_file.read_text(encoding="utf-8")
             raw_nodes.append(ncopy)
 
+        components_dir = pdir / "components"
+        raw_components: list[dict[str, Any]] = []
+        for c in graph.get("components") or []:
+            if not isinstance(c, dict):
+                continue
+            ccopy = dict(c)
+            cid = str(ccopy.get("component_id") or "").strip()
+            if cid:
+                preview_file = components_dir / f"{cid}.preview.html"
+                if preview_file.is_file():
+                    ccopy["preview_html"] = preview_file.read_text(encoding="utf-8")
+            raw_components.append(ccopy)
+
         stream_path = pdir / "stream.json"
         stream = json.loads(stream_path.read_text(encoding="utf-8")) if stream_path.is_file() else {}
         if not isinstance(stream, dict):
@@ -358,7 +393,7 @@ class ProductProjectStore:
                 "nodes": raw_nodes,
                 "edges": graph.get("edges") or [],
             },
-            "components": graph.get("components") or [],
+            "components": raw_components,
             "feature_space": graph.get("feature_space") or {},
             "architecture": graph.get("architecture") or {},
             "iterations": stream.get("iterations") or [],
@@ -1017,6 +1052,15 @@ def _strip_summary_fields(payload: dict[str, Any]) -> dict[str, Any]:
         compact_nodes.append(cn)
     flow["nodes"] = compact_nodes
     out["flow"] = flow
+
+    out["components"] = [
+        {
+            **{k: v for k, v in c.items() if k != "preview_html"},
+            "has_preview": bool(str(c.get("preview_html") or "").strip()),
+        }
+        for c in (out.get("components") or [])
+        if isinstance(c, dict)
+    ]
 
     raw_links = out.pop("links", None) or []
     out["links_count"] = len(raw_links)

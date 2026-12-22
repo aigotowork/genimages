@@ -26,6 +26,7 @@ import type {
   CreateFeaturePayload,
   CreateFeedbackPayload,
   CreateIterationPayload,
+  CreateProductComponentPayload,
   CreateProductDecisionPayload,
   CreateProductProposalPayload,
   CreateProductThreadPayload,
@@ -42,6 +43,7 @@ import type {
   FocusedContextPayload,
   GroupDesignBundle,
   ImpactAnalysis,
+  PatchProductComponentPayload,
   ProductBrief,
   ProductPRD,
   ProductProfile,
@@ -833,6 +835,41 @@ export function updateProductArchitecture(
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+export function createProductComponent(
+  projectId: string,
+  payload: CreateProductComponentPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/components`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchProductComponent(
+  projectId: string,
+  componentId: string,
+  payload: PatchProductComponentPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/components/${encodeURIComponent(componentId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteProductComponent(
+  projectId: string,
+  componentId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/components/${encodeURIComponent(componentId)}${expectedRevQuery(expectedRev)}`,
+    { method: 'DELETE' },
+  );
 }
 
 export function fetchProductImpact(projectId: string, ref: string): Promise<ImpactAnalysis> {

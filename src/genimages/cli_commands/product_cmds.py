@@ -220,6 +220,49 @@ def handle_product(args: argparse.Namespace) -> int:
         _print_json({"id": proj.id, "rev": proj.rev, "screens": [n.to_dict() for n in proj.nodes]})
         return 0
 
+    if action == "component":
+        pid = _resolve_project_id(args)
+        exp_rev = _opt_expected_rev(args)
+        if getattr(args, "delete_id", ""):
+            cid = str(args.delete_id).strip()
+            saved = svc.delete_component(pid, cid, expected_rev=exp_rev)
+            _print_json({"id": saved.id, "rev": saved.rev, "deleted": cid})
+            return 0
+        if getattr(args, "update_id", ""):
+            cid = str(args.update_id).strip()
+            raw = parse_json_arg(args.payload, "--json") if getattr(args, "payload", None) else {}
+            if getattr(args, "name", ""):
+                raw["name"] = args.name
+            if getattr(args, "purpose", None) is not None:
+                raw["purpose"] = args.purpose
+            if getattr(args, "props_ts", None) is not None:
+                raw["props_ts"] = args.props_ts
+            if getattr(args, "preview_html", None) is not None:
+                phtml = str(args.preview_html)
+                raw["preview_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
+            saved, comp = svc.upsert_component(pid, raw, component_id=cid, require_existing=True, expected_rev=exp_rev)
+            _print_json({"id": saved.id, "rev": saved.rev, "component": comp.to_dict()})
+            return 0
+        if getattr(args, "add", False) or getattr(args, "payload", None):
+            raw = parse_json_arg(args.payload, "--json") if getattr(args, "payload", None) else {}
+            if getattr(args, "component_id", ""):
+                raw["component_id"] = args.component_id
+            if getattr(args, "name", ""):
+                raw["name"] = args.name
+            if getattr(args, "purpose", None) is not None:
+                raw["purpose"] = args.purpose
+            if getattr(args, "props_ts", None) is not None:
+                raw["props_ts"] = args.props_ts
+            if getattr(args, "preview_html", None) is not None:
+                phtml = str(args.preview_html)
+                raw["preview_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
+            saved, comp = svc.upsert_component(pid, raw, expected_rev=exp_rev)
+            _print_json({"id": saved.id, "rev": saved.rev, "component": comp.to_dict()})
+            return 0
+        proj = svc.get_project(pid)
+        _print_json({"id": proj.id, "rev": proj.rev, "components": [c.to_dict() for c in proj.components]})
+        return 0
+
     if action == "rule":
         pid = _resolve_project_id(args)
         exp_rev = _opt_expected_rev(args)

@@ -1,5 +1,6 @@
 import {
   useDecideProductExplorationMutation,
+  usePatchProductComponentMutation,
   usePatchProductScreenMutation,
   useUpdateProductExplorationMutation,
 } from '@/shared/api/queries';
@@ -13,6 +14,7 @@ import type {
 } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
+import { LiveComponentSandbox } from '@/shared/ui/LiveComponentSandbox';
 import { SmartImage } from '@/shared/ui/SmartImage';
 import { formatUrlHost, safeHref, safeImageUrl } from '@/shared/utils/safeHref';
 import {
@@ -281,15 +283,40 @@ function BreadboardInspector({
 }
 
 function CompInspector({
+  project,
   node,
   onOpenFullStudio,
 }: {
+  project: ProductProjectSnapshot;
   node: ScreenNode;
   onOpenFullStudio: SliceInspectorRailProps['onOpenFullStudio'];
 }) {
   const regions = node.regions ?? [];
-  const components = node.effective_components ?? [];
+  const rawComponents = node.effective_components ?? [];
+  const components = useMemo(() => {
+    const byId = new Map((project.components ?? []).map((c) => [c.component_id, c]));
+    return rawComponents.map((c) => byId.get(c.component_id) ?? c);
+  }, [project.components, rawComponents]);
   const assets = node.bound_assets ?? [];
+  const patchComponent = usePatchProductComponentMutation();
+  const showToast = useToastStore((s) => s.showToast);
+  const [savingCompId, setSavingCompId] = useState<string | null>(null);
+
+  const handleSaveComponentPreview = async (componentId: string, name: string, html: string) => {
+    setSavingCompId(componentId);
+    try {
+      await patchComponent.mutateAsync({
+        projectId: project.id,
+        componentId,
+        payload: { preview_html: html },
+      });
+      showToast(`已保存活体组件：${name}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存活体组件失败');
+    } finally {
+      setSavingCompId(null);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -359,6 +386,12 @@ function CompInspector({
                 {comp.purpose && (
                   <p className="m-0 text-[11px] leading-snug text-[var(--text-2)]">{comp.purpose}</p>
                 )}
+                <LiveComponentSandbox
+                  component={comp}
+                  compact
+                  isSaving={savingCompId === comp.component_id}
+                  onSavePreviewHtml={(html) => handleSaveComponentPreview(comp.component_id, comp.name, html)}
+                />
                 {comp.states.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {comp.states.map((st) => (
@@ -890,7 +923,12 @@ export function SliceInspectorRail({
             />
           )}
           {selected.kind === 'comp' && screenNode && (
-            <CompInspector key={screenNode.screen_id} node={screenNode} onOpenFullStudio={onOpenFullStudio} />
+            <CompInspector
+              key={screenNode.screen_id}
+              project={project}
+              node={screenNode}
+              onOpenFullStudio={onOpenFullStudio}
+            />
           )}
           {selected.kind === 'prototype' && screenNode && (
             <PrototypeInspector

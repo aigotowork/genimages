@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from ...contracts.product_workbench import ExternalReference
+from ...suite.product_service import ProductService
 
 ASSETS_ROUTE_PREFIX = "/api/references/assets/"
 
@@ -66,13 +67,52 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         if inner and "/" not in inner:
             ref_id = unquote(inner)
             bbox = body.get("bbox")
+            label = str(body.get("label") or "")
+            takeaway = str(body.get("takeaway") or "")
             result = ctx.reference_store.crop_reference(
                 ref_id,
                 bbox,
-                label=str(body.get("label") or ""),
-                takeaway=str(body.get("takeaway") or ""),
+                label=label,
+                takeaway=takeaway,
                 save_as_new=bool(body.get("save_as_new", False)),
             )
+            pin_to_product_id = str(body.get("pin_to_product_id") or "").strip()
+            pin_to_screen_id = str(body.get("pin_to_screen_id") or "").strip()
+            if pin_to_product_id:
+                svc = getattr(ctx, "product_service", None) or ProductService(
+                    ctx.product_store,
+                    ctx.store,
+                    ctx.design_store,
+                    ctx.reference_store,
+                    ctx.catalog_store,
+                )
+                src_ref = ctx.reference_store.get_reference(ref_id)
+                new_ref_dict = result.get("new_reference") if isinstance(result.get("new_reference"), dict) else None
+                pin_res_id = str(new_ref_dict.get("ref_id") or "").strip() if new_ref_dict else ref_id
+                pin_title = (
+                    label.strip()
+                    or (str(new_ref_dict.get("title") or "").strip() if new_ref_dict else "")
+                    or (src_ref.title if src_ref is not None else "")
+                    or str((result.get("annotation") or {}).get("label") or ref_id)
+                )
+                pin_url = (
+                    str(new_ref_dict.get("url") or "").strip()
+                    if new_ref_dict
+                    else (src_ref.url if src_ref is not None else "")
+                )
+                pin_tags = [f"screen:{pin_to_screen_id}"] if pin_to_screen_id else []
+                svc.pin_moodboard_item(
+                    pin_to_product_id,
+                    provider="references",
+                    resource_id=pin_res_id,
+                    title=pin_title,
+                    image_url=str(result.get("crop_url") or ""),
+                    url=pin_url,
+                    note=takeaway.strip(),
+                    tags=pin_tags,
+                )
+                result["pinned_product_id"] = pin_to_product_id
+                result["pinned_screen_id"] = pin_to_screen_id
             handler._send_json(result, HTTPStatus.CREATED)
             return True
 

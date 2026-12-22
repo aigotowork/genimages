@@ -6,6 +6,7 @@ import {
   adoptScreenRevision,
   apiFetch,
   applyProductProposal,
+  createProductComponent,
   createProductDecision,
   createProductEntity,
   createProductExploration,
@@ -19,6 +20,7 @@ import {
   decideProductExploration,
   deleteExternalReference,
   deleteGroupBinding,
+  deleteProductComponent,
   deleteProductEntity,
   deleteProductExploration,
   deleteProductFeature,
@@ -45,6 +47,7 @@ import {
   patchGroupPrd,
   patchGroupProduct,
   patchProductBrief,
+  patchProductComponent,
   patchProductConcept,
   patchProductFlow,
   patchProductMeta,
@@ -95,6 +98,7 @@ import type {
   CreateFeaturePayload,
   CreateFeedbackPayload,
   CreateIterationPayload,
+  CreateProductComponentPayload,
   CreateProductDecisionPayload,
   CreateProductProposalPayload,
   CreateProductThreadPayload,
@@ -109,6 +113,7 @@ import type {
   GroupRecord,
   MediaStreamResponse,
   OverviewResponse,
+  PatchProductComponentPayload,
   PendingAnnotationsResponse,
   ProductBrief,
   ProductPRD,
@@ -710,10 +715,15 @@ export function useCropReferenceMutation() {
   return useMutation({
     mutationFn: ({ refId, payload }: { refId: string; payload: CropReferencePayload }) =>
       cropReference(refId, payload),
-    onSuccess: () => {
+    onSuccess: (_res, { payload }) => {
       qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
       qc.invalidateQueries({ queryKey: queryKeys.designAll });
       qc.invalidateQueries({ queryKey: ['resources', 'catalog'] });
+      if (payload.pin_to_product_id) {
+        qc.invalidateQueries({ queryKey: queryKeys.product(payload.pin_to_product_id) });
+        qc.invalidateQueries({ queryKey: ['product-project', payload.pin_to_product_id] });
+        qc.invalidateQueries({ queryKey: queryKeys.productsAll });
+      }
     },
   });
 }
@@ -1180,6 +1190,57 @@ export function useUpdateProductArchitectureMutation() {
     mutationFn: ({ projectId, payload }: { projectId: string; payload: UpdateArchitecturePayload }) =>
       updateProductArchitecture(projectId, withExpectedRev(qc, projectId, payload)),
     onSuccess: (updated, { projectId }) => syncProductMutationSuccess(qc, projectId, updated),
+    onError: (err, { projectId }) => handleProductMutationError(qc, projectId, err),
+  });
+}
+
+export function useCreateProductComponentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      payload,
+    }: {
+      projectId: string;
+      payload: CreateProductComponentPayload;
+    }) => createProductComponent(projectId, withExpectedRev(qc, projectId, payload)),
+    onSuccess: (updated, { projectId }) => {
+      syncProductMutationSuccess(qc, projectId, updated);
+      qc.invalidateQueries({ queryKey: ['product-project', projectId] });
+    },
+    onError: (err, { projectId }) => handleProductMutationError(qc, projectId, err),
+  });
+}
+
+export function usePatchProductComponentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      componentId,
+      payload,
+    }: {
+      projectId: string;
+      componentId: string;
+      payload: PatchProductComponentPayload;
+    }) => patchProductComponent(projectId, componentId, withExpectedRev(qc, projectId, payload)),
+    onSuccess: (updated, { projectId }) => {
+      syncProductMutationSuccess(qc, projectId, updated);
+      qc.invalidateQueries({ queryKey: ['product-project', projectId] });
+    },
+    onError: (err, { projectId }) => handleProductMutationError(qc, projectId, err),
+  });
+}
+
+export function useDeleteProductComponentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, componentId }: { projectId: string; componentId: string }) =>
+      deleteProductComponent(projectId, componentId, getCachedProductRev(qc, projectId)),
+    onSuccess: (updated, { projectId }) => {
+      syncProductMutationSuccess(qc, projectId, updated);
+      qc.invalidateQueries({ queryKey: ['product-project', projectId] });
+    },
     onError: (err, { projectId }) => handleProductMutationError(qc, projectId, err),
   });
 }

@@ -21,9 +21,11 @@ VALID_CHANGESET_OPS = frozenset(
         "upsert_thread",
         "upsert_screen",
         "upsert_edge",
+        "upsert_component",
         "delete_screen",
         "delete_feature",
         "delete_entity",
+        "delete_component",
         "link_screen",
     }
 )

@@ -2,9 +2,12 @@ import { apiFetch, copyToClipboard } from '@/shared/api/client';
 import {
   queryKeys,
   useCatalogRecipesQuery,
+  useCreateProductComponentMutation,
   useDeleteExternalReferenceMutation,
   useDesignBundlesQuery,
   useExternalReferencesQuery,
+  usePatchProductComponentMutation,
+  usePatchProductConceptMutation,
   useProductProjectQuery,
   useProductProjectsQuery,
 } from '@/shared/api/queries';
@@ -12,10 +15,12 @@ import type {
   ComponentSpec,
   ExternalReference,
   ExternalReferenceKind,
+  MoodboardItem,
   OverviewResponse,
 } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
+import { LiveComponentSandbox } from '@/shared/ui/LiveComponentSandbox';
 import { SmartImage } from '@/shared/ui/SmartImage';
 import { formatUrlHost, safeHref, safeImageUrl } from '@/shared/utils/safeHref';
 import { useQueryClient } from '@tanstack/react-query';
@@ -178,9 +183,19 @@ export function LibraryWorkbenchView({
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number } | null>(null);
   const [annLabel, setAnnLabel] = useState('');
   const [annTakeaway, setAnnTakeaway] = useState('');
+  const [pinTargetScreenId, setPinTargetScreenId] = useState('');
   const [hoveredAnnId, setHoveredAnnId] = useState<string | null>(null);
   const [isSubmittingAnn, setIsSubmittingAnn] = useState<'annotate' | 'crop' | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+
+  // ComponentSpec create & live preview state
+  const [showAddCompForm, setShowAddCompForm] = useState(false);
+  const [compName, setCompName] = useState('');
+  const [compPurpose, setCompPurpose] = useState('');
+  const [compStatesInput, setCompStatesInput] = useState('default, hover, active, disabled');
+  const [compPropsTs, setCompPropsTs] = useState('');
+  const [savingCompId, setSavingCompId] = useState<string | null>(null);
+  const [pinningRefId, setPinningRefId] = useState<string | null>(null);
 
   const { data: designBundles } = useDesignBundlesQuery();
   const { data: productsData } = useProductProjectsQuery();
@@ -210,6 +225,9 @@ export function LibraryWorkbenchView({
   );
   const recipesQuery = useCatalogRecipesQuery(undefined, true);
   const deleteRef = useDeleteExternalReferenceMutation();
+  const createComponent = useCreateProductComponentMutation();
+  const patchComponent = usePatchProductComponentMutation();
+  const patchConcept = usePatchProductConceptMutation();
 
   const groupNames = useMemo(() => {
     const set = new Set<string>();
@@ -488,6 +506,8 @@ export function LibraryWorkbenchView({
       return;
     }
     setIsSubmittingAnn('crop');
+    const shouldPinToProduct = Boolean(productSnapshot?.id) && pinTargetScreenId !== '__none__';
+    const targetScreenId = shouldPinToProduct && pinTargetScreenId ? pinTargetScreenId : undefined;
     try {
       const res = await fetch(`/api/references/${encodeURIComponent(activeAnnotatingRef.ref_id)}/crop`, {
         method: 'POST',
@@ -497,6 +517,12 @@ export function LibraryWorkbenchView({
           label,
           takeaway: annTakeaway.trim(),
           save_as_new: true,
+          ...(shouldPinToProduct && productSnapshot?.id
+            ? {
+                pin_to_product_id: productSnapshot.id,
+                ...(targetScreenId ? { pin_to_screen_id: targetScreenId } : {}),
+              }
+            : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -516,14 +542,109 @@ export function LibraryWorkbenchView({
       }
       await qc.invalidateQueries({ queryKey: ['references'] });
       await qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      if (shouldPinToProduct && productSnapshot?.id) {
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: queryKeys.product(productSnapshot.id) }),
+          qc.invalidateQueries({ queryKey: ['product-project', productSnapshot.id] }),
+          qc.invalidateQueries({ queryKey: queryKeys.productsAll }),
+        ]);
+      }
       setDraftBbox(null);
       setAnnLabel('');
       setAnnTakeaway('');
-      showToast(`已裁切为独立模式切片：${createdTitle}`);
+      showToast(
+        shouldPinToProduct
+          ? `已裁切并钉入产品切片 Pinboard：${createdTitle}`
+          : `已裁切为独立模式切片：${createdTitle}`,
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : '裁切独立模式切片失败');
     } finally {
       setIsSubmittingAnn(null);
+    }
+  };
+
+  const handlePinRefToProduct = async (ref: RichExternalReference) => {
+    if (!productSnapshot) return;
+    const existing = productSnapshot.concept?.moodboard ?? [];
+    if (existing.some((item) => item.resource_id === ref.ref_id && item.provider === 'references')) {
+      showToast(`「${ref.title}」已在 ${productSnapshot.title} 的 Pinboard 中`);
+      return;
+    }
+    const newItem: MoodboardItem = {
+      item_id: `mb-ref-${Date.now().toString(36)}`,
+      provider: 'references',
+      resource_id: ref.ref_id,
+      title: ref.title,
+      url: ref.url || '',
+      image_url: ref.image_url || '',
+      note: ref.notes || '',
+      tags: Array.from(new Set([...(ref.tags ?? []), ...(ref.pattern_type ? [ref.pattern_type] : [])])),
+    };
+    setPinningRefId(ref.ref_id);
+    try {
+      await patchConcept.mutateAsync({
+        projectId: productSnapshot.id,
+        payload: { moodboard: [...existing, newItem] },
+      });
+      showToast(`已钉入 ${productSnapshot.title} 切片 Pinboard：${ref.title}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '钉入切片失败');
+    } finally {
+      setPinningRefId(null);
+    }
+  };
+
+  const handleCreateComponent = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!resolvedProductId) {
+      showToast('请先选择一个产品项目');
+      return;
+    }
+    const name = compName.trim();
+    if (!name) {
+      showToast('请填写组件名称');
+      return;
+    }
+    const states = compStatesInput
+      .split(/[,，\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    try {
+      await createComponent.mutateAsync({
+        projectId: resolvedProductId,
+        payload: {
+          name,
+          purpose: compPurpose.trim(),
+          states: states.length > 0 ? states : ['default'],
+          props_ts: compPropsTs.trim() || undefined,
+        },
+      });
+      setCompName('');
+      setCompPurpose('');
+      setCompStatesInput('default, hover, active, disabled');
+      setCompPropsTs('');
+      setShowAddCompForm(false);
+      showToast(`已新建组件规约：${name}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新建组件规约失败');
+    }
+  };
+
+  const handleSaveComponentPreviewHtml = async (comp: RichComponentSpec, html: string) => {
+    if (!resolvedProductId) return;
+    setSavingCompId(comp.component_id);
+    try {
+      await patchComponent.mutateAsync({
+        projectId: resolvedProductId,
+        componentId: comp.component_id,
+        payload: { preview_html: html },
+      });
+      showToast(`已保存活体组件 HTML：${comp.name}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存活体组件 HTML 失败');
+    } finally {
+      setSavingCompId(null);
     }
   };
 
@@ -854,6 +975,22 @@ export function LibraryWorkbenchView({
                                 {ref.title}
                               </h3>
                               <div className="flex flex-none items-center gap-1">
+                                {productSnapshot && (
+                                  <button
+                                    type="button"
+                                    disabled={pinningRefId === ref.ref_id}
+                                    onClick={() => void handlePinRefToProduct(ref)}
+                                    title={`钉入「${productSnapshot.title}」切片 Pinboard`}
+                                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] disabled:cursor-wait disabled:opacity-60"
+                                  >
+                                    {pinningRefId === ref.ref_id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Pin className="h-3 w-3" />
+                                    )}
+                                    钉入切片
+                                  </button>
+                                )}
                                 {imgSrc && (
                                   <button
                                     type="button"
@@ -949,10 +1086,86 @@ export function LibraryWorkbenchView({
                       {productComponents.length}
                     </span>
                   </div>
-                  <span className="text-[11.5px] text-[var(--muted)]">
-                    可直接交付编码 Agent 的组件契约（Props / 状态机 / 区域绑定 / A11y / 代码片段）
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11.5px] text-[var(--muted)]">
+                      可直接交付编码 Agent 的组件契约（Props / 状态机 / 活体沙盒 / A11y）
+                    </span>
+                    {resolvedProductId && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => setShowAddCompForm((prev) => !prev)}
+                        className="min-h-8 px-3 text-xs"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        新建组件规约
+                      </Button>
+                    )}
+                  </div>
                 </div>
+
+                {showAddCompForm && resolvedProductId && (
+                  <form
+                    onSubmit={(e) => void handleCreateComponent(e)}
+                    className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--accent-border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)] md:grid-cols-2"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={compName}
+                      onChange={(e) => setCompName(e.target.value)}
+                      placeholder="组件名称（如：AudioPlayerBar / FilterPillGroup）"
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    />
+                    <input
+                      type="text"
+                      value={compStatesInput}
+                      onChange={(e) => setCompStatesInput(e.target.value)}
+                      placeholder="状态列表（逗号分隔，如：default, playing, hover, disabled）"
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 font-mono text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    />
+                    <input
+                      type="text"
+                      value={compPurpose}
+                      onChange={(e) => setCompPurpose(e.target.value)}
+                      placeholder="组件职责与使用场景描述…"
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)] md:col-span-2"
+                    />
+                    <textarea
+                      rows={3}
+                      value={compPropsTs}
+                      onChange={(e) => setCompPropsTs(e.target.value)}
+                      spellCheck={false}
+                      placeholder="可选：TypeScript Props 接口定义（如：interface Props { active: boolean; onToggle: () => void; }）"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)] p-2.5 font-mono text-[11.5px] text-[var(--text)] outline-none focus:border-[var(--accent)] md:col-span-2"
+                    />
+                    <div className="flex items-center justify-end gap-2 md:col-span-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setShowAddCompForm(false)}
+                        className="min-h-8 px-3 text-xs"
+                      >
+                        取消
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={createComponent.isPending}
+                        className="min-h-8 px-3.5 text-xs"
+                      >
+                        {createComponent.isPending ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            创建中…
+                          </>
+                        ) : (
+                          '创建组件规约'
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
                 {isProductLoading ? (
                   <div className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 text-[12.5px] text-[var(--muted)]">
@@ -1003,6 +1216,16 @@ export function LibraryWorkbenchView({
                               </span>
                             )}
                           </div>
+
+                          <LiveComponentSandbox
+                            component={comp}
+                            isSaving={savingCompId === comp.component_id}
+                            onSavePreviewHtml={
+                              resolvedProductId
+                                ? (html) => handleSaveComponentPreviewHtml(comp, html)
+                                : undefined
+                            }
+                          />
 
                           {cropSrc && (
                             <div className="aspect-[16/7] w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--panel-2)]">
@@ -1372,6 +1595,31 @@ export function LibraryWorkbenchView({
                       className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)] p-2.5 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
                     />
                   </div>
+
+                  {productSnapshot && (
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="pinboard-crop-target"
+                        className="text-[11.5px] font-medium text-[var(--text-2)]"
+                      >
+                        同时钉入当前产品切片：
+                      </label>
+                      <select
+                        id="pinboard-crop-target"
+                        value={pinTargetScreenId}
+                        onChange={(e) => setPinTargetScreenId(e.target.value)}
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      >
+                        <option value="">全部/不限切片（{productSnapshot.title}）</option>
+                        {(productSnapshot.flow?.nodes ?? []).map((n) => (
+                          <option key={n.screen_id} value={n.screen_id}>
+                            {n.title} ({n.route})
+                          </option>
+                        ))}
+                        <option value="__none__">仅存参考库，不钉入产品</option>
+                      </select>
+                    </div>
+                  )}
 
                   <div className="flex flex-col gap-2 pt-1">
                     <Button
