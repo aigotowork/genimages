@@ -26,21 +26,46 @@ import {
   Code2,
   Component,
   Copy,
+  Crop,
   ExternalLink,
   Globe,
   Image as ImageIcon,
   Layers,
   Loader2,
   MapPin,
+  Pin,
   Plus,
+  Scissors,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import {
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 type LibraryTab = 'references' | 'components';
 type LibraryScope = 'product' | 'all';
+type PatternType = 'visual' | 'flow' | 'component' | 'copy';
+type PatternFilter = '' | PatternType;
+
+interface ReferenceAnnotation {
+  id: string;
+  bbox: [number, number, number, number];
+  label: string;
+  takeaway: string;
+}
+
+interface RichExternalReference extends ExternalReference {
+  pattern_type?: PatternType;
+  annotations?: ReferenceAnnotation[];
+}
 
 interface RichComponentSpec extends ComponentSpec {
   status?: string;
@@ -58,6 +83,39 @@ export interface LibraryWorkbenchViewProps {
 }
 
 const REFERENCE_ASSET_PREFIX = '/api/references/assets/';
+
+const PATTERN_FILTER_OPTIONS: ReadonlyArray<readonly [PatternFilter, string]> = [
+  ['', '全部'],
+  ['visual', '视觉气质 visual'],
+  ['flow', '交互流 flow'],
+  ['component', '组件模式 component'],
+  ['copy', '文案 copy'],
+];
+
+const PATTERN_TYPE_LABELS: Record<string, string> = {
+  visual: '视觉气质',
+  flow: '交互流',
+  component: '组件模式',
+  copy: '文案',
+};
+
+function patternTypeLabel(patternType?: string): string {
+  if (!patternType) return '视觉气质';
+  return PATTERN_TYPE_LABELS[patternType] ?? patternType;
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function round4(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
+
+function formatPct(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
 
 function resolveReferenceImageUrl(raw?: string | null, cacheBust?: number): string | null {
   if (!raw) return null;
@@ -98,10 +156,12 @@ export function LibraryWorkbenchView({
   const [tab, setTab] = useState<LibraryTab>('references');
   const [scope, setScope] = useState<LibraryScope>(activeProductId ? 'product' : 'all');
   const [kindFilter, setKindFilter] = useState<string>('');
+  const [patternFilter, setPatternFilter] = useState<PatternFilter>('');
   const [showAddForm, setShowAddForm] = useState(false);
 
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<ExternalReferenceKind>('website');
+  const [patternType, setPatternType] = useState<PatternType>('visual');
   const [url, setUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [autoCapture, setAutoCapture] = useState(true);
@@ -111,6 +171,16 @@ export function LibraryWorkbenchView({
   const [isCreating, setIsCreating] = useState(false);
   const [capturingIds, setCapturingIds] = useState<Record<string, boolean>>({});
   const [captureBust, setCaptureBust] = useState<Record<string, number>>({});
+
+  // Pinboard Crop & Annotation Studio modal state
+  const [annotatingRef, setAnnotatingRef] = useState<RichExternalReference | null>(null);
+  const [draftBbox, setDraftBbox] = useState<[number, number, number, number] | null>(null);
+  const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number } | null>(null);
+  const [annLabel, setAnnLabel] = useState('');
+  const [annTakeaway, setAnnTakeaway] = useState('');
+  const [hoveredAnnId, setHoveredAnnId] = useState<string | null>(null);
+  const [isSubmittingAnn, setIsSubmittingAnn] = useState<'annotate' | 'crop' | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   const { data: designBundles } = useDesignBundlesQuery();
   const { data: productsData } = useProductProjectsQuery();
@@ -153,13 +223,34 @@ export function LibraryWorkbenchView({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [designBundles, overview, productVisualGroup]);
 
-  const references = useMemo(() => {
-    const list = refsQuery.data?.references ?? [];
+  const allScopedReferences = useMemo<RichExternalReference[]>(() => {
+    const list = (refsQuery.data?.references ?? []) as RichExternalReference[];
     if (scope !== 'product' || !resolvedProductId || productVisualGroup) {
       return list;
     }
     return list.filter((r) => r.product_groups.includes(resolvedProductId) || r.product_groups.length === 0);
   }, [refsQuery.data, scope, resolvedProductId, productVisualGroup]);
+
+  const references = useMemo<RichExternalReference[]>(() => {
+    if (!patternFilter) return allScopedReferences;
+    return allScopedReferences.filter((r) => (r.pattern_type || 'visual') === patternFilter);
+  }, [allScopedReferences, patternFilter]);
+
+  const activeAnnotatingRef = useMemo<RichExternalReference | null>(() => {
+    if (!annotatingRef) return null;
+    return allScopedReferences.find((r) => r.ref_id === annotatingRef.ref_id) ?? annotatingRef;
+  }, [allScopedReferences, annotatingRef]);
+
+  useEffect(() => {
+    if (!annotatingRef) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAnnotatingRef(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [annotatingRef]);
 
   const productComponents = useMemo<RichComponentSpec[]>(() => {
     const raw = productSnapshot?.components ?? [];
@@ -205,6 +296,7 @@ export function LibraryWorkbenchView({
         body: JSON.stringify({
           title: title.trim(),
           kind,
+          pattern_type: patternType,
           url: url.trim(),
           image_url: imageUrl.trim(),
           auto_capture: shouldAutoCapture,
@@ -222,6 +314,7 @@ export function LibraryWorkbenchView({
         setCaptureBust((prev) => ({ ...prev, [saved.ref_id]: Date.now() }));
       }
       setTitle('');
+      setPatternType('visual');
       setUrl('');
       setImageUrl('');
       setNotes('');
@@ -269,6 +362,168 @@ export function LibraryWorkbenchView({
       showToast(`已移除参考：${refTitle}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '删除参考失败');
+    }
+  };
+
+  const handleOpenAnnotator = (ref: RichExternalReference) => {
+    setAnnotatingRef(ref);
+    setDraftBbox(null);
+    setDragOrigin(null);
+    setAnnLabel('');
+    setAnnTakeaway('');
+    setHoveredAnnId(null);
+  };
+
+  const handleCloseAnnotator = () => {
+    if (isSubmittingAnn) return;
+    setAnnotatingRef(null);
+    setDraftBbox(null);
+    setDragOrigin(null);
+    setHoveredAnnId(null);
+  };
+
+  const getNormalizedPoint = (e: ReactPointerEvent<HTMLDivElement>): { x: number; y: number } | null => {
+    const el = stageRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: clamp01((e.clientX - rect.left) / rect.width),
+      y: clamp01((e.clientY - rect.top) / rect.height),
+    };
+  };
+
+  const handleStagePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || isSubmittingAnn) return;
+    const pt = getNormalizedPoint(e);
+    if (!pt) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragOrigin(pt);
+    setDraftBbox([round4(pt.x), round4(pt.y), 0, 0]);
+  };
+
+  const handleStagePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragOrigin) return;
+    const pt = getNormalizedPoint(e);
+    if (!pt) return;
+    const x = Math.min(dragOrigin.x, pt.x);
+    const y = Math.min(dragOrigin.y, pt.y);
+    const w = Math.abs(pt.x - dragOrigin.x);
+    const h = Math.abs(pt.y - dragOrigin.y);
+    setDraftBbox([round4(x), round4(y), round4(w), round4(h)]);
+  };
+
+  const handleStagePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragOrigin) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const pt = getNormalizedPoint(e);
+    setDragOrigin(null);
+    if (!pt) return;
+    const x = Math.min(dragOrigin.x, pt.x);
+    const y = Math.min(dragOrigin.y, pt.y);
+    const w = Math.abs(pt.x - dragOrigin.x);
+    const h = Math.abs(pt.y - dragOrigin.y);
+    if (w < 0.015 || h < 0.015) {
+      setDraftBbox(null);
+      return;
+    }
+    setDraftBbox([round4(x), round4(y), round4(w), round4(h)]);
+  };
+
+  const handleSaveAnnotation = async () => {
+    if (!activeAnnotatingRef || !draftBbox || draftBbox[2] < 0.015 || draftBbox[3] < 0.015) {
+      showToast('请先在参考图上拖拽框选需要钉注的区域');
+      return;
+    }
+    const label = annLabel.trim();
+    if (!label) {
+      showToast('请填写标注名称');
+      return;
+    }
+    const existing = activeAnnotatingRef.annotations ?? [];
+    const nextAnn: ReferenceAnnotation = {
+      id: `ann-${Date.now().toString(36)}`,
+      bbox: draftBbox,
+      label,
+      takeaway: annTakeaway.trim(),
+    };
+    const nextAnnotations = [...existing, nextAnn];
+    setIsSubmittingAnn('annotate');
+    try {
+      const res = await fetch(`/api/references/${encodeURIComponent(activeAnnotatingRef.ref_id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ annotations: nextAnnotations }),
+      });
+      const data = (await res.json().catch(() => ({}))) as RichExternalReference & { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || `保存钉注失败 (HTTP ${res.status})`);
+      }
+      setAnnotatingRef((prev) =>
+        prev ? { ...prev, ...data, annotations: data.annotations ?? nextAnnotations } : prev,
+      );
+      await qc.invalidateQueries({ queryKey: ['references'] });
+      await qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      setDraftBbox(null);
+      setAnnLabel('');
+      setAnnTakeaway('');
+      showToast(`已保存局部钉注：${label}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存局部钉注失败');
+    } finally {
+      setIsSubmittingAnn(null);
+    }
+  };
+
+  const handleCropPattern = async () => {
+    if (!activeAnnotatingRef || !draftBbox || draftBbox[2] < 0.015 || draftBbox[3] < 0.015) {
+      showToast('请先在参考图上拖拽框选需要裁切的局部区域');
+      return;
+    }
+    const label = annLabel.trim();
+    if (!label) {
+      showToast('请填写标注名称作为新切片标题');
+      return;
+    }
+    setIsSubmittingAnn('crop');
+    try {
+      const res = await fetch(`/api/references/${encodeURIComponent(activeAnnotatingRef.ref_id)}/crop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bbox: draftBbox,
+          label,
+          takeaway: annTakeaway.trim(),
+          save_as_new: true,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        cropped_reference?: RichExternalReference;
+        reference?: RichExternalReference;
+        title?: string;
+        ref_id?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || `裁切切片失败 (HTTP ${res.status})`);
+      }
+      const created = data.cropped_reference ?? data.reference;
+      const createdTitle = created?.title || data.title || label;
+      if (created?.ref_id) {
+        setCaptureBust((prev) => ({ ...prev, [created.ref_id]: Date.now() }));
+      }
+      await qc.invalidateQueries({ queryKey: ['references'] });
+      await qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      setDraftBbox(null);
+      setAnnLabel('');
+      setAnnTakeaway('');
+      showToast(`已裁切为独立模式切片：${createdTitle}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '裁切独立模式切片失败');
+    } finally {
+      setIsSubmittingAnn(null);
     }
   };
 
@@ -370,7 +625,7 @@ export function LibraryWorkbenchView({
                     placeholder="参考名称（如：A24 Film Archive 暗房排版）"
                     className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
                   />
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <select
                       aria-label="参考类型"
                       value={kind}
@@ -382,10 +637,21 @@ export function LibraryWorkbenchView({
                       <option value="snippet">交互切片</option>
                     </select>
                     <select
+                      aria-label="模式分类"
+                      value={patternType}
+                      onChange={(e) => setPatternType(e.target.value as PatternType)}
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2.5 text-[12px] text-[var(--text)]"
+                    >
+                      <option value="visual">视觉气质 visual</option>
+                      <option value="flow">交互流 flow</option>
+                      <option value="component">组件模式 component</option>
+                      <option value="copy">文案 copy</option>
+                    </select>
+                    <select
                       aria-label="绑定产品"
                       value={bindGroup}
                       onChange={(e) => setBindGroup(e.target.value)}
-                      className="h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2.5 text-[12px] text-[var(--text)]"
+                      className="h-9 min-w-[140px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2.5 text-[12px] text-[var(--text)]"
                     >
                       <option value="">暂不绑定产品</option>
                       {groupNames.map((g) => (
@@ -463,8 +729,33 @@ export function LibraryWorkbenchView({
                 </form>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {PATTERN_FILTER_OPTIONS.map(([v, label]) => (
+                      <button
+                        key={v || 'all-pattern'}
+                        type="button"
+                        onClick={() => setPatternFilter(v)}
+                        className={`cursor-pointer rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
+                          patternFilter === v
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text-2)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="font-mono text-[11px] text-[var(--muted)]">
+                    {scope === 'product' && productVisualGroup
+                      ? `过滤组：${productVisualGroup} · ${references.length} 条参考`
+                      : `共 ${references.length} 条视觉参考`}
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] text-[var(--muted)]">来源类型：</span>
                   {(
                     [
                       ['', '全部类型'],
@@ -474,23 +765,18 @@ export function LibraryWorkbenchView({
                     ] as const
                   ).map(([v, label]) => (
                     <button
-                      key={v}
+                      key={v || 'all-kind'}
                       type="button"
                       onClick={() => setKindFilter(v)}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
+                      className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                         kindFilter === v
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text-2)] hover:text-[var(--text)]'
+                          ? 'border-[var(--accent-border)] bg-[var(--panel-2)] text-[var(--accent)]'
+                          : 'border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]'
                       }`}
                     >
                       {label}
                     </button>
                   ))}
-                </div>
-                <div className="font-mono text-[11px] text-[var(--muted)]">
-                  {scope === 'product' && productVisualGroup
-                    ? `过滤组：${productVisualGroup} · ${references.length} 条参考`
-                    : `共 ${references.length} 条视觉参考`}
                 </div>
               </div>
 
@@ -511,6 +797,8 @@ export function LibraryWorkbenchView({
                     const imgSrc = resolveReferenceImageUrl(ref.image_url, captureBust[ref.ref_id]);
                     const host = formatUrlHost(ref.url);
                     const isCapturing = Boolean(capturingIds[ref.ref_id]);
+                    const refAnnotations = ref.annotations ?? [];
+                    const refPatternLabel = patternTypeLabel(ref.pattern_type);
                     return (
                       <article
                         key={ref.ref_id}
@@ -532,17 +820,31 @@ export function LibraryWorkbenchView({
 
                           <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
                             {host ? (
-                              <span className="inline-flex max-w-[65%] items-center gap-1 truncate rounded-full border border-white/15 bg-black/70 px-2.5 py-0.5 font-mono text-[10.5px] text-white backdrop-blur-sm">
+                              <span className="inline-flex max-w-[55%] items-center gap-1 truncate rounded-full border border-white/15 bg-black/70 px-2.5 py-0.5 font-mono text-[10.5px] text-white backdrop-blur-sm">
                                 <Globe className="h-3 w-3 flex-none opacity-80" />
                                 <span className="truncate">{host}</span>
                               </span>
                             ) : (
                               <span />
                             )}
-                            <span className="rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
-                              {kindLabel(ref.kind)}
-                            </span>
+                            <div className="flex items-center gap-1">
+                              <span className="rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white/95 backdrop-blur-sm">
+                                {refPatternLabel}
+                              </span>
+                              <span className="rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white/80 backdrop-blur-sm">
+                                {kindLabel(ref.kind)}
+                              </span>
+                            </div>
                           </div>
+
+                          {refAnnotations.length > 0 && (
+                            <div className="pointer-events-none absolute right-2.5 bottom-2.5">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-black/75 px-2.5 py-0.5 text-[10.5px] font-medium text-amber-200 backdrop-blur-sm">
+                                <Pin className="h-3 w-3" />
+                                {refAnnotations.length} 处局部钉注
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex flex-1 flex-col justify-between gap-3 p-4">
@@ -552,6 +854,17 @@ export function LibraryWorkbenchView({
                                 {ref.title}
                               </h3>
                               <div className="flex flex-none items-center gap-1">
+                                {imgSrc && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenAnnotator(ref)}
+                                    title="在截图上框选局部切片或添加钉注"
+                                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 text-[11px] font-medium text-[var(--accent)] transition-colors hover:brightness-95"
+                                  >
+                                    <Crop className="h-3 w-3" />
+                                    框选切片 / 钉注
+                                  </button>
+                                )}
                                 {href && (
                                   <button
                                     type="button"
@@ -882,6 +1195,288 @@ export function LibraryWorkbenchView({
           )}
         </div>
       </div>
+
+      {activeAnnotatingRef && (
+        <dialog
+          open
+          aria-modal="true"
+          aria-label={`框选切片与局部钉注：${activeAnnotatingRef.title}`}
+          className="fixed inset-0 z-50 m-0 flex h-full w-full max-w-none max-h-none items-center justify-center border-0 bg-black/70 p-3 backdrop-blur-sm sm:p-6"
+        >
+          <div className="flex max-h-[92vh] w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-2xl">
+            <div className="flex flex-none items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--panel)] px-5 py-3.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Crop className="h-4 w-4 text-[var(--accent)]" />
+                  <h2 className="m-0 truncate text-[15px] font-bold text-[var(--text)]">
+                    {activeAnnotatingRef.title}
+                  </h2>
+                  <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent)]">
+                    {patternTypeLabel(activeAnnotatingRef.pattern_type)}
+                  </span>
+                  <span className="rounded-full bg-[var(--panel-2)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--muted)]">
+                    {(activeAnnotatingRef.annotations ?? []).length} 处局部钉注
+                  </span>
+                </div>
+                <p className="mt-0.5 mb-0 text-[11.5px] text-[var(--muted)]">
+                  在截图上按住鼠标左键拖拽框选区域，填写标注名称与借鉴要点后可保存局部钉注或裁切为独立模式切片（按
+                  Esc 关闭）。
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="关闭框选切片与钉注窗口"
+                onClick={handleCloseAnnotator}
+                disabled={Boolean(isSubmittingAnn)}
+                className="flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel-2)] text-[var(--muted)] transition-colors hover:text-[var(--text)] disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px]">
+              {/* Interactive Screenshot Stage */}
+              <div className="flex min-h-0 items-center justify-center overflow-auto bg-[#0e0f12] p-4 sm:p-6">
+                {(() => {
+                  const modalImgSrc = resolveReferenceImageUrl(
+                    activeAnnotatingRef.image_url,
+                    captureBust[activeAnnotatingRef.ref_id],
+                  );
+                  const existingAnnotations = activeAnnotatingRef.annotations ?? [];
+                  if (!modalImgSrc) {
+                    return (
+                      <div className="flex flex-col items-center gap-2 text-[var(--muted)]">
+                        <ImageIcon className="h-7 w-7 opacity-50" />
+                        <span className="text-[12px]">当前参考尚未加载可用截图</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      ref={stageRef}
+                      onPointerDown={handleStagePointerDown}
+                      onPointerMove={handleStagePointerMove}
+                      onPointerUp={handleStagePointerUp}
+                      className="relative inline-block max-w-full cursor-crosshair select-none touch-none overflow-hidden rounded-xl border border-white/15 shadow-xl"
+                    >
+                      <img
+                        src={modalImgSrc}
+                        alt={activeAnnotatingRef.title}
+                        draggable={false}
+                        className="block max-h-[72vh] w-auto max-w-full object-contain pointer-events-none select-none"
+                      />
+
+                      {/* Existing Pinned BBox Overlays */}
+                      {existingAnnotations.map((ann, idx) => {
+                        const [x, y, w, h] = ann.bbox;
+                        const isHovered = hoveredAnnId === ann.id;
+                        return (
+                          <div
+                            key={ann.id || `${ann.label}-${idx}`}
+                            onMouseEnter={() => setHoveredAnnId(ann.id)}
+                            onMouseLeave={() => setHoveredAnnId((cur) => (cur === ann.id ? null : cur))}
+                            style={{
+                              left: `${clamp01(x) * 100}%`,
+                              top: `${clamp01(y) * 100}%`,
+                              width: `${clamp01(w) * 100}%`,
+                              height: `${clamp01(h) * 100}%`,
+                            }}
+                            className={`group/pin absolute rounded-sm border-2 transition-colors ${
+                              isHovered
+                                ? 'z-20 border-amber-300 bg-amber-400/25 shadow-[0_0_0_2px_rgba(251,191,36,0.35)]'
+                                : 'z-10 border-amber-400/90 bg-amber-400/10 hover:bg-amber-400/20'
+                            }`}
+                          >
+                            <div className="pointer-events-none absolute -top-6 left-0 flex max-w-[260px] items-center gap-1 rounded bg-black/85 px-1.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-amber-200 shadow">
+                              <span className="font-mono text-[10px] text-amber-400">#{idx + 1}</span>
+                              <span className="truncate">{ann.label}</span>
+                            </div>
+                            {isHovered && ann.takeaway && (
+                              <div className="pointer-events-none absolute top-full left-0 z-30 mt-1.5 w-60 rounded-lg border border-amber-300/40 bg-black/92 p-2 text-[11px] leading-relaxed text-white shadow-lg">
+                                <div className="font-semibold text-amber-200">{ann.label}</div>
+                                <div className="mt-0.5 text-white/85">{ann.takeaway}</div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {/* Active Drag Selection Box */}
+                      {draftBbox && draftBbox[2] > 0 && draftBbox[3] > 0 && (
+                        <div
+                          style={{
+                            left: `${draftBbox[0] * 100}%`,
+                            top: `${draftBbox[1] * 100}%`,
+                            width: `${draftBbox[2] * 100}%`,
+                            height: `${draftBbox[3] * 100}%`,
+                          }}
+                          className="pointer-events-none absolute z-30 rounded-sm border-2 border-dashed border-sky-400 bg-sky-400/20 shadow-[0_0_0_1px_rgba(14,165,233,0.4)]"
+                        >
+                          <span className="absolute -top-6 left-0 rounded bg-sky-600 px-1.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap text-white shadow">
+                            {formatPct(draftBbox[0])}, {formatPct(draftBbox[1])} · {formatPct(draftBbox[2])}×
+                            {formatPct(draftBbox[3])}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Inspector & Annotations Sidebar */}
+              <div className="flex min-h-0 flex-col border-t border-[var(--border)] bg-[var(--panel)] lg:border-t-0 lg:border-l">
+                <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12.5px] font-semibold text-[var(--text)]">
+                      新建局部钉注 / 模式切片
+                    </span>
+                    {draftBbox ? (
+                      <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--accent)]">
+                        [{draftBbox.map((n) => n.toFixed(2)).join(', ')}]
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-[var(--muted)]">未框选区域</span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="pinboard-ann-label"
+                      className="text-[11.5px] font-medium text-[var(--text-2)]"
+                    >
+                      标注名称
+                    </label>
+                    <input
+                      id="pinboard-ann-label"
+                      type="text"
+                      value={annLabel}
+                      onChange={(e) => setAnnLabel(e.target.value)}
+                      placeholder="如：悬浮筛选胶囊栏 / 暗房音频波形条"
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="pinboard-ann-takeaway"
+                      className="text-[11.5px] font-medium text-[var(--text-2)]"
+                    >
+                      借鉴要点
+                    </label>
+                    <textarea
+                      id="pinboard-ann-takeaway"
+                      rows={3}
+                      value={annTakeaway}
+                      onChange={(e) => setAnnTakeaway(e.target.value)}
+                      placeholder="写下值得复用的信息层级、间距节奏、状态反馈或文案技巧…"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)] p-2.5 text-[12.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-1">
+                    <Button
+                      variant="primary"
+                      type="button"
+                      disabled={!draftBbox || !annLabel.trim() || Boolean(isSubmittingAnn)}
+                      onClick={() => void handleSaveAnnotation()}
+                      className="min-h-9 w-full justify-center text-xs"
+                    >
+                      {isSubmittingAnn === 'annotate' ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          正在保存局部钉注…
+                        </>
+                      ) : (
+                        <>
+                          <Pin className="h-3.5 w-3.5" />
+                          保存局部钉注
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      disabled={!draftBbox || !annLabel.trim() || Boolean(isSubmittingAnn)}
+                      onClick={() => void handleCropPattern()}
+                      className="min-h-9 w-full justify-center text-xs"
+                    >
+                      {isSubmittingAnn === 'crop' ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          正在裁切独立切片…
+                        </>
+                      ) : (
+                        <>
+                          <Scissors className="h-3.5 w-3.5" />
+                          裁切为独立模式切片
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-[var(--text)]">
+                      已有局部钉注 ({(activeAnnotatingRef.annotations ?? []).length})
+                    </span>
+                    {draftBbox && (
+                      <button
+                        type="button"
+                        onClick={() => setDraftBbox(null)}
+                        className="cursor-pointer text-[11px] text-[var(--muted)] hover:text-[var(--text)]"
+                      >
+                        清除当前框选
+                      </button>
+                    )}
+                  </div>
+
+                  {(activeAnnotatingRef.annotations ?? []).length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--panel-2)]/50 px-3.5 py-6 text-center text-[11.5px] text-[var(--muted)]">
+                      暂无局部钉注。直接在左侧截图拖拽画框即可开始拆解。
+                    </div>
+                  ) : (
+                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                      {(activeAnnotatingRef.annotations ?? []).map((ann, idx) => {
+                        const isHovered = hoveredAnnId === ann.id;
+                        return (
+                          <li
+                            key={ann.id || `${ann.label}-${idx}`}
+                            onMouseEnter={() => setHoveredAnnId(ann.id)}
+                            onMouseLeave={() => setHoveredAnnId((cur) => (cur === ann.id ? null : cur))}
+                            className={`rounded-xl border p-2.5 transition-colors ${
+                              isHovered
+                                ? 'border-amber-400/70 bg-amber-500/10'
+                                : 'border-[var(--border)] bg-[var(--panel-2)]/70'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12px] font-semibold text-[var(--text)]">
+                                <span className="mr-1 font-mono text-[10.5px] text-[var(--accent)]">
+                                  #{idx + 1}
+                                </span>
+                                {ann.label}
+                              </span>
+                              <span className="font-mono text-[10px] text-[var(--muted)]">
+                                {formatPct(ann.bbox[2])}×{formatPct(ann.bbox[3])}
+                              </span>
+                            </div>
+                            {ann.takeaway && (
+                              <p className="mt-1 mb-0 text-[11.5px] leading-relaxed text-[var(--text-2)]">
+                                {ann.takeaway}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </dialog>
+      )}
     </div>
   );
 }

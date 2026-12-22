@@ -15,6 +15,7 @@ import {
   createProductProject,
   createProductProposal,
   createProductThread,
+  cropReference,
   decideProductExploration,
   deleteExternalReference,
   deleteGroupBinding,
@@ -48,6 +49,7 @@ import {
   patchProductFlow,
   patchProductMeta,
   patchProductScreen,
+  patchReference,
   patchScreenWireframe,
   promoteProductFeedback,
   rejectProductProposal,
@@ -96,9 +98,11 @@ import type {
   CreateProductDecisionPayload,
   CreateProductProposalPayload,
   CreateProductThreadPayload,
+  CropReferencePayload,
   DecideExplorationPayload,
   DesignSystemSpec,
   ExternalReference,
+  ExternalReferencePatchPayload,
   FlowPatchPayload,
   GeneratePayload,
   GroupDesignBundle,
@@ -684,6 +688,32 @@ export function useUpsertExternalReferenceMutation() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
       qc.invalidateQueries({ queryKey: queryKeys.designAll });
+    },
+  });
+}
+
+export function usePatchReferenceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ refId, payload }: { refId: string; payload: ExternalReferencePatchPayload }) =>
+      patchReference(refId, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      qc.invalidateQueries({ queryKey: ['resources', 'catalog'] });
+    },
+  });
+}
+
+export function useCropReferenceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ refId, payload }: { refId: string; payload: CropReferencePayload }) =>
+      cropReference(refId, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
+      qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      qc.invalidateQueries({ queryKey: ['resources', 'catalog'] });
     },
   });
 }

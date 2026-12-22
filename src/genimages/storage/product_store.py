@@ -251,21 +251,33 @@ class ProductProjectStore:
 
         stripped_nodes: list[dict[str, Any]] = []
         active_md_files: set[str] = set()
+        active_proto_files: set[str] = set()
         for raw_node in (full.get("flow") or {}).get("nodes") or []:
             node_copy = dict(raw_node)
             spec_md = str(node_copy.pop("spec_md", "") or "")
+            prototype_html = str(node_copy.pop("prototype_html", "") or "")
             sid = str(node_copy.get("screen_id") or "").strip()
             stripped_nodes.append(node_copy)
             if sid and spec_md.strip():
                 md_name = f"{sid}.md"
                 active_md_files.add(md_name)
                 self._atomic_write_text(screens_dir / md_name, spec_md)
+            if sid and prototype_html.strip():
+                proto_name = f"{sid}.prototype.html"
+                active_proto_files.add(proto_name)
+                self._atomic_write_text(screens_dir / proto_name, prototype_html)
 
-        # Remove stale screen markdown files for deleted screens or emptied specs
+        # Remove stale screen markdown / prototype files for deleted screens or emptied specs
         for existing_md in screens_dir.glob("*.md"):
             if existing_md.name not in active_md_files:
                 try:
                     existing_md.unlink()
+                except OSError:
+                    pass
+        for existing_proto in screens_dir.glob("*.prototype.html"):
+            if existing_proto.name not in active_proto_files:
+                try:
+                    existing_proto.unlink()
                 except OSError:
                     pass
 
@@ -319,6 +331,9 @@ class ProductProjectStore:
                 md_file = screens_dir / f"{sid}.md"
                 if md_file.is_file():
                     ncopy["spec_md"] = md_file.read_text(encoding="utf-8")
+                proto_file = screens_dir / f"{sid}.prototype.html"
+                if proto_file.is_file():
+                    ncopy["prototype_html"] = proto_file.read_text(encoding="utf-8")
             raw_nodes.append(ncopy)
 
         stream_path = pdir / "stream.json"
@@ -989,7 +1004,11 @@ def _strip_summary_fields(payload: dict[str, Any]) -> dict[str, Any]:
     flow = dict(out.get("flow") or {})
     compact_nodes: list[dict[str, Any]] = []
     for n in flow.get("nodes") or []:
-        cn = {k: v for k, v in n.items() if k not in ("spec_md", "wireframe", "wireframe_blocks", "slots")}
+        cn = {
+            k: v
+            for k, v in n.items()
+            if k not in ("spec_md", "prototype_html", "wireframe", "wireframe_blocks", "slots")
+        }
         cn["slots_count"] = len(n.get("slots") or [])
         if isinstance(cn.get("screen_audit"), dict):
             sa = dict(cn["screen_audit"])
@@ -1133,9 +1152,11 @@ def build_hydrated_product_project(
             }
 
         has_comp = any(bool(s.get("active_revision")) for s in slots)
+        has_proto = bool(node.prototype_html.strip())
         hydrated_nodes.append(
             {
                 **node.to_dict(),
+                "has_prototype": has_proto,
                 "wireframe_authored": wf_authored,
                 "wireframe_blocks": [wb.to_dict() for wb in wf_blocks],
                 "slots": slots,
@@ -1145,6 +1166,7 @@ def build_hydrated_product_project(
                 "representation_flags": {
                     "spec": True,
                     "wireframe": True,
+                    "prototype": has_proto,
                     "visual_comp": has_comp,
                     "live": bool(live_url),
                     "audit": bool(matched_probe is not None or screen_vdiff),

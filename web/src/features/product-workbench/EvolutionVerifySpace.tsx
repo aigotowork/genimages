@@ -1,4 +1,5 @@
 import { formatChangeSetOp } from '@/features/product-workbench/CollabInboxDrawer';
+import { ResourcePickerDrawer } from '@/features/product-workbench/ResourcePickerDrawer';
 import {
   deriveProductVerifyFromSnapshot,
   useApplyProductProposalMutation,
@@ -24,6 +25,9 @@ import type {
   FeedbackSource,
   FeedbackStatus,
   ProductProjectSnapshot,
+  RepresentationKind,
+  ResourceCatalogItem,
+  ResourceRef,
 } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
@@ -41,6 +45,7 @@ import {
   GitCompare,
   GitPullRequest,
   Globe,
+  ImagePlus,
   Layers,
   Lightbulb,
   MessageSquarePlus,
@@ -52,6 +57,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -137,6 +143,10 @@ export function EvolutionVerifySpace({
   const [newOptCons, setNewOptCons] = useState('');
   const [pendingDecide, setPendingDecide] = useState<{ topicId: string; optionId: string } | null>(null);
   const [decideRationale, setDecideRationale] = useState('');
+  const [decidePromoteScreenId, setDecidePromoteScreenId] = useState('');
+  const [attachPickerTarget, setAttachPickerTarget] = useState<{ topicId: string; optionId: string } | null>(
+    null,
+  );
 
   // Feedback pool state
   const [fbStatusFilter, setFbStatusFilter] = useState<'all' | 'open' | FeedbackStatus>('all');
@@ -302,7 +312,82 @@ export function EvolutionVerifySpace({
     }
   };
 
-  const handleDecide = async (topicId: string, optionId: string, rationaleMd?: string) => {
+  const inferDefaultPromoteScreen = (topic: ExplorationTopic): string => {
+    const screenIds = new Set(project.flow.nodes.map((n) => n.screen_id));
+    for (const ref of topic.affected_refs ?? []) {
+      if (ref.startsWith('screen:')) {
+        const sid = ref.slice('screen:'.length).trim();
+        if (screenIds.has(sid)) return sid;
+      }
+    }
+    return '';
+  };
+
+  const handleAttachResource = async (item: ResourceCatalogItem) => {
+    if (!attachPickerTarget) return;
+    const topic = topics.find((t) => t.topic_id === attachPickerTarget.topicId);
+    if (!topic) return;
+    const validKinds: RepresentationKind[] = [
+      'spec',
+      'wireframe',
+      'visual_comp',
+      'live_component',
+      'external_ref',
+      'audit_report',
+    ];
+    const kind: RepresentationKind = validKinds.includes(item.kind as RepresentationKind)
+      ? (item.kind as RepresentationKind)
+      : 'external_ref';
+    const nextRef: ResourceRef = {
+      resource_id: item.resource_id,
+      provider: item.provider,
+      kind,
+      role: 'option_comp',
+      uri: item.image_url || item.url,
+      title: item.title,
+    };
+    const nextOptions = topic.options.map((opt) => {
+      if (opt.option_id !== attachPickerTarget.optionId) return opt;
+      const deduped = (opt.attachments ?? []).filter((a) => a.resource_id !== nextRef.resource_id);
+      return { ...opt, attachments: [...deduped, nextRef] };
+    });
+    try {
+      await updateExploration.mutateAsync({
+        projectId: project.id,
+        topicId: topic.topic_id,
+        payload: { options: nextOptions },
+      });
+      setAttachPickerTarget(null);
+      showToast(`已贴入视觉参考：${item.title}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '贴入参考失败');
+    }
+  };
+
+  const handleRemoveAttachment = async (topic: ExplorationTopic, optionId: string, resourceId: string) => {
+    const nextOptions = topic.options.map((opt) =>
+      opt.option_id === optionId
+        ? { ...opt, attachments: (opt.attachments ?? []).filter((a) => a.resource_id !== resourceId) }
+        : opt,
+    );
+    try {
+      await updateExploration.mutateAsync({
+        projectId: project.id,
+        topicId: topic.topic_id,
+        payload: { options: nextOptions },
+      });
+      showToast('已移除方案附图');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '移除附图失败');
+    }
+  };
+
+  const handleDecide = async (
+    topicId: string,
+    optionId: string,
+    rationaleMd?: string,
+    promoteToScreenId?: string,
+  ) => {
     try {
       await decideExploration.mutateAsync({
         projectId: project.id,
@@ -310,12 +395,18 @@ export function EvolutionVerifySpace({
         payload: {
           option_id: optionId,
           rationale_md: rationaleMd?.trim() || undefined,
+          promote_to_screen_id: promoteToScreenId?.trim() || undefined,
           actor_name: '设计师',
         },
       });
       setPendingDecide(null);
       setDecideRationale('');
-      showToast('已拍板采纳方案并沉淀 ADR');
+      setDecidePromoteScreenId('');
+      showToast(
+        promoteToScreenId?.trim()
+          ? `已拍板采纳方案，沉淀 ADR 并晋升至页面 ${promoteToScreenId}`
+          : '已拍板采纳方案并沉淀 ADR',
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : '拍板失败');
     }
@@ -977,25 +1068,67 @@ export function EvolutionVerifySpace({
                                       return imgSrc ? (
                                         <div
                                           key={att.resource_id}
-                                          className="aspect-[16/10] overflow-hidden rounded-lg border border-[var(--border)] bg-[#161513]"
+                                          className="group/att relative aspect-[16/10] overflow-hidden rounded-lg border border-[var(--border)] bg-[#161513]"
                                         >
                                           <SmartImage
                                             src={imgSrc}
                                             alt={att.title || att.resource_id}
-                                            className="h-full w-full object-cover"
+                                            className="h-full w-full object-contain"
                                           />
+                                          <button
+                                            type="button"
+                                            aria-label={`移除附图 ${att.title || att.resource_id}`}
+                                            onClick={() =>
+                                              void handleRemoveAttachment(
+                                                topic,
+                                                opt.option_id,
+                                                att.resource_id,
+                                              )
+                                            }
+                                            className="absolute top-1.5 right-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-black/70 text-white/85 opacity-0 transition-opacity hover:bg-[var(--danger)] group-hover/att:opacity-100"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </button>
                                         </div>
                                       ) : (
                                         <span
                                           key={att.resource_id}
-                                          className="rounded bg-[var(--panel-2)] px-2 py-1 font-mono text-[10px] text-[var(--text-2)]"
+                                          className="inline-flex items-center justify-between gap-1 rounded bg-[var(--panel-2)] px-2 py-1 font-mono text-[10px] text-[var(--text-2)]"
                                         >
-                                          {att.title || att.resource_id}
+                                          <span className="truncate">{att.title || att.resource_id}</span>
+                                          <button
+                                            type="button"
+                                            aria-label={`移除附件 ${att.title || att.resource_id}`}
+                                            onClick={() =>
+                                              void handleRemoveAttachment(
+                                                topic,
+                                                opt.option_id,
+                                                att.resource_id,
+                                              )
+                                            }
+                                            className="cursor-pointer text-[var(--muted)] hover:text-[var(--danger)]"
+                                          >
+                                            <X className="h-2.5 w-2.5" />
+                                          </button>
                                         </span>
                                       );
                                     })}
                                   </div>
                                 )}
+                                <div className="flex items-center">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setAttachPickerTarget({
+                                        topicId: topic.topic_id,
+                                        optionId: opt.option_id,
+                                      })
+                                    }
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-[var(--border)] px-2 py-1 text-[10.5px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                                  >
+                                    <ImagePlus className="h-3 w-3" />+ 贴入参考/视觉图
+                                  </button>
+                                </div>
                                 {opt.pros.length > 0 && (
                                   <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px] text-[var(--tone-emerald-text)]">
                                     {opt.pros.map((p) => (
@@ -1022,12 +1155,28 @@ export function EvolutionVerifySpace({
                                       placeholder="拍板理由（可选，自动写入 ADR）"
                                       className="h-8 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[11.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
                                     />
+                                    {project.flow.nodes.length > 0 && (
+                                      <select
+                                        aria-label="晋升至目标页面"
+                                        value={decidePromoteScreenId}
+                                        onChange={(e) => setDecidePromoteScreenId(e.target.value)}
+                                        className="h-8 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 text-[11px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                                      >
+                                        <option value="">仅沉淀 ADR（不晋升附图）</option>
+                                        {project.flow.nodes.map((n) => (
+                                          <option key={n.screen_id} value={n.screen_id}>
+                                            晋升至页面：{n.title} ({n.screen_id})
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
                                     <div className="flex items-center justify-end gap-1.5">
                                       <Button
                                         variant="ghost"
                                         onClick={() => {
                                           setPendingDecide(null);
                                           setDecideRationale('');
+                                          setDecidePromoteScreenId('');
                                         }}
                                         className="min-h-7 px-2 text-[11px]"
                                       >
@@ -1037,7 +1186,12 @@ export function EvolutionVerifySpace({
                                         variant="primary"
                                         disabled={decideExploration.isPending}
                                         onClick={() =>
-                                          void handleDecide(topic.topic_id, opt.option_id, decideRationale)
+                                          void handleDecide(
+                                            topic.topic_id,
+                                            opt.option_id,
+                                            decideRationale,
+                                            decidePromoteScreenId,
+                                          )
                                         }
                                         className="min-h-7 px-2.5 text-[11px]"
                                       >
@@ -1058,6 +1212,7 @@ export function EvolutionVerifySpace({
                                           optionId: opt.option_id,
                                         });
                                         setDecideRationale('');
+                                        setDecidePromoteScreenId(inferDefaultPromoteScreen(topic));
                                       }}
                                       className="min-h-7 cursor-pointer rounded-md px-2 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:bg-[var(--panel-2)] hover:text-[var(--accent)]"
                                     >
@@ -1071,6 +1226,7 @@ export function EvolutionVerifySpace({
                                     onClick={() => {
                                       setPendingDecide({ topicId: topic.topic_id, optionId: opt.option_id });
                                       setDecideRationale('');
+                                      setDecidePromoteScreenId(inferDefaultPromoteScreen(topic));
                                     }}
                                     className="min-h-8 w-full justify-center border border-[var(--border)] text-[11.5px] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                                   >
@@ -1499,6 +1655,13 @@ export function EvolutionVerifySpace({
           </div>
         </div>
       )}
+
+      <ResourcePickerDrawer
+        open={Boolean(attachPickerTarget)}
+        title="为探索方案贴入参考切片或视觉稿"
+        onClose={() => setAttachPickerTarget(null)}
+        onPick={(item) => void handleAttachResource(item)}
+      />
     </div>
   );
 }

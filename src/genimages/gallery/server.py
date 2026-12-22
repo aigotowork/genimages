@@ -521,7 +521,7 @@ class GalleryServer:
                         task = task_manager.update_position(tid, float(body["x"]), float(body["y"]))
                         self._send_json(task.to_dict())
                         return
-                    for mod in (product_routes, design_routes, asset_routes):
+                    for mod in (product_routes, design_routes, asset_routes, reference_routes):
                         if mod.handle_patch(self, server_ref, path, body):
                             return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -18,7 +19,10 @@ import subprocess
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
+
+from PIL import Image
 
 from ..contracts import product_workbench as _pw
 from ..contracts.product_workbench import ExternalReference
@@ -238,6 +242,157 @@ class ReferenceStore:
                 return False
             self._write_all_unlocked(kept)
             return True
+
+    def update_reference(self, ref_id: str, patch: dict[str, Any]) -> ExternalReference:
+        """Apply a partial patch (pattern_type, annotations, notes, tags, title, image_url, etc.)."""
+        rid = ref_id.strip()
+        if not rid:
+            raise ValueError("ref_id 不能为空")
+        if not isinstance(patch, dict):
+            raise ValueError("patch 必须是 JSON 对象")
+        allowed_fields = {
+            "pattern_type",
+            "annotations",
+            "notes",
+            "tags",
+            "title",
+            "image_url",
+            "url",
+            "kind",
+            "product_groups",
+        }
+        with self._lock():
+            refs = self._read_all_unlocked()
+            idx = next((i for i, r in enumerate(refs) if r.ref_id == rid), None)
+            if idx is None:
+                raise FileNotFoundError(f"未找到外部参考：{rid}")
+            existing = refs[idx]
+            merged = existing.to_dict()
+            for key, val in patch.items():
+                if key in allowed_fields:
+                    merged[key] = val
+            merged["ref_id"] = existing.ref_id
+            merged["created_at"] = existing.created_at
+            updated = ExternalReference.from_dict(merged, lenient=False)
+            refs[idx] = updated
+            self._write_all_unlocked(refs)
+            return updated
+
+    def crop_reference(
+        self,
+        ref_id: str,
+        bbox: list[float] | tuple[float, ...],
+        *,
+        label: str = "",
+        takeaway: str = "",
+        save_as_new: bool = False,
+    ) -> dict[str, Any]:
+        """Crop a normalized [x, y, w, h] region from a reference's local image into `_references/assets/`."""
+        rid = ref_id.strip()
+        existing = self.get_reference(rid)
+        if existing is None:
+            raise FileNotFoundError(f"未找到外部参考：{ref_id}")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            raise ValueError("bbox 必须是 4 个归一化数字 [x, y, w, h]")
+        try:
+            x, y, w, h = (float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"bbox 必须为数字：{bbox}") from exc
+        if not (0.0 <= x < 1.0 and 0.0 <= y < 1.0 and 0.0 < w <= 1.0 and 0.0 < h <= 1.0):
+            raise ValueError(f"bbox 必须在 0..1 归一化范围内且宽高 > 0：{bbox}")
+        x2 = min(1.0, x + w)
+        y2 = min(1.0, y + h)
+        norm_w = max(0.001, x2 - x)
+        norm_h = max(0.001, y2 - y)
+
+        img_url = existing.image_url.strip()
+        if not img_url.startswith(REFERENCE_ASSET_URL_PREFIX):
+            raise ValueError(f"参考 {rid} 缺少本地图片资源（image_url={img_url or '空'}），无法裁切")
+        src_name = img_url[len(REFERENCE_ASSET_URL_PREFIX) :].strip()
+        resolved = self.resolve_asset_path(src_name)
+        if resolved is None:
+            raise FileNotFoundError(f"未找到参考源图片：{src_name}")
+        src_path, _ = resolved
+
+        clean_label = str(label or "").strip()
+        clean_takeaway = str(takeaway or "").strip()
+        hash_seed = json.dumps(
+            [rid, round(x, 4), round(y, 4), round(norm_w, 4), round(norm_h, 4), clean_label, clean_takeaway],
+            ensure_ascii=False,
+        ).encode("utf-8")
+        short_hash = hashlib.sha256(hash_seed).hexdigest()[:8]
+        safe_id = _sanitize_ref_id(rid)
+        crop_filename = f"{safe_id}-crop-{short_hash}.png"
+        self.ensure_dirs()
+        dest_path = self.assets_dir / crop_filename
+        tmp_path = self.assets_dir / f".tmp-{crop_filename}-{os.getpid()}.png"
+
+        try:
+            with Image.open(src_path) as img:
+                img_w, img_h = img.size
+                left = max(0, min(img_w - 1, int(round(x * img_w))))
+                top = max(0, min(img_h - 1, int(round(y * img_h))))
+                right = max(left + 1, min(img_w, int(round(x2 * img_w))))
+                bottom = max(top + 1, min(img_h, int(round(y2 * img_h))))
+                cropped = img.crop((left, top, right, bottom))
+                crop_w, crop_h = cropped.size
+                cropped.save(tmp_path, format="PNG")
+            os.replace(tmp_path, dest_path)
+        finally:
+            if tmp_path.exists():
+                with contextlib.suppress(OSError):
+                    tmp_path.unlink()
+
+        crop_url = f"{REFERENCE_ASSET_URL_PREFIX}{crop_filename}"
+        annotation: dict[str, Any] = {
+            "id": f"ann-{short_hash}",
+            "bbox": [round(x, 4), round(y, 4), round(norm_w, 4), round(norm_h, 4)],
+            "label": clean_label or f"Crop {short_hash[:4]}",
+            "takeaway": clean_takeaway,
+            "crop_url": crop_url,
+        }
+
+        new_ref: ExternalReference | None = None
+        with self._lock():
+            refs = self._read_all_unlocked()
+            idx = next((i for i, r in enumerate(refs) if r.ref_id == rid), None)
+            if idx is None:
+                raise FileNotFoundError(f"未找到外部参考：{rid}")
+            src_ref = refs[idx]
+            anns = [a for a in src_ref.annotations if a.get("id") != annotation["id"]]
+            anns.append(annotation)
+            src_ref.annotations = anns
+            src_ref.validate()
+            refs[idx] = src_ref
+
+            if save_as_new:
+                new_ref_id = f"{safe_id}-crop-{short_hash}"
+                tags = list(dict.fromkeys([*src_ref.tags, "crop"]))
+                new_ref = ExternalReference(
+                    ref_id=new_ref_id,
+                    kind="image",
+                    pattern_type=src_ref.pattern_type,
+                    title=clean_label or f"{src_ref.title} · Crop",
+                    url=src_ref.url,
+                    image_url=crop_url,
+                    notes=clean_takeaway or src_ref.notes,
+                    tags=tags,
+                    product_groups=list(src_ref.product_groups),
+                )
+                new_ref.validate()
+                refs = [r for r in refs if r.ref_id != new_ref.ref_id]
+                refs.insert(0, new_ref)
+            self._write_all_unlocked(refs)
+
+        result: dict[str, Any] = {
+            "crop_url": crop_url,
+            "width": crop_w,
+            "height": crop_h,
+            "annotation": annotation,
+        }
+        if new_ref is not None:
+            result["new_reference"] = new_ref.to_dict()
+        return result
 
     def capture_reference_snapshot(self, ref_id: str, url: str, *, timeout: int = 12) -> str:
         """Capture a screenshot for `ref_id` into this store's `_references/assets/` directory."""

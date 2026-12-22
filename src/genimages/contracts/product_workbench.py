@@ -31,8 +31,9 @@ WIREFRAME_KINDS = frozenset(
     }
 )
 REFERENCE_KINDS = frozenset({"image", "website", "snippet"})
+REFERENCE_PATTERN_TYPES = frozenset({"visual", "flow", "component", "copy"})
 SAFE_EXTERNAL_SCHEMES = frozenset({"http", "https"})
-SAFE_LOCAL_IMAGE_PREFIXES = ("/files/", "/thumb/")
+SAFE_LOCAL_IMAGE_PREFIXES = ("/files/", "/thumb/", "/api/references/assets/")
 
 
 def _now_iso() -> str:
@@ -343,23 +344,81 @@ def derive_default_wireframe(screen_id: str, key_blocks: list[str], *, title: st
     return blocks
 
 
+def _clean_annotations(items: Any, *, lenient: bool = False) -> list[dict[str, Any]]:
+    if not items:
+        return []
+    if not isinstance(items, list):
+        if lenient:
+            return []
+        raise ValueError("ExternalReference.annotations 必须是数组")
+    out: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for entry in items:
+        if not isinstance(entry, dict):
+            if lenient:
+                continue
+            raise ValueError("annotation 条目必须是 JSON 对象")
+        raw_bbox = entry.get("bbox")
+        if not isinstance(raw_bbox, (list, tuple)) or len(raw_bbox) != 4:
+            if lenient:
+                continue
+            raise ValueError("annotation.bbox 必须是包含 4 个归一化数字的数组 [x, y, w, h]")
+        try:
+            x, y, w, h = (float(raw_bbox[0]), float(raw_bbox[1]), float(raw_bbox[2]), float(raw_bbox[3]))
+        except (TypeError, ValueError) as exc:
+            if lenient:
+                continue
+            raise ValueError(f"annotation.bbox 必须为数字：{raw_bbox}") from exc
+        if lenient:
+            x = max(0.0, min(1.0, x))
+            y = max(0.0, min(1.0, y))
+            w = max(0.001, min(1.0 - x, w))
+            h = max(0.001, min(1.0 - y, h))
+        else:
+            if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 and 0.0 < w <= 1.0 and 0.0 < h <= 1.0):
+                raise ValueError(f"annotation.bbox 必须在 0..1 归一化范围内且宽高 > 0：{raw_bbox}")
+        ann_id = str(entry.get("id") or f"ann-{uuid.uuid4().hex[:6]}").strip()
+        if ann_id in seen_ids:
+            ann_id = f"ann-{uuid.uuid4().hex[:6]}"
+        seen_ids.add(ann_id)
+        item: dict[str, Any] = {
+            "id": ann_id,
+            "bbox": [round(x, 4), round(y, 4), round(w, 4), round(h, 4)],
+            "label": str(entry.get("label") or "").strip(),
+            "takeaway": str(entry.get("takeaway") or "").strip(),
+        }
+        crop_url = str(entry.get("crop_url") or "").strip()
+        if crop_url:
+            if not lenient:
+                validate_safe_url(crop_url, field_name="annotation.crop_url", allow_local_media=True)
+            item["crop_url"] = crop_url
+        out.append(item)
+    return out
+
+
 @dataclass
 class ExternalReference:
     """External inspiration asset (image, website URL, or UI snippet) managed in Reference Library."""
 
     ref_id: str = field(default_factory=lambda: f"ref-{uuid.uuid4().hex[:6]}")
     kind: str = "website"
+    pattern_type: str = "visual"
     title: str = ""
     url: str = ""
     image_url: str = ""
     notes: str = ""
     tags: list[str] = field(default_factory=list)
     product_groups: list[str] = field(default_factory=list)
+    annotations: list[dict[str, Any]] = field(default_factory=list)
     created_at: str = field(default_factory=_now_iso)
 
     def validate(self) -> None:
         if self.kind not in REFERENCE_KINDS:
             raise ValueError(f"不支持的 reference kind: {self.kind}（可选：{sorted(REFERENCE_KINDS)}）")
+        if self.pattern_type not in REFERENCE_PATTERN_TYPES:
+            raise ValueError(
+                f"不支持的 reference pattern_type: {self.pattern_type}（可选：{sorted(REFERENCE_PATTERN_TYPES)}）"
+            )
         if not self.title.strip():
             raise ValueError("ExternalReference.title 不能为空")
         if not self.url.strip() and not self.image_url.strip():
@@ -368,17 +427,20 @@ class ExternalReference:
             validate_safe_url(self.url, field_name="ExternalReference.url", allow_local_media=False)
         if self.image_url.strip():
             validate_safe_url(self.image_url, field_name="ExternalReference.image_url", allow_local_media=True)
+        self.annotations = _clean_annotations(self.annotations, lenient=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "ref_id": self.ref_id,
             "kind": self.kind,
+            "pattern_type": self.pattern_type,
             "title": self.title.strip(),
             "url": self.url.strip(),
             "image_url": self.image_url.strip(),
             "notes": self.notes.strip(),
             "tags": list(self.tags),
             "product_groups": list(self.product_groups),
+            "annotations": [dict(a) for a in self.annotations],
             "created_at": self.created_at,
         }
 
@@ -386,15 +448,19 @@ class ExternalReference:
     def from_dict(cls, data: dict[str, Any], *, lenient: bool = False) -> "ExternalReference":
         raw_kind = str(data.get("kind", "website")).strip().lower()
         kind = raw_kind if (not lenient or raw_kind in REFERENCE_KINDS) else "website"
+        raw_pt = str(data.get("pattern_type") or "visual").strip().lower()
+        pattern_type = raw_pt if (not lenient or raw_pt in REFERENCE_PATTERN_TYPES) else "visual"
         ref = cls(
             ref_id=str(data.get("ref_id") or f"ref-{uuid.uuid4().hex[:6]}").strip(),
             kind=kind,
+            pattern_type=pattern_type,
             title=str(data.get("title", "")).strip(),
             url=str(data.get("url", "")).strip(),
             image_url=str(data.get("image_url", "")).strip(),
             notes=str(data.get("notes", "")).strip(),
             tags=_clean_list(data.get("tags")),
             product_groups=_clean_list(data.get("product_groups")),
+            annotations=_clean_annotations(data.get("annotations") or [], lenient=lenient),
             created_at=str(data.get("created_at") or _now_iso()),
         )
         ref.validate()

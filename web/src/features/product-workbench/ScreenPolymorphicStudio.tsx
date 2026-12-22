@@ -30,6 +30,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCopy,
+  Code2,
   Columns2,
   Crosshair,
   Edit3,
@@ -39,6 +40,7 @@ import {
   Layers,
   Monitor,
   Package,
+  Play,
   Plus,
   Save,
   ShieldCheck,
@@ -125,9 +127,18 @@ export function ScreenPolymorphicStudio({
   const [specFeatureIds, setSpecFeatureIds] = useState<string[]>([]);
   const [specEntityIds, setSpecEntityIds] = useState<string[]>([]);
 
-  // Wireframe editor state
+  // Breadboard & Living Prototype state
+  const [wfSubMode, setWfSubMode] = useState<'breadboard' | 'prototype'>(() =>
+    node?.prototype_html?.trim() ? 'prototype' : 'breadboard',
+  );
   const [editingWf, setEditingWf] = useState(false);
   const [wfDraft, setWfDraft] = useState<WireframeBlock[]>([]);
+  const [protoViewport, setProtoViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [editingProtoHtml, setEditingProtoHtml] = useState(false);
+  const [protoHtmlDraft, setProtoHtmlDraft] = useState('');
+  const protoBoxRef = useRef<HTMLDivElement | null>(null);
+  const [protoBoxWidth, setProtoBoxWidth] = useState(860);
+  const prevScreenIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (screenId) {
@@ -136,6 +147,7 @@ export function ScreenPolymorphicStudio({
       setSlotIdx(0);
       setEditingWf(false);
       setEditingSpecMd(false);
+      setEditingProtoHtml(false);
       setShowRegionOverlay(true);
       setHoveredRegionId(null);
     }
@@ -155,6 +167,11 @@ export function ScreenPolymorphicStudio({
     setSpecFeatureIds(node.implements_features ?? []);
     setSpecEntityIds(node.touches_entities ?? []);
     setWfDraft(node.wireframe_blocks ?? []);
+    setProtoHtmlDraft(node.prototype_html ?? '');
+    if (prevScreenIdRef.current !== node.screen_id) {
+      prevScreenIdRef.current = node.screen_id;
+      setWfSubMode(node.prototype_html?.trim() ? 'prototype' : 'breadboard');
+    }
   }, [node]);
 
   useEffect(() => {
@@ -179,6 +196,21 @@ export function ScreenPolymorphicStudio({
     ro.observe(el);
     return () => ro.disconnect();
   }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'wireframe' || wfSubMode !== 'prototype') return;
+    const el = protoBoxRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setProtoBoxWidth(w);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mode, wfSubMode]);
 
   const slots = node?.slots ?? [];
   const activeSlot = slots[slotIdx] ?? slots[0] ?? null;
@@ -242,6 +274,16 @@ export function ScreenPolymorphicStudio({
   const mobileScaledW = Math.round(MOBILE_W * mobileScale);
   const mobileScaledH = Math.round(MOBILE_H * mobileScale);
 
+  const protoAvailW = Math.max(260, protoBoxWidth - 24);
+  const protoDesktopScale = Math.min(1, protoAvailW / DESKTOP_W);
+  const protoDesktopW = Math.round(DESKTOP_W * protoDesktopScale);
+  const protoDesktopH = Math.round(DESKTOP_H * protoDesktopScale);
+  const protoMobileScale = Math.min(1, protoAvailW / MOBILE_W, 600 / MOBILE_H);
+  const protoMobileW = Math.round(MOBILE_W * protoMobileScale);
+  const protoMobileH = Math.round(MOBILE_H * protoMobileScale);
+  const activePrototypeHtml = editingProtoHtml ? protoHtmlDraft : (node.prototype_html ?? '');
+  const hasPrototypeHtml = Boolean((node.prototype_html ?? '').trim() || node.has_prototype);
+
   const boundProductAssets = project.assets.filter(
     (a) => node.required_assets?.includes(a.asset_id) || a.used_by_screens.includes(node.screen_id),
   );
@@ -251,6 +293,11 @@ export function ScreenPolymorphicStudio({
     (ref) => !boundProductAssetIds.has(ref.resource_id),
   );
   const outgoingEdges = project.flow.edges.filter((e) => e.from_screen === node.screen_id);
+  const breadboardConnections = outgoingEdges.map((edge) => ({
+    trigger: edge.trigger || '前往',
+    toTitle: project.flow.nodes.find((n) => n.screen_id === edge.to_screen)?.title ?? edge.to_screen,
+    kind: edge.kind,
+  }));
   const screenIds = new Set(project.flow.nodes.map((n) => n.screen_id));
   const allFeatures = project.feature_space?.features ?? [];
   const allEntities = project.architecture?.entities ?? [];
@@ -306,9 +353,25 @@ export function ScreenPolymorphicStudio({
         },
       });
       setEditingWf(false);
-      showToast('已保存结构线框');
+      showToast('已保存面包板结构');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存线框失败');
+      showToast(err instanceof Error ? err.message : '保存面包板失败');
+    }
+  };
+
+  const handleSavePrototype = async () => {
+    try {
+      await patchScreen.mutateAsync({
+        projectId: project.id,
+        screenId: node.screen_id,
+        payload: {
+          prototype_html: protoHtmlDraft,
+        },
+      });
+      setEditingProtoHtml(false);
+      showToast('已保存可交互活原型 HTML');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存原型失败');
     }
   };
 
@@ -403,7 +466,7 @@ export function ScreenPolymorphicStudio({
           {(
             [
               ['spec', '规约 Spec', FileText],
-              ['wireframe', '线框', Layers],
+              ['wireframe', '面包板 / 原型', Layers],
               ['comp', '视觉稿', Sparkles],
               ['live', '活体 Live', Globe],
               ['audit', '走查 Audit', ShieldCheck],
@@ -831,123 +894,323 @@ export function ScreenPolymorphicStudio({
             </div>
           )}
 
-          {/* 2. WIREFRAME MODE */}
+          {/* 2. BREADBOARD & LIVING PROTOTYPE MODE */}
           {mode === 'wireframe' && (
-            <div className="mx-auto flex w-full max-w-[820px] flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--muted)]">
-                  12 列结构线框 · 不依赖视觉稿即可独立推演布局层级
-                </span>
-                {editingWf ? (
-                  <div className="flex items-center gap-2">
+            <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <fieldset
+                  aria-label="切换面包板与可交互活原型"
+                  className="m-0 inline-flex rounded-[10px] border border-[var(--border)] bg-[var(--panel)] p-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={wfSubMode === 'breadboard'}
+                    onClick={() => setWfSubMode('breadboard')}
+                    className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1 text-[11.5px] font-medium transition-colors ${
+                      wfSubMode === 'breadboard'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    面包板 Breadboard
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={wfSubMode === 'prototype'}
+                    onClick={() => setWfSubMode('prototype')}
+                    className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1 text-[11.5px] font-medium transition-colors ${
+                      wfSubMode === 'prototype'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    可交互活原型 (HTML)
+                    {hasPrototypeHtml && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--tone-emerald-text)]" />
+                    )}
+                  </button>
+                </fieldset>
+
+                {wfSubMode === 'breadboard' ? (
+                  editingWf ? (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setWfDraft(node.wireframe_blocks ?? []);
+                          setEditingWf(false);
+                        }}
+                        className="min-h-8 px-2.5 text-xs"
+                      >
+                        取消
+                      </Button>
+                      <Button
+                        variant="primary"
+                        disabled={patchScreen.isPending}
+                        onClick={() => void handleSaveWireframe()}
+                        className="min-h-8 px-3 text-xs"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        保存面包板
+                      </Button>
+                    </div>
+                  ) : (
                     <Button
                       variant="ghost"
-                      onClick={() => {
-                        setWfDraft(node.wireframe_blocks ?? []);
-                        setEditingWf(false);
-                      }}
+                      onClick={() => setEditingWf(true)}
                       className="min-h-8 px-2.5 text-xs"
                     >
-                      取消
+                      <Edit3 className="h-3.5 w-3.5" />
+                      编辑区块
                     </Button>
-                    <Button
-                      variant="primary"
-                      disabled={patchScreen.isPending}
-                      onClick={() => void handleSaveWireframe()}
-                      className="min-h-8 px-3 text-xs"
+                  )
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <fieldset
+                      aria-label="活原型视口"
+                      className="m-0 inline-flex rounded-[9px] border border-[var(--border)] bg-[var(--panel)] p-0.5"
                     >
-                      <Save className="h-3.5 w-3.5" />
-                      保存线框
+                      <button
+                        type="button"
+                        aria-pressed={protoViewport === 'desktop'}
+                        onClick={() => setProtoViewport('desktop')}
+                        className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                          protoViewport === 'desktop'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'text-[var(--muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        <Monitor className="h-3 w-3" />
+                        桌面 1440×900
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={protoViewport === 'mobile'}
+                        onClick={() => setProtoViewport('mobile')}
+                        className={`inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11.5px] font-medium ${
+                          protoViewport === 'mobile'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'text-[var(--muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        <Smartphone className="h-3 w-3" />
+                        移动 390×844
+                      </button>
+                    </fieldset>
+                    <Button
+                      variant={editingProtoHtml ? 'primary' : 'ghost'}
+                      onClick={() => setEditingProtoHtml((v) => !v)}
+                      className="min-h-8 px-2.5 text-xs"
+                    >
+                      <Code2 className="h-3.5 w-3.5" />
+                      {editingProtoHtml ? '收起 HTML 编辑' : '编辑原型 HTML'}
                     </Button>
                   </div>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setEditingWf(true)}
-                    className="min-h-8 px-2.5 text-xs"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    编辑区块
-                  </Button>
                 )}
               </div>
 
-              <WireframePreview
-                blocks={editingWf ? wfDraft : node.wireframe_blocks}
-                title={`${node.title} (${node.route})`}
-              />
+              {wfSubMode === 'breadboard' ? (
+                <>
+                  <WireframePreview
+                    blocks={editingWf ? wfDraft : node.wireframe_blocks}
+                    title={`${node.title} (${node.route})`}
+                    connections={breadboardConnections}
+                    hasPrototype={hasPrototypeHtml}
+                  />
 
-              {editingWf && (
-                <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4">
-                  {wfDraft.map((b, idx) => (
-                    <div key={b.id} className="flex flex-wrap items-center gap-2">
-                      <input
-                        aria-label={`区块 ${idx + 1} 名称`}
-                        value={b.label}
-                        onChange={(e) =>
-                          setWfDraft((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)),
-                          )
+                  {editingWf && (
+                    <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4">
+                      {wfDraft.map((b, idx) => (
+                        <div key={b.id} className="flex flex-wrap items-center gap-2">
+                          <input
+                            aria-label={`区块 ${idx + 1} 名称`}
+                            value={b.label}
+                            onChange={(e) =>
+                              setWfDraft((prev) =>
+                                prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)),
+                              )
+                            }
+                            placeholder="交互载体 / 区块标题"
+                            className="h-8 min-w-[150px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+                          />
+                          <input
+                            aria-label={`区块 ${idx + 1} 说明`}
+                            value={b.note ?? ''}
+                            onChange={(e) =>
+                              setWfDraft((prev) =>
+                                prev.map((x, i) => (i === idx ? { ...x, note: e.target.value } : x)),
+                              )
+                            }
+                            placeholder="交互说明 / Affordance 备注"
+                            className="h-8 min-w-[160px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
+                          />
+                          <select
+                            aria-label={`区块 ${idx + 1} 类型`}
+                            value={b.kind}
+                            onChange={(e) =>
+                              setWfDraft((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, kind: e.target.value as WireframeBlockKind } : x,
+                                ),
+                              )
+                            }
+                            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                          >
+                            {BLOCK_KINDS.map((k) => (
+                              <option key={k.value} value={k.value}>
+                                {k.label}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label={`区块 ${idx + 1} 栅格列宽`}
+                            value={b.span}
+                            onChange={(e) =>
+                              setWfDraft((prev) =>
+                                prev.map((x, i) => (i === idx ? { ...x, span: Number(e.target.value) } : x)),
+                              )
+                            }
+                            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 font-mono text-xs text-[var(--text)]"
+                          >
+                            {[3, 4, 6, 8, 9, 12].map((sp) => (
+                              <option key={sp} value={sp}>
+                                {sp}/12 列
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            aria-label="删除区块"
+                            onClick={() => setWfDraft((prev) => prev.filter((_, i) => i !== idx))}
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      <Button
+                        variant="ghost"
+                        onClick={() =>
+                          setWfDraft((prev) => [
+                            ...prev,
+                            { id: `wf-${Date.now().toString(36)}`, label: '新区块', kind: 'panel', span: 6 },
+                          ])
                         }
-                        className="h-8 min-w-[160px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)]"
-                      />
-                      <select
-                        aria-label={`区块 ${idx + 1} 类型`}
-                        value={b.kind}
-                        onChange={(e) =>
-                          setWfDraft((prev) =>
-                            prev.map((x, i) =>
-                              i === idx ? { ...x, kind: e.target.value as WireframeBlockKind } : x,
-                            ),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                        className="mt-1 min-h-8 self-start px-2.5 text-xs"
                       >
-                        {BLOCK_KINDS.map((k) => (
-                          <option key={k.value} value={k.value}>
-                            {k.label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label={`区块 ${idx + 1} 栅格列宽`}
-                        value={b.span}
-                        onChange={(e) =>
-                          setWfDraft((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, span: Number(e.target.value) } : x)),
-                          )
-                        }
-                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 font-mono text-xs text-[var(--text)]"
-                      >
-                        {[3, 4, 6, 8, 9, 12].map((sp) => (
-                          <option key={sp} value={sp}>
-                            {sp}/12 列
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        aria-label="删除区块"
-                        onClick={() => setWfDraft((prev) => prev.filter((_, i) => i !== idx))}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <Plus className="h-3.5 w-3.5" />
+                        添加面包板区块
+                      </Button>
                     </div>
-                  ))}
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      setWfDraft((prev) => [
-                        ...prev,
-                        { id: `wf-${Date.now().toString(36)}`, label: '新区块', kind: 'panel', span: 6 },
-                      ])
-                    }
-                    className="mt-1 min-h-8 self-start px-2.5 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    添加线框区块
-                  </Button>
+                  )}
+                </>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {editingProtoHtml && (
+                    <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--accent)]/40 bg-[var(--panel)] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-semibold text-[var(--text)]">
+                          独立活原型 HTML（沙盒实时渲染，不污染 graph.json）
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setProtoHtmlDraft(node.prototype_html ?? '');
+                              setEditingProtoHtml(false);
+                            }}
+                            className="min-h-7.5 px-2.5 text-xs"
+                          >
+                            取消
+                          </Button>
+                          <Button
+                            variant="primary"
+                            disabled={patchScreen.isPending}
+                            onClick={() => void handleSavePrototype()}
+                            className="min-h-7.5 px-3 text-xs"
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            保存原型
+                          </Button>
+                        </div>
+                      </div>
+                      <textarea
+                        aria-label="活原型 HTML 源码"
+                        rows={10}
+                        value={protoHtmlDraft}
+                        onChange={(e) => setProtoHtmlDraft(e.target.value)}
+                        placeholder="<!doctype html><html><body>...</body></html>"
+                        className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </div>
+                  )}
+
+                  {activePrototypeHtml.trim() ? (
+                    <div
+                      ref={protoBoxRef}
+                      className="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-[var(--border)] bg-[#161513] p-3"
+                    >
+                      {protoViewport === 'desktop' ? (
+                        <div
+                          style={{ width: protoDesktopW, height: protoDesktopH }}
+                          className="relative overflow-hidden rounded-xl border border-white/10 bg-white shadow-[var(--shadow-md)]"
+                        >
+                          <iframe
+                            title={`${node.title} 桌面可交互活原型`}
+                            srcDoc={activePrototypeHtml}
+                            sandbox="allow-scripts"
+                            style={{
+                              width: DESKTOP_W,
+                              height: DESKTOP_H,
+                              transform: `scale(${protoDesktopScale})`,
+                              transformOrigin: 'top left',
+                            }}
+                            className="border-0"
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          style={{ width: protoMobileW, height: protoMobileH }}
+                          className="relative overflow-hidden rounded-[22px] border-2 border-white/15 bg-white shadow-[var(--shadow-md)]"
+                        >
+                          <iframe
+                            title={`${node.title} 移动端可交互活原型`}
+                            srcDoc={activePrototypeHtml}
+                            sandbox="allow-scripts"
+                            style={{
+                              width: MOBILE_W,
+                              height: MOBILE_H,
+                              transform: `scale(${protoMobileScale})`,
+                              transformOrigin: 'top left',
+                            }}
+                            className="border-0"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] py-16 text-center">
+                      <Code2 className="h-6 w-6 text-[var(--muted)]" />
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[13px] font-medium text-[var(--text)]">
+                          该页面尚未编写可交互活原型 HTML
+                        </span>
+                        <span className="text-xs text-[var(--muted)]">
+                          可直接粘贴自包含 HTML/CSS/JS，或由 Agent 生成单屏原型后在此沙盒点击验证。
+                        </span>
+                      </div>
+                      <Button
+                        variant="primary"
+                        onClick={() => setEditingProtoHtml(true)}
+                        className="min-h-8 px-3 text-xs"
+                      >
+                        <Code2 className="h-3.5 w-3.5" />
+                        编写原型 HTML
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1043,7 +1306,8 @@ export function ScreenPolymorphicStudio({
 
               {!activeImg ? (
                 <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] py-20 text-center text-xs text-[var(--muted)]">
-                  该页面尚未产出 4K 视觉稿，可先在「线框」阶段推演结构，或使用 `genimages suite run` 生产。
+                  该页面尚未产出 4K 视觉稿，可先在「面包板 / 原型」阶段推演结构，或使用 `genimages suite run`
+                  生产。
                 </div>
               ) : compSubMode === 'compare' && prevImg ? (
                 <div

@@ -29,12 +29,15 @@ import type {
   CreateProductDecisionPayload,
   CreateProductProposalPayload,
   CreateProductThreadPayload,
+  CropReferencePayload,
+  CropReferenceResponse,
   DecideExplorationPayload,
   DecideExplorationResponse,
   DesignSystemSpec,
   DesignTokensExport,
   ExternalReference,
   ExternalReferenceListResponse,
+  ExternalReferencePatchPayload,
   FlowPatchPayload,
   FocusedContextPayload,
   GroupDesignBundle,
@@ -426,6 +429,23 @@ export function upsertExternalReference(
   payload: Partial<ExternalReference> & { title: string },
 ): Promise<ExternalReference> {
   return apiFetch<ExternalReference>('/api/references', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchReference(
+  refId: string,
+  payload: ExternalReferencePatchPayload,
+): Promise<ExternalReference> {
+  return apiFetch<ExternalReference>(`/api/references/${encodeURIComponent(refId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function cropReference(refId: string, payload: CropReferencePayload): Promise<CropReferenceResponse> {
+  return apiFetch<CropReferenceResponse>(`/api/references/${encodeURIComponent(refId)}/crop`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });

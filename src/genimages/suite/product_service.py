@@ -536,6 +536,7 @@ class ProductService:
         rationale_md: str = "",
         actor_name: str = "Product Lead",
         actor_kind: str = "human",
+        promote_to_screen_id: str = "",
         expected_rev: int | None = None,
     ) -> tuple[ProductProject, DesignDecision]:
         return self._mutate(
@@ -546,9 +547,11 @@ class ProductService:
                 rationale_md=rationale_md,
                 actor_name=actor_name,
                 actor_kind=actor_kind,
+                promote_to_screen_id=promote_to_screen_id,
                 expected_rev=None,
             ),
             expected_rev=expected_rev,
+            sync_design=True,
         )
 
     def upsert_feature(
@@ -1056,9 +1059,277 @@ class ProductService:
                     "linked_screens": linked_screens,
                 }
                 scoped_links = [l for l in all_links if l["from_ref"] == target_ref or l["to_ref"] == target_ref]
+            elif ref.kind == "slice":
+                slice_id = ref.id.strip()
+                if not slice_id:
+                    raise ValueError("slice focus 必须指定 iteration_id 或 journey_id（例如 slice:iter-v1-1）")
+                matched_iter = project.get_iteration(slice_id)
+                matched_jrn = project.get_journey(slice_id) if matched_iter is None else None
+                if matched_iter is None and matched_jrn is None:
+                    raise FileNotFoundError(f"产品 {project.id} 中未找到迭代或用户旅程：{slice_id}")
+
+                hydrated_by_sid = {
+                    str(hn.get("screen_id") or ""): hn
+                    for hn in ((hydrated.get("flow") or {}).get("nodes") or [])
+                    if isinstance(hn, dict)
+                }
+                slice_screen_ids: list[str] = []
+                slice_feature_ids: set[str] = set()
+                slice_topic_ids: set[str] = set()
+
+                def _add_sid(sid: str) -> None:
+                    clean = str(sid or "").strip().lower()
+                    if clean and clean not in slice_screen_ids and project.get_node(clean) is not None:
+                        slice_screen_ids.append(clean)
+
+                if matched_iter is not None:
+                    slice_kind = "iteration"
+                    slice_meta = {
+                        "id": matched_iter.iteration_id,
+                        "title": matched_iter.title,
+                        "status": matched_iter.status,
+                        "goal_md": self._truncate_md(matched_iter.goal_md, 200),
+                    }
+                    for f in project.feature_space.features:
+                        if f.iteration_id == matched_iter.iteration_id:
+                            slice_feature_ids.add(f.feature_id)
+                    for t in project.feature_space.topics:
+                        if t.iteration_id == matched_iter.iteration_id:
+                            slice_topic_ids.add(t.topic_id)
+                    for f in project.feature_space.features:
+                        if f.topic_id and f.topic_id in slice_topic_ids:
+                            slice_feature_ids.add(f.feature_id)
+                    for n in project.nodes:
+                        if any(fid in slice_feature_ids for fid in n.implements_features):
+                            _add_sid(n.screen_id)
+                    for fb in project.feedbacks:
+                        if fb.iteration_id == matched_iter.iteration_id and fb.target_ref.lower().startswith("screen:"):
+                            _add_sid(fb.target_ref.split(":", 1)[1].split("#", 1)[0])
+                    if not slice_screen_ids:
+                        for n in project.nodes:
+                            if n.role == "anchor":
+                                _add_sid(n.screen_id)
+                else:
+                    assert matched_jrn is not None
+                    slice_kind = "journey"
+                    slice_meta = {
+                        "id": matched_jrn.journey_id,
+                        "title": matched_jrn.title,
+                        "persona_id": matched_jrn.persona_id,
+                        "goal": self._truncate_md(matched_jrn.goal, 200),
+                    }
+                    for step in matched_jrn.steps:
+                        _add_sid(step.screen_id)
+                    slice_feature_ids.update(matched_jrn.linked_feature_ids)
+                    for sid in slice_screen_ids:
+                        node = project.get_node(sid)
+                        if node is not None:
+                            slice_feature_ids.update(node.implements_features)
+                    for f in project.feature_space.features:
+                        if f.feature_id in slice_feature_ids and f.topic_id:
+                            slice_topic_ids.add(f.topic_id)
+                    for fb in project.feedbacks:
+                        if fb.target_ref.lower().startswith("screen:"):
+                            fb_sid = fb.target_ref.split(":", 1)[1].split("#", 1)[0].lower()
+                            if fb_sid in slice_screen_ids:
+                                for pref in fb.promoted_to:
+                                    if pref.startswith("topic:"):
+                                        slice_topic_ids.add(pref.split(":", 1)[1])
+
+                slice_screen_set = set(slice_screen_ids)
+                slice_entity_ids: list[str] = []
+                slice_screens: list[dict[str, Any]] = []
+                for sid in slice_screen_ids:
+                    node = project.get_node(sid)
+                    if node is None:
+                        continue
+                    for eid in node.touches_entities:
+                        if eid not in slice_entity_ids:
+                            slice_entity_ids.append(eid)
+                    hn = hydrated_by_sid.get(sid) or {}
+                    wf_blocks, _ = node.effective_wireframe()
+                    out_edges = [
+                        {"to_screen": e.to_screen, "trigger": e.trigger, "kind": e.kind}
+                        for e in project.edges
+                        if e.from_screen == sid
+                    ]
+                    slice_screens.append(
+                        {
+                            "screen_id": node.screen_id,
+                            "title": node.title,
+                            "route": node.route,
+                            "role": node.role,
+                            "status": node.status,
+                            "has_prototype": bool(node.prototype_html.strip()),
+                            "breadboard": {
+                                "affordances": [self._truncate_md(wb.label, 44) for wb in wf_blocks[:5]],
+                                "outgoing_edges": out_edges[:4],
+                            },
+                            "regions": [
+                                {
+                                    "id": str(r.get("id") or ""),
+                                    "bbox": list(r.get("bbox") or []),
+                                    **(
+                                        {"bound_components": list(r["bound_components"])}
+                                        if r.get("bound_components")
+                                        else {}
+                                    ),
+                                }
+                                for r in (hn.get("regions") or [])[:4]
+                            ],
+                            "effective_components": [
+                                {
+                                    "component_id": str(c.get("component_id") or ""),
+                                    "props_ts": self._truncate_md(" ".join(str(c.get("props_ts") or "").split()), 88),
+                                    "states": list(c.get("states") or [])[:4],
+                                }
+                                for c in (hn.get("effective_components") or [])[:3]
+                            ],
+                        }
+                    )
+
+                slice_features = [
+                    {
+                        "feature_id": f.feature_id,
+                        "title": f.title,
+                        "scope": f.scope,
+                        "priority": f.priority,
+                        "status": f.status,
+                        "acceptance_criteria": [self._truncate_md(ac, 72) for ac in f.acceptance_criteria[:2]],
+                    }
+                    for f in project.feature_space.features
+                    if f.feature_id in slice_feature_ids
+                ]
+
+                slice_entities = []
+                for eid in slice_entity_ids:
+                    ent = project.get_entity(eid)
+                    if ent is None:
+                        continue
+                    slice_entities.append(
+                        {
+                            "entity_id": ent.entity_id,
+                            "name": ent.name,
+                            "invariants": [self._truncate_md(inv, 72) for inv in ent.invariants[:2]],
+                            "commands": [
+                                {
+                                    "name": str(cmd.get("name") or ""),
+                                    "method": str(cmd.get("method") or ""),
+                                    "endpoint": str(cmd.get("endpoint") or ""),
+                                }
+                                for cmd in (ent.commands or [])[:4]
+                            ],
+                            "state_machine": {
+                                "initial": ent.state_machine.initial,
+                                "states": list(ent.state_machine.states),
+                            }
+                            if ent.state_machine is not None
+                            else None,
+                        }
+                    )
+
+                slice_ref_prefixes = (
+                    {f"screen:{s}" for s in slice_screen_set}
+                    | {f"feature:{f}" for f in slice_feature_ids}
+                    | {f"entity:{e}" for e in slice_entity_ids}
+                    | {f"topic:{t}" for t in slice_topic_ids}
+                )
+                slice_rules = [
+                    {
+                        "rule_id": r.rule_id,
+                        "title": r.title,
+                        "scope": r.scope,
+                        "severity": r.severity,
+                        "rule_md": self._truncate_md(r.rule_md, 100),
+                    }
+                    for r in project.architecture.rules
+                    if r.scope == "global"
+                    or r.scope.lower() in slice_ref_prefixes
+                    or any(lr.lower().split("#", 1)[0] in slice_ref_prefixes for lr in r.linked_refs)
+                ]
+
+                slice_explorations = [
+                    {
+                        "topic_id": t.topic_id,
+                        "title": t.title,
+                        "status": t.status,
+                        "chosen_option_id": t.chosen_option_id,
+                        "options": [
+                            {
+                                "option_id": o.option_id,
+                                "title": self._truncate_md(o.title, 48),
+                                "attachments_count": len(o.attachments),
+                            }
+                            for o in t.options
+                        ],
+                    }
+                    for t in project.feature_space.topics
+                    if t.topic_id in slice_topic_ids
+                ]
+
+                slice_decisions = [
+                    {
+                        "decision_id": d.decision_id,
+                        "title": self._truncate_md(d.title, 72),
+                        "rationale_md": self._truncate_md(d.rationale_md, 100),
+                        "affected_refs": list(d.affected_refs)[:4],
+                    }
+                    for d in project.decisions
+                    if d.status == "accepted"
+                    and any(ar.lower().split("#", 1)[0] in slice_ref_prefixes for ar in d.affected_refs)
+                ]
+                locked_decisions = slice_decisions[:5]
+                top_actions = top_actions[:3]
+
+                pinned_ref_ids = {
+                    m.resource_id for m in project.concept.moodboard if m.provider == "references" and m.resource_id
+                }
+                all_refs = (
+                    self.reference_store.list_references(group=project.visual_group)
+                    if project.visual_group
+                    else self.reference_store.list_references()
+                )
+                ref_annotations: list[dict[str, Any]] = []
+                for r in all_refs:
+                    if r.annotations or r.ref_id in pinned_ref_ids:
+                        ref_annotations.append(
+                            {
+                                "ref_id": r.ref_id,
+                                "title": self._truncate_md(r.title, 56),
+                                "pattern_type": r.pattern_type,
+                                "annotations": [
+                                    {
+                                        "id": str(a.get("id") or ""),
+                                        "label": self._truncate_md(str(a.get("label") or ""), 48),
+                                        "takeaway": self._truncate_md(str(a.get("takeaway") or ""), 84),
+                                        "bbox": list(a.get("bbox") or []),
+                                        **({"crop_url": a["crop_url"]} if a.get("crop_url") else {}),
+                                    }
+                                    for a in (r.annotations or [])[:3]
+                                ],
+                            }
+                        )
+
+                focus_data = {
+                    "kind": "slice",
+                    "slice_kind": slice_kind,
+                    "slice": slice_meta,
+                    "screens": slice_screens,
+                    "features": slice_features,
+                    "entities": slice_entities,
+                    "rules": slice_rules,
+                    "explorations": slice_explorations,
+                    "reference_annotations": ref_annotations[:5],
+                }
+                scoped_links = [
+                    {"from_ref": l["from_ref"], "to_ref": l["to_ref"], "relation": l["relation"]}
+                    for l in all_links
+                    if l["from_ref"].lower().split("#", 1)[0] in slice_ref_prefixes
+                    or l["to_ref"].lower().split("#", 1)[0] in slice_ref_prefixes
+                ][:8]
             else:
                 raise ValueError(
-                    f"不支持的 focus 类型：{raw_focus}（可选：brief、screen:<sid>、feature:<fid>、entity:<eid>）"
+                    f"不支持的 focus 类型：{raw_focus}（可选：brief、screen:<sid>、feature:<fid>、entity:<eid>、slice:<iter_or_journey_id>）"
                 )
 
         return {

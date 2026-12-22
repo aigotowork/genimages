@@ -327,6 +327,7 @@ class ScreenNode:
     summary: str = ""
     user_goal: str = ""
     spec_md: str = ""
+    prototype_html: str = ""
     status: str = "draft"
     rev: int = 1
     content_hash: str = ""
@@ -351,6 +352,7 @@ class ScreenNode:
                 "summary": self.summary,
                 "user_goal": self.user_goal,
                 "spec_md": self.spec_md,
+                "prototype_html_hash": _short_sha256(self.prototype_html) if self.prototype_html.strip() else "",
                 "platforms": list(self.platforms),
                 "states": list(self.states),
                 "key_blocks": list(self.key_blocks),
@@ -398,6 +400,7 @@ class ScreenNode:
             "summary": self.summary,
             "user_goal": self.user_goal,
             "spec_md": self.spec_md,
+            "prototype_html": self.prototype_html,
             "status": self.status,
             "rev": self.rev,
             "content_hash": chash,
@@ -443,6 +446,7 @@ class ScreenNode:
             summary=str(data.get("summary") or "").strip(),
             user_goal=str(data.get("user_goal") or "").strip(),
             spec_md=str(data.get("spec_md") or ""),
+            prototype_html=str(data.get("prototype_html") or ""),
             status=status,
             rev=rev,
             content_hash=str(data.get("content_hash") or "").strip(),
@@ -917,9 +921,10 @@ class ProductProject:
         rationale_md: str = "",
         actor_name: str = "Product Lead",
         actor_kind: str = "human",
+        promote_to_screen_id: str = "",
         expected_rev: int | None = None,
     ) -> DesignDecision:
-        """Lock an ExplorationTopic to a chosen option and record a linked DesignDecision."""
+        """Lock an ExplorationTopic to a chosen option, record a linked DesignDecision, and optionally promote attachments."""
         self.check_rev(expected_rev)
         topic = self.get_exploration(topic_id)
         if topic is None:
@@ -934,14 +939,67 @@ class ProductProject:
         topic.chosen_option_id = chosen.option_id
         topic.status = "decided"
         eff_rationale = rationale_md.strip() or chosen.rationale_md or chosen.summary or f"采纳方案「{chosen.title}」"
+
+        # Resolve target screen for visual promotion (explicit > topic.affected_refs > source feedbacks > linked features)
+        target_sid = str(promote_to_screen_id or "").strip().lower()
+        target_node: ScreenNode | None = None
+        if target_sid:
+            target_node = self.get_node(target_sid)
+            if target_node is None:
+                raise FileNotFoundError(f"产品 {self.id} 中未找到晋升目标页面：{promote_to_screen_id}")
+        elif chosen.attachments:
+            candidate_sids: list[str] = []
+            for raw_ref in getattr(topic, "affected_refs", None) or []:
+                r = str(raw_ref or "").strip().lower()
+                if r.startswith("screen:"):
+                    candidate_sids.append(r.split(":", 1)[1].split("#", 1)[0])
+            for fb_id in topic.source_feedback_ids:
+                fb = self.get_feedback(fb_id)
+                if fb and fb.target_ref.lower().startswith("screen:"):
+                    candidate_sids.append(fb.target_ref.lower().split(":", 1)[1].split("#", 1)[0])
+            for feat in self.feature_space.features:
+                if feat.topic_id == topic.topic_id:
+                    for n in self.nodes:
+                        if feat.feature_id in n.implements_features:
+                            candidate_sids.append(n.screen_id)
+            for csid in candidate_sids:
+                node = self.get_node(csid)
+                if node is not None:
+                    target_node = node
+                    break
+
+        promoted_screen_id = ""
+        promoted_count = 0
+        affected_refs = [f"topic:{topic.topic_id}"]
+        if target_node is not None:
+            promoted_screen_id = target_node.screen_id
+            existing_keys = {(a.provider, a.resource_id, a.uri) for a in target_node.bound_assets}
+            for att in chosen.attachments:
+                key = (att.provider, att.resource_id, att.uri)
+                if key in existing_keys:
+                    continue
+                existing_keys.add(key)
+                target_node.bound_assets.append(att)
+                promoted_count += 1
+            if promoted_count > 0:
+                target_node.refresh_hash(bump_rev=True)
+            screen_ref = f"screen:{target_node.screen_id}"
+            if screen_ref not in affected_refs:
+                affected_refs.append(screen_ref)
+
         decision = DesignDecision(
             title=f"拍板：{topic.title} → {chosen.title}",
             status="accepted",
             rationale_md=eff_rationale,
-            affected_refs=[f"topic:{topic.topic_id}"],
+            affected_refs=affected_refs,
             created_by=actor,
         )
         decision.validate()
+        # Attach transient promotion summary for service/route callers without altering serialized DesignDecision schema
+        decision._promotion_info = {  # type: ignore[attr-defined]
+            "promoted_screen_id": promoted_screen_id,
+            "promoted_attachments_count": promoted_count,
+        }
         self.decisions.append(decision)
         topic.decision_id = decision.decision_id
         topic.rev += 1
@@ -1281,6 +1339,8 @@ class ProductProject:
             node.user_goal = str(body.get("user_goal") or "").strip()
         if "spec_md" in body:
             node.spec_md = str(body.get("spec_md") or "")
+        if "prototype_html" in body:
+            node.prototype_html = str(body.get("prototype_html") or "")
         if "status" in body:
             node.status = str(body.get("status") or "draft").strip().lower()
         if "ux_scene_id" in body:

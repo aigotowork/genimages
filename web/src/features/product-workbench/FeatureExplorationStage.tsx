@@ -1,3 +1,4 @@
+import { ResourcePickerDrawer } from '@/features/product-workbench/ResourcePickerDrawer';
 import {
   useCreateProductExplorationMutation,
   useCreateProductFeatureMutation,
@@ -16,6 +17,8 @@ import type {
   FeatureScope,
   FeatureSpec,
   ProductProjectSnapshot,
+  ResourceCatalogItem,
+  ResourceRef,
 } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
@@ -29,6 +32,7 @@ import {
   Check,
   CheckCircle2,
   GitCompare,
+  ImagePlus,
   Layers,
   Lightbulb,
   Monitor,
@@ -146,6 +150,10 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
   // Inline decide confirmation state (prevents blind 1-click ADR)
   const [pendingDecide, setPendingDecide] = useState<{ topicId: string; optionId: string } | null>(null);
   const [decideRationale, setDecideRationale] = useState('');
+  const [promoteScreenId, setPromoteScreenId] = useState('');
+
+  // Resource picker target for attaching visual refs to an option
+  const [pickerTarget, setPickerTarget] = useState<{ topicId: string; optionId: string } | null>(null);
 
   // Feature filters & creation
   const [iterFilter, setIterFilter] = useState<'all' | 'active'>('all');
@@ -258,7 +266,78 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
     }
   };
 
-  const handleDecide = async (topicId: string, optionId: string, rationaleMd?: string) => {
+  const resolveDefaultPromoteScreen = (topic: ExplorationTopic): string => {
+    const refs = topic.affected_refs ?? [];
+    for (const ref of refs) {
+      if (ref.startsWith('screen:')) {
+        const sid = ref.slice(7);
+        if (screens.some((s) => s.screen_id === sid)) return sid;
+      }
+    }
+    return '';
+  };
+
+  const handlePickOptionAttachment = async (item: ResourceCatalogItem, note: string) => {
+    if (!pickerTarget) return;
+    const topic = topics.find((t) => t.topic_id === pickerTarget.topicId);
+    if (!topic) return;
+    const nextRef: ResourceRef = {
+      resource_id: item.resource_id,
+      provider: item.provider,
+      kind: item.provider === 'genimages' ? 'visual_comp' : 'external_ref',
+      role: 'exploration_option',
+      uri: item.image_url || item.url,
+      title: item.title,
+      metadata: note ? { note } : undefined,
+    };
+    const updatedOptions = topic.options.map((opt) => {
+      if (opt.option_id !== pickerTarget.optionId) return opt;
+      const existing = opt.attachments ?? [];
+      const deduped = existing.filter((a) => a.resource_id !== nextRef.resource_id);
+      return { ...opt, attachments: [...deduped, nextRef] };
+    });
+    try {
+      await updateExploration.mutateAsync({
+        projectId: project.id,
+        topicId: topic.topic_id,
+        payload: { options: updatedOptions },
+      });
+      showToast(`已贴入视觉参考「${item.title}」`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '贴入参考失败');
+    }
+  };
+
+  const handleRemoveOptionAttachment = async (
+    topic: ExplorationTopic,
+    optionId: string,
+    resourceId: string,
+  ) => {
+    const updatedOptions = topic.options.map((opt) => {
+      if (opt.option_id !== optionId) return opt;
+      return {
+        ...opt,
+        attachments: (opt.attachments ?? []).filter((a) => a.resource_id !== resourceId),
+      };
+    });
+    try {
+      await updateExploration.mutateAsync({
+        projectId: project.id,
+        topicId: topic.topic_id,
+        payload: { options: updatedOptions },
+      });
+      showToast('已移除方案附件');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '移除附件失败');
+    }
+  };
+
+  const handleDecide = async (
+    topicId: string,
+    optionId: string,
+    rationaleMd?: string,
+    promoteToScreenId?: string,
+  ) => {
     try {
       await decideExploration.mutateAsync({
         projectId: project.id,
@@ -266,12 +345,16 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
         payload: {
           option_id: optionId,
           rationale_md: rationaleMd?.trim() || undefined,
+          promote_to_screen_id: promoteToScreenId?.trim() || undefined,
           actor_name: '设计师',
         },
       });
       setPendingDecide(null);
       setDecideRationale('');
-      showToast('已拍板采纳方案并沉淀设计决策');
+      setPromoteScreenId('');
+      showToast(
+        promoteToScreenId?.trim() ? '已拍板采纳方案并晋升视觉至目标页面' : '已拍板采纳方案并沉淀设计决策',
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : '拍板失败');
     }
@@ -593,32 +676,96 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
                                   {renderInlineMarkdown(opt.summary)}
                                 </p>
                               )}
-                              {opt.attachments && opt.attachments.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                  {opt.attachments.map((att) => {
-                                    const imgSrc = safeImageUrl(att.uri ?? '');
-                                    return imgSrc ? (
+                              {(() => {
+                                const allAtts = opt.attachments ?? [];
+                                const visualAtts = allAtts
+                                  .map((att) => ({ att, imgSrc: safeImageUrl(att.uri ?? '') }))
+                                  .filter((x): x is { att: ResourceRef; imgSrc: string } =>
+                                    Boolean(x.imgSrc),
+                                  );
+                                const otherAtts = allAtts.filter((att) => !safeImageUrl(att.uri ?? ''));
+                                return (
+                                  <div className="flex flex-col gap-2 pt-0.5">
+                                    {visualAtts.length > 0 && (
                                       <div
-                                        key={att.resource_id}
-                                        className="h-14 w-20 overflow-hidden rounded-lg border border-[var(--border)] bg-[#161513]"
+                                        className={`grid gap-2 ${
+                                          visualAtts.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+                                        }`}
                                       >
-                                        <SmartImage
-                                          src={imgSrc}
-                                          alt={att.title || att.resource_id}
-                                          className="h-full w-full object-cover"
-                                        />
+                                        {visualAtts.map(({ att, imgSrc }) => (
+                                          <div
+                                            key={att.resource_id}
+                                            className="group/att relative overflow-hidden rounded-xl border border-[var(--border)] bg-[#161513] ring-1 ring-inset ring-black/15"
+                                          >
+                                            <div className="flex aspect-[16/10] w-full items-center justify-center p-1.5">
+                                              <SmartImage
+                                                src={imgSrc}
+                                                alt={att.title || att.resource_id}
+                                                className="h-full w-full object-contain"
+                                              />
+                                            </div>
+                                            <div className="flex items-center justify-between gap-1 border-t border-white/10 bg-black/50 px-2 py-1 text-[10px] text-white/80">
+                                              <span className="truncate">{att.title || att.resource_id}</span>
+                                              <button
+                                                type="button"
+                                                aria-label={`移除附件 ${att.title || att.resource_id}`}
+                                                onClick={() =>
+                                                  void handleRemoveOptionAttachment(
+                                                    topic,
+                                                    opt.option_id,
+                                                    att.resource_id,
+                                                  )
+                                                }
+                                                className="flex h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-white/60 transition-colors hover:bg-white/15 hover:text-white"
+                                              >
+                                                <X className="h-3 w-3" />
+                                              </button>
+                                            </div>
+                                          </div>
+                                        ))}
                                       </div>
-                                    ) : (
-                                      <span
-                                        key={att.resource_id}
-                                        className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-2)]"
-                                      >
-                                        {att.title || att.resource_id}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              )}
+                                    )}
+                                    {otherAtts.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {otherAtts.map((att) => (
+                                          <span
+                                            key={att.resource_id}
+                                            className="inline-flex items-center gap-1 rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-2)]"
+                                          >
+                                            {att.title || att.resource_id}
+                                            <button
+                                              type="button"
+                                              aria-label={`移除附件 ${att.title || att.resource_id}`}
+                                              onClick={() =>
+                                                void handleRemoveOptionAttachment(
+                                                  topic,
+                                                  opt.option_id,
+                                                  att.resource_id,
+                                                )
+                                              }
+                                              className="cursor-pointer text-[var(--muted)] hover:text-[var(--danger)]"
+                                            >
+                                              <X className="h-2.5 w-2.5" />
+                                            </button>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPickerTarget({
+                                          topicId: topic.topic_id,
+                                          optionId: opt.option_id,
+                                        })
+                                      }
+                                      className="inline-flex min-h-7 w-fit cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                                    >
+                                      <ImagePlus className="h-3.5 w-3.5" />+ 贴入参考/视觉图
+                                    </button>
+                                  </div>
+                                );
+                              })()}
                               {opt.pros.length > 0 && (
                                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px] text-[var(--tone-emerald-text)]">
                                   {opt.pros.map((p) => (
@@ -645,12 +792,31 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
                                     placeholder="拍板理由（可选，自动写入设计决策）"
                                     className="h-8 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[11.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
                                   />
+                                  {screens.length > 0 && (
+                                    <label className="flex flex-col gap-1 text-[10.5px] font-medium text-[var(--text-2)]">
+                                      晋升至目标页面（可选）
+                                      <select
+                                        aria-label="晋升至目标页面"
+                                        value={promoteScreenId}
+                                        onChange={(e) => setPromoteScreenId(e.target.value)}
+                                        className="h-8 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 text-[11.5px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                                      >
+                                        <option value="">不晋升（仅沉淀设计决策）</option>
+                                        {screens.map((s) => (
+                                          <option key={s.screen_id} value={s.screen_id}>
+                                            {s.title} ({s.route})
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                  )}
                                   <div className="flex items-center justify-end gap-1.5">
                                     <Button
                                       variant="ghost"
                                       onClick={() => {
                                         setPendingDecide(null);
                                         setDecideRationale('');
+                                        setPromoteScreenId('');
                                       }}
                                       className="min-h-7 px-2 text-[11px]"
                                     >
@@ -660,7 +826,12 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
                                       variant="primary"
                                       disabled={decideExploration.isPending}
                                       onClick={() =>
-                                        void handleDecide(topic.topic_id, opt.option_id, decideRationale)
+                                        void handleDecide(
+                                          topic.topic_id,
+                                          opt.option_id,
+                                          decideRationale,
+                                          promoteScreenId,
+                                        )
                                       }
                                       className="min-h-7 px-2.5 text-[11px]"
                                     >
@@ -678,6 +849,7 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
                                     onClick={() => {
                                       setPendingDecide({ topicId: topic.topic_id, optionId: opt.option_id });
                                       setDecideRationale('');
+                                      setPromoteScreenId(resolveDefaultPromoteScreen(topic));
                                     }}
                                     className="min-h-7 cursor-pointer rounded-md px-2 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:bg-[var(--panel-2)] hover:text-[var(--accent)]"
                                   >
@@ -691,6 +863,7 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
                                   onClick={() => {
                                     setPendingDecide({ topicId: topic.topic_id, optionId: opt.option_id });
                                     setDecideRationale('');
+                                    setPromoteScreenId(resolveDefaultPromoteScreen(topic));
                                   }}
                                   className="min-h-8 w-full justify-center border border-[var(--border)] text-[11.5px] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                                 >
@@ -1050,6 +1223,23 @@ export function FeatureExplorationStage({ project, onOpenScreen }: FeatureExplor
           </div>
         )}
       </section>
+
+      <ResourcePickerDrawer
+        open={Boolean(pickerTarget)}
+        title="为候选方案贴入参考或视觉图"
+        defaultProvider="all"
+        selectedIds={
+          new Set(
+            (
+              topics
+                .find((t) => t.topic_id === pickerTarget?.topicId)
+                ?.options.find((o) => o.option_id === pickerTarget?.optionId)?.attachments ?? []
+            ).map((a) => a.resource_id),
+          )
+        }
+        onClose={() => setPickerTarget(null)}
+        onPick={handlePickOptionAttachment}
+      />
     </div>
   );
 }

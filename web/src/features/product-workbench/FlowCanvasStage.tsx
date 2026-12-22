@@ -21,6 +21,7 @@ import {
   Globe,
   Layers,
   Maximize2,
+  Play,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -139,7 +140,7 @@ const LAYER_OPTIONS: Array<{
   shortLabel: string;
   icon: typeof Layers;
 }> = [
-  { id: 'wireframe', label: '线框', shortLabel: '线框', icon: Layers },
+  { id: 'wireframe', label: '面包板', shortLabel: '面包板', icon: Layers },
   { id: 'comp', label: '4K 视觉', shortLabel: '4K', icon: Sparkles },
   { id: 'live', label: '活体', shortLabel: '活体', icon: Globe },
   { id: 'audit', label: '走查', shortLabel: '走查', icon: ShieldCheck },
@@ -519,6 +520,15 @@ export function FlowCanvasStage({
   };
 
   const renderNodeBody = (node: ScreenNode, thumb: string, isPortrait: boolean) => {
+    const outgoingConnections = edges
+      .filter((e) => e.from_screen === node.screen_id)
+      .map((e) => ({
+        trigger: e.trigger || '前往',
+        toTitle: nodeMap.get(e.to_screen)?.title ?? e.to_screen,
+        kind: e.kind,
+      }));
+    const hasProto = Boolean(node.has_prototype || node.prototype_html?.trim());
+
     if (nodeMode === 'comp') {
       return (
         <div
@@ -530,7 +540,12 @@ export function FlowCanvasStage({
             <SmartImage src={thumb} alt={node.title} className="h-full w-full object-contain" />
           ) : (
             <div className="w-full bg-[var(--bg)] p-2">
-              <WireframePreview blocks={node.wireframe_blocks} compact />
+              <WireframePreview
+                blocks={node.wireframe_blocks}
+                connections={outgoingConnections}
+                hasPrototype={hasProto}
+                compact
+              />
             </div>
           )}
         </div>
@@ -643,7 +658,12 @@ export function FlowCanvasStage({
 
     return (
       <div className="bg-[var(--bg)]/50 p-2">
-        <WireframePreview blocks={node.wireframe_blocks} compact />
+        <WireframePreview
+          blocks={node.wireframe_blocks}
+          connections={outgoingConnections}
+          hasPrototype={hasProto}
+          compact
+        />
       </div>
     );
   };
@@ -1066,14 +1086,20 @@ export function FlowCanvasStage({
                 <div className="flex items-center justify-between gap-1.5 border-t border-[var(--border)]/60 px-2.5 py-1.5 text-[10.5px]">
                   <div
                     className="flex min-w-0 flex-wrap items-center gap-1"
-                    title="五态就绪度：规约 / 线框 / 视觉稿 / 活体 / 走查"
+                    title="五态就绪度：规约 / 面包板与原型 / 视觉稿 / 活体 / 走查"
                   >
                     <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--text-2)]">
                       Spec
                     </span>
                     <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--text-2)]">
-                      WF
+                      BB
                     </span>
+                    {(node.has_prototype || node.prototype_html?.trim()) && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-[var(--tone-emerald-bg)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[var(--tone-emerald-text)]">
+                        <Play className="h-2.5 w-2.5 fill-current" />
+                        活原型
+                      </span>
+                    )}
                     {flags?.visual_comp && (
                       <span className="rounded bg-[var(--tone-emerald-bg)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--tone-emerald-text)]">
                         4K

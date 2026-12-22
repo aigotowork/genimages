@@ -187,6 +187,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         option_id = str(body.get("option_id") or "").strip()
         if not option_id:
             raise ValueError("decide 必须提供 option_id")
+        promote_to_screen_id = str(body.get("promote_to_screen_id") or "").strip()
         saved, decision = svc.decide_exploration(
             pid,
             topic_id,
@@ -194,9 +195,20 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             rationale_md=str(body.get("rationale_md") or body.get("rationale") or ""),
             actor_name=str(body.get("actor_name") or "Product Lead"),
             actor_kind=str(body.get("actor_kind") or "human"),
+            promote_to_screen_id=promote_to_screen_id,
             expected_rev=exp_rev,
         )
-        handler._send_json({"product": svc.hydrate(saved), "decision": decision.to_dict()})
+        topic = saved.get_exploration(topic_id)
+        promo = getattr(decision, "_promotion_info", None) or {}
+        handler._send_json(
+            {
+                "product": svc.hydrate(saved),
+                "topic": topic.to_dict() if topic is not None else None,
+                "decision": decision.to_dict(),
+                "promoted_screen_id": str(promo.get("promoted_screen_id") or ""),
+                "promoted_attachments_count": int(promo.get("promoted_attachments_count") or 0),
+            }
+        )
         return True
 
     # ---- Features ----

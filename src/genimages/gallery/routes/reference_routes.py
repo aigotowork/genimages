@@ -61,6 +61,32 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             handler._send_json(payload, HTTPStatus.OK)
             return True
 
+    if path.startswith("/api/references/") and path.endswith("/crop"):
+        inner = path[len("/api/references/") : -len("/crop")].strip("/")
+        if inner and "/" not in inner:
+            ref_id = unquote(inner)
+            bbox = body.get("bbox")
+            result = ctx.reference_store.crop_reference(
+                ref_id,
+                bbox,
+                label=str(body.get("label") or ""),
+                takeaway=str(body.get("takeaway") or ""),
+                save_as_new=bool(body.get("save_as_new", False)),
+            )
+            handler._send_json(result, HTTPStatus.CREATED)
+            return True
+
+    return False
+
+
+def handle_patch(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool:
+    if path.startswith("/api/references/"):
+        ref_id = unquote(path[len("/api/references/") :]).strip("/")
+        if not ref_id or "/" in ref_id or ref_id == "assets":
+            return False
+        updated = ctx.reference_store.update_reference(ref_id, body)
+        handler._send_json(updated.to_dict(), HTTPStatus.OK)
+        return True
     return False
 
 

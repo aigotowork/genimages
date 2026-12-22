@@ -1168,6 +1168,14 @@ export interface WireframeBlock {
 }
 
 export type ExternalReferenceKind = 'image' | 'website' | 'snippet';
+export type ExternalReferencePatternType = 'visual' | 'flow' | 'component' | 'copy';
+
+export interface ReferenceAnnotation {
+  id: string;
+  bbox: [number, number, number, number];
+  label: string;
+  takeaway: string;
+}
 
 export interface ExternalReference {
   ref_id: string;
@@ -1179,6 +1187,39 @@ export interface ExternalReference {
   tags: string[];
   product_groups: string[];
   created_at: string;
+  pattern_type?: ExternalReferencePatternType;
+  annotations?: ReferenceAnnotation[];
+}
+
+export interface ExternalReferencePatchPayload {
+  title?: string;
+  url?: string;
+  image_url?: string;
+  notes?: string;
+  tags?: string[];
+  product_groups?: string[];
+  kind?: ExternalReferenceKind;
+  pattern_type?: ExternalReferencePatternType;
+  annotations?: ReferenceAnnotation[];
+}
+
+export interface CropReferencePayload {
+  bbox: [number, number, number, number];
+  label?: string;
+  takeaway?: string;
+  save_as_reference?: boolean;
+  pattern_type?: ExternalReferencePatternType;
+  tags?: string[];
+}
+
+export interface CropReferenceResponse {
+  crop_url?: string;
+  image_url?: string;
+  abs_path?: string;
+  reference?: ExternalReference;
+  source_reference?: ExternalReference;
+  annotation?: ReferenceAnnotation;
+  [key: string]: unknown;
 }
 
 export interface ExternalReferenceListResponse {
@@ -1607,6 +1648,8 @@ export interface ScreenNode {
   wireframe: WireframeBlock[];
   wireframe_authored?: boolean;
   wireframe_blocks: WireframeBlock[];
+  prototype_html?: string;
+  has_prototype?: boolean;
   live_path: string;
   live_url?: string;
   bound_assets: ResourceRef[];
@@ -1726,6 +1769,7 @@ export interface ExplorationTopic {
   options: ExplorationOption[];
   chosen_option_id: string;
   decision_id: string;
+  affected_refs?: string[];
   rev?: number;
   updated_at?: string;
 }
@@ -2048,6 +2092,7 @@ export interface ScreenNodePatchPayload {
   states?: string[];
   key_blocks?: string[];
   wireframe?: WireframeBlock[];
+  prototype_html?: string;
   bound_assets?: ResourceRef[];
   bound_components?: ResourceRef[];
   implements_features?: string[];
@@ -2138,6 +2183,7 @@ export interface DecideExplorationPayload {
   option_id: string;
   rationale_md?: string;
   actor_name?: string;
+  promote_to_screen_id?: string;
   expected_rev?: number;
 }
 
