@@ -56,6 +56,30 @@ const CONN_DOT_CLS: Record<string, string> = {
   error: 'bg-[var(--danger)]',
 };
 
+function parseBlockNote(rawNote?: string): { componentBadge: string | null; cleanNote: string } {
+  if (!rawNote?.trim()) return { componentBadge: null, cleanNote: '' };
+  let text = rawNote.trim();
+  let componentBadge: string | null = null;
+
+  const compMatch = text.match(/(?:^|[\s·•—–|:;,-])(?:component|comp|组件)\s*[:=：]\s*([A-Za-z0-9_./-]+)/i);
+  if (compMatch) {
+    componentBadge = compMatch[1];
+    text = text.replace(compMatch[0], ' ');
+  }
+
+  // Strip machine-generated Region + normalized bbox coordinates, e.g. "Region top_nav [0.18,0.12,0.64,0.76]"
+  text = text.replace(/\bRegion\s+[A-Za-z0-9_.-]+\s*\[\s*[\d.,\s]+\s*\]/gi, ' ');
+  text = text.replace(/\bbbox\s*[:=]?\s*\[\s*[\d.,\s]+\s*\]/gi, ' ');
+  text = text.replace(/\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?){3}\s*\]/g, ' ');
+  text = text
+    .replace(/^[\s·•—–|:;,-]+|[\s·•—–|:;,-]+$/g, '')
+    .replace(/\s*[·•—–|]\s*[·•—–|]+\s*/g, ' · ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return { componentBadge, cleanNote: text };
+}
+
 export interface BreadboardConnection {
   trigger: string;
   toTitle: string;
@@ -108,10 +132,11 @@ export function WireframePreview({
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {visibleBlocks.map((block) => {
               const meta = KIND_META[block.kind] ?? KIND_META.panel;
+              const { cleanNote } = parseBlockNote(block.note);
               return (
                 <li
                   key={block.id}
-                  title={block.note ? `${block.label} — ${block.note}` : block.label}
+                  title={cleanNote ? `${block.label} — ${cleanNote}` : block.label}
                   className="flex items-center gap-1.5 rounded-md border border-[var(--border)]/75 bg-[var(--panel)] px-2 py-1"
                 >
                   <span
@@ -190,31 +215,39 @@ export function WireframePreview({
           {list.map((block) => {
             const meta = KIND_META[block.kind] ?? KIND_META.panel;
             const colSpan = mobile ? 12 : Math.max(3, Math.min(12, block.span || 12));
+            const { componentBadge, cleanNote } = parseBlockNote(block.note);
             return (
               <div
                 key={block.id}
                 style={mobile ? undefined : { gridColumn: `span ${colSpan} / span ${colSpan}` }}
                 className="flex flex-col gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3.5 shadow-[var(--shadow-sm)]"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2">
                     <span
-                      className={`flex-none rounded border px-1.5 py-0.5 font-mono text-[9.5px] leading-none font-semibold ${meta.badgeCls}`}
+                      className={`mt-0.5 flex-none rounded border px-1.5 py-0.5 font-mono text-[9.5px] leading-none font-semibold ${meta.badgeCls}`}
                     >
                       {meta.badge}
                     </span>
-                    <span className="truncate text-[13px] font-semibold text-[var(--text)]">
+                    <span className="line-clamp-2 text-[13px] leading-snug font-semibold text-[var(--text)]">
                       {block.label}
                     </span>
                   </div>
                   {!mobile && (
-                    <span className="flex-none font-mono text-[10px] text-[var(--muted)] tabular-nums">
+                    <span className="mt-0.5 flex-none font-mono text-[10px] text-[var(--muted)] tabular-nums">
                       {colSpan}/12
                     </span>
                   )}
                 </div>
-                {block.note && (
-                  <p className="m-0 text-[11.5px] leading-relaxed text-[var(--text-2)]">{block.note}</p>
+                {componentBadge && (
+                  <div className="flex items-center">
+                    <span className="inline-flex max-w-full truncate rounded border border-[var(--border)] bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--muted)]">
+                      {componentBadge}
+                    </span>
+                  </div>
+                )}
+                {cleanNote && (
+                  <p className="m-0 text-[11.5px] leading-relaxed text-[var(--text-2)]">{cleanNote}</p>
                 )}
               </div>
             );

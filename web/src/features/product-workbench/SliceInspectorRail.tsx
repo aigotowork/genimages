@@ -68,15 +68,18 @@ function BreadboardInspector({
     setSpecDraft(node.spec_md ?? '');
   }, [node.spec_md]);
 
-  const features = useMemo(() => {
-    const ids = new Set(node.implements_features ?? []);
-    return (project.feature_space?.features ?? []).filter((f) => ids.has(f.feature_id));
-  }, [node.implements_features, project.feature_space?.features]);
-
-  const entities = useMemo(() => {
-    const ids = new Set(node.touches_entities ?? []);
-    return (project.architecture?.entities ?? []).filter((e) => ids.has(e.entity_id));
-  }, [node.touches_entities, project.architecture?.entities]);
+  const allFeatures = project.feature_space?.features ?? [];
+  const allEntities = project.architecture?.entities ?? [];
+  const boundFeatureIds = useMemo(() => new Set(node.implements_features ?? []), [node.implements_features]);
+  const boundEntityIds = useMemo(() => new Set(node.touches_entities ?? []), [node.touches_entities]);
+  const orphanFeatureIds = useMemo(
+    () => (node.implements_features ?? []).filter((fid) => !allFeatures.some((f) => f.feature_id === fid)),
+    [node.implements_features, allFeatures],
+  );
+  const orphanEntityIds = useMemo(
+    () => (node.touches_entities ?? []).filter((eid) => !allEntities.some((e) => e.entity_id === eid)),
+    [node.touches_entities, allEntities],
+  );
 
   const dirty = specDraft !== (node.spec_md ?? '');
 
@@ -90,6 +93,38 @@ function BreadboardInspector({
       showToast('页面规约已保存');
     } catch {
       showToast('保存规约失败');
+    }
+  };
+
+  const handleToggleFeature = async (featureId: string, label: string) => {
+    const current = node.implements_features ?? [];
+    const exists = current.includes(featureId);
+    const next = exists ? current.filter((id) => id !== featureId) : [...current, featureId];
+    try {
+      await patchScreen.mutateAsync({
+        projectId: project.id,
+        screenId: node.screen_id,
+        payload: { implements_features: next },
+      });
+      showToast(exists ? `已取消关联功能：${label}` : `已关联功能：${label}`);
+    } catch {
+      showToast('更新功能关联失败');
+    }
+  };
+
+  const handleToggleEntity = async (entityId: string, label: string) => {
+    const current = node.touches_entities ?? [];
+    const exists = current.includes(entityId);
+    const next = exists ? current.filter((id) => id !== entityId) : [...current, entityId];
+    try {
+      await patchScreen.mutateAsync({
+        projectId: project.id,
+        screenId: node.screen_id,
+        payload: { touches_entities: next },
+      });
+      showToast(exists ? `已取消关联实体：${label}` : `已关联实体：${label}`);
+    } catch {
+      showToast('更新实体关联失败');
     }
   };
 
@@ -132,68 +167,112 @@ function BreadboardInspector({
       </div>
 
       {/* Carried features */}
-      <div className="flex flex-col gap-1.5 border-t border-[var(--border)] pt-3.5">
-        <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
-          承载功能 FEATURES ({node.implements_features?.length ?? 0})
-        </span>
-        {(node.implements_features?.length ?? 0) === 0 ? (
-          <p className="m-0 text-[11.5px] text-[var(--muted)]">暂未关联功能点。</p>
+      <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+            承载功能 FEATURES ({boundFeatureIds.size}/{allFeatures.length})
+          </span>
+          <span className="font-mono text-[9.5px] text-[var(--muted)]">点击切换绑定</span>
+        </div>
+        {allFeatures.length === 0 && orphanFeatureIds.length === 0 ? (
+          <p className="m-0 text-[11.5px] text-[var(--muted)]">项目暂无已定义功能点。</p>
         ) : (
-          <div className="flex flex-col gap-1.5">
-            {(node.implements_features ?? []).map((fid) => {
-              const feat = features.find((f) => f.feature_id === fid);
+          <div className="flex flex-wrap gap-1.5">
+            {allFeatures.map((feat) => {
+              const active = boundFeatureIds.has(feat.feature_id);
               return (
-                <div
-                  key={fid}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)]/70 px-2.5 py-2"
+                <button
+                  key={feat.feature_id}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={patchScreen.isPending}
+                  onClick={() => void handleToggleFeature(feat.feature_id, feat.title)}
+                  title={`${feat.title} (${feat.scope}·${feat.priority})${feat.summary ? ` — ${feat.summary}` : ''}`}
+                  className={`inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors disabled:opacity-50 ${
+                    active
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                      : 'border-[var(--border)] bg-[var(--panel-2)]/70 text-[var(--text-2)] hover:border-[var(--border-strong)] hover:text-[var(--text)]'
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-[var(--text)]">
-                      <Sparkles className="h-3 w-3 flex-none text-[var(--accent)]" />
-                      <span className="truncate">{feat?.title ?? fid}</span>
-                    </span>
-                    {feat && (
-                      <span className="flex-none rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--accent)] uppercase">
-                        {feat.scope}·{feat.priority}
-                      </span>
-                    )}
-                  </div>
-                  {feat?.summary && (
-                    <p className="mt-1 mb-0 text-[11px] leading-snug text-[var(--muted)]">{feat.summary}</p>
+                  {active ? (
+                    <Check className="h-3 w-3 flex-none" />
+                  ) : (
+                    <Plus className="h-3 w-3 flex-none text-[var(--muted)]" />
                   )}
-                </div>
+                  <span className="truncate">{feat.title}</span>
+                  <span className="flex-none font-mono text-[9px] uppercase opacity-75">{feat.priority}</span>
+                </button>
               );
             })}
+            {orphanFeatureIds.map((fid) => (
+              <button
+                key={fid}
+                type="button"
+                aria-pressed
+                disabled={patchScreen.isPending}
+                onClick={() => void handleToggleFeature(fid, fid)}
+                title={`移除未在功能库找到的关联 ${fid}`}
+                className="inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[10.5px] font-medium text-[var(--accent)] transition-colors disabled:opacity-50"
+              >
+                <Check className="h-3 w-3 flex-none" />
+                <span className="truncate">{fid}</span>
+              </button>
+            ))}
           </div>
         )}
       </div>
 
       {/* Touched entities */}
-      <div className="flex flex-col gap-1.5 border-t border-[var(--border)] pt-3.5">
-        <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
-          触及领域实体 ENTITIES ({node.touches_entities?.length ?? 0})
-        </span>
-        {(node.touches_entities?.length ?? 0) === 0 ? (
-          <p className="m-0 text-[11.5px] text-[var(--muted)]">暂未声明触及实体。</p>
+      <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+            触及领域实体 ENTITIES ({boundEntityIds.size}/{allEntities.length})
+          </span>
+          <span className="font-mono text-[9.5px] text-[var(--muted)]">点击切换绑定</span>
+        </div>
+        {allEntities.length === 0 && orphanEntityIds.length === 0 ? (
+          <p className="m-0 text-[11.5px] text-[var(--muted)]">项目暂无已定义领域实体。</p>
         ) : (
-          <div className="flex flex-col gap-1.5">
-            {(node.touches_entities ?? []).map((eid) => {
-              const ent = entities.find((e) => e.entity_id === eid);
+          <div className="flex flex-wrap gap-1.5">
+            {allEntities.map((ent) => {
+              const active = boundEntityIds.has(ent.entity_id);
               return (
-                <div
-                  key={eid}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)]/70 px-2.5 py-2"
+                <button
+                  key={ent.entity_id}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={patchScreen.isPending}
+                  onClick={() => void handleToggleEntity(ent.entity_id, ent.name)}
+                  title={ent.summary ? `${ent.name} — ${ent.summary}` : ent.name}
+                  className={`inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors disabled:opacity-50 ${
+                    active
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                      : 'border-[var(--border)] bg-[var(--panel-2)]/70 text-[var(--text-2)] hover:border-[var(--border-strong)] hover:text-[var(--text)]'
+                  }`}
                 >
-                  <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text)]">
+                  {active ? (
+                    <Check className="h-3 w-3 flex-none" />
+                  ) : (
                     <Box className="h-3 w-3 flex-none text-[var(--muted)]" />
-                    <span>{ent?.name ?? eid}</span>
-                  </div>
-                  {ent?.summary && (
-                    <p className="mt-1 mb-0 text-[11px] leading-snug text-[var(--muted)]">{ent.summary}</p>
                   )}
-                </div>
+                  <span className="truncate">{ent.name}</span>
+                </button>
               );
             })}
+            {orphanEntityIds.map((eid) => (
+              <button
+                key={eid}
+                type="button"
+                aria-pressed
+                disabled={patchScreen.isPending}
+                onClick={() => void handleToggleEntity(eid, eid)}
+                title={`移除未在架构实体找到的关联 ${eid}`}
+                className="inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[10.5px] font-medium text-[var(--accent)] transition-colors disabled:opacity-50"
+              >
+                <Check className="h-3 w-3 flex-none" />
+                <span className="truncate">{eid}</span>
+              </button>
+            ))}
           </div>
         )}
       </div>

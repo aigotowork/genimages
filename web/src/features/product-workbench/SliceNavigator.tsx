@@ -1,5 +1,6 @@
 import type { ProductProjectSnapshot, ScreenNode } from '@/shared/api/types';
 import { BookOpen, GitBranch, MessageSquareDot, Plus } from 'lucide-react';
+import { useMemo } from 'react';
 import type { StudioMode } from './sliceTypes';
 
 export interface SliceNavigatorProps {
@@ -41,6 +42,30 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
   const edgesCount = project.flow?.edges?.length ?? 0;
   const openCount = computeOpenDecisionCount(project);
 
+  const activeIterId = project.active_iteration_id?.trim() || '';
+  const activeIteration = useMemo(
+    () =>
+      activeIterId
+        ? ((project.iterations ?? []).find((it) => it.iteration_id === activeIterId) ?? null)
+        : null,
+    [activeIterId, project.iterations],
+  );
+  const activeIterScreenIds = useMemo(() => {
+    if (!activeIterId) return new Set<string>();
+    const featureIds = new Set(
+      (project.feature_space?.features ?? [])
+        .filter((f) => f.iteration_id === activeIterId)
+        .map((f) => f.feature_id),
+    );
+    if (featureIds.size === 0) return new Set<string>();
+    return new Set(
+      nodes
+        .filter((n) => (n.implements_features ?? []).some((fid) => featureIds.has(fid)))
+        .map((n) => n.screen_id),
+    );
+  }, [activeIterId, project.feature_space?.features, nodes]);
+  const activeIterTooltip = activeIteration ? `属于当前迭代：${activeIteration.title}` : '属于当前迭代';
+
   const isFlow = mode.kind === 'flow';
   const isFoundations = mode.kind === 'foundations';
   const isDecisions = mode.kind === 'decisions';
@@ -69,6 +94,7 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
           {nodes.map((node, idx) => (
             <option key={node.screen_id} value={`slice:${node.screen_id}`}>
               {String(idx + 1).padStart(2, '0')} {node.title}
+              {activeIterScreenIds.has(node.screen_id) ? ' · 当前迭代' : ''}
             </option>
           ))}
         </select>
@@ -159,6 +185,7 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
           <div className="mt-0.5 flex flex-col gap-0.5">
             {nodes.map((node, idx) => {
               const active = activeScreenId === node.screen_id;
+              const inActiveIter = activeIterScreenIds.has(node.screen_id);
               const dots = computeSliceDots(project, node);
               const num = String(idx + 1).padStart(2, '0');
               return (
@@ -166,16 +193,25 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
                   key={node.screen_id}
                   type="button"
                   onClick={() => onSelectMode({ kind: 'slice', screenId: node.screen_id })}
-                  title={`${num} ${node.title} (${node.route})`}
-                  className={`group flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
+                  title={`${num} ${node.title} (${node.route})${inActiveIter ? ` · ${activeIterTooltip}` : ''}`}
+                  className={`group relative flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
                     active
                       ? 'bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--accent-border)]'
-                      : 'text-[var(--text-2)] hover:bg-[var(--panel)]/65 hover:text-[var(--text)]'
+                      : inActiveIter
+                        ? 'bg-[var(--accent-soft)]/35 text-[var(--text)] hover:bg-[var(--accent-soft)]/55'
+                        : 'text-[var(--text-2)] hover:bg-[var(--panel)]/65 hover:text-[var(--text)]'
                   }`}
                 >
+                  {inActiveIter && (
+                    <span
+                      title={activeIterTooltip}
+                      aria-label="属于当前迭代"
+                      className="absolute top-1.5 bottom-1.5 left-0.5 w-[2.5px] rounded-full bg-[var(--accent)]"
+                    />
+                  )}
                   <span
                     className={`w-4 flex-none font-mono text-[10px] tabular-nums ${
-                      active ? 'font-semibold text-[var(--accent)]' : 'text-[var(--muted)]'
+                      active || inActiveIter ? 'font-semibold text-[var(--accent)]' : 'text-[var(--muted)]'
                     }`}
                   >
                     {num}

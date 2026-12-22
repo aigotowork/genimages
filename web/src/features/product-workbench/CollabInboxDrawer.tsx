@@ -38,16 +38,16 @@ import { useEffect, useMemo, useState } from 'react';
 type CollabTab = 'actions' | 'proposals' | 'threads' | 'decisions';
 
 const STAGE_LABELS: Record<string, string> = {
-  brief: '01 活文档与决策',
-  map: '02 产品画布',
-  stream: '03 演进与验闭',
-  concept: '01 活文档与决策',
-  explore: '03 演进与验闭',
-  features: '02 产品画布 · 功能',
-  architecture: '02 产品画布 · 架构',
-  flow: '02 产品画布',
-  system: '02 产品画布 · 规范',
-  verify: '03 演进与验闭',
+  brief: '底座 · 简报与范围',
+  map: '切片桌 · 画布',
+  stream: '决策与反馈流',
+  concept: '底座 · 简报与范围',
+  explore: '决策与反馈流',
+  features: '底座 · 简报与范围',
+  architecture: '底座 · 领域与契约',
+  flow: '切片桌 · 画布',
+  system: '底座 · 设计系统',
+  verify: '决策与反馈流',
 };
 
 const CHANGESET_OP_LABELS: Record<string, string> = {
@@ -235,13 +235,15 @@ export function CollabInboxDrawer({
 
   const targetRefOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string }> = [
-      { value: 'concept', label: '01 概念与脉络 (concept)' },
-      { value: 'features', label: '02 探索与范围 (features)' },
-      { value: 'architecture', label: '03 架构与画布 (architecture)' },
-      { value: 'system', label: '04 视觉与组件 (system)' },
+      { value: 'concept', label: '底座 · 简报与范围 (concept)' },
+      { value: 'features', label: '底座 · 功能范围 (features)' },
+      { value: 'architecture', label: '底座 · 领域与契约 (architecture)' },
+      { value: 'system', label: '底座 · 设计系统与素材 (system)' },
+      { value: 'flow', label: '切片桌 · 画布 (flow)' },
+      { value: 'stream', label: '决策与反馈流 (stream)' },
     ];
     for (const node of project.flow.nodes) {
-      opts.push({ value: `screen:${node.screen_id}#spec`, label: `页面规约 · ${node.title}` });
+      opts.push({ value: `screen:${node.screen_id}#spec`, label: `切片规约 · ${node.title}` });
       opts.push({ value: `screen:${node.screen_id}#wireframe`, label: `结构线框 · ${node.title}` });
     }
     return opts;
@@ -451,7 +453,7 @@ export function CollabInboxDrawer({
             <div className="flex flex-col gap-3.5">
               {sortedActions.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--border)] py-10 text-center text-xs text-[var(--muted)]">
-                  当前没有待处理缺口，五视角进度已齐备。
+                  当前没有待处理缺口，切片工作台进度已齐备。
                 </div>
               ) : (
                 sortedActions.map((act) => {

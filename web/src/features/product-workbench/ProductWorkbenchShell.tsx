@@ -13,15 +13,17 @@ import { SliceInspectorRail } from '@/features/product-workbench/SliceInspectorR
 import { SliceNavigator } from '@/features/product-workbench/SliceNavigator';
 import type { SelectedDeskObject, StudioMode } from '@/features/product-workbench/sliceTypes';
 import {
+  useCreateProductIterationMutation,
   usePatchProductFlowMutation,
+  usePatchProductMetaMutation,
   useProductProjectQuery,
   useProductProjectsQuery,
   useProductVerifyQuery,
 } from '@/shared/api/queries';
-import type { OverviewResponse, ScreenRole } from '@/shared/api/types';
+import type { IterationStatus, OverviewResponse, ScreenRole } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
-import { Inbox, Layers, Loader2, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { Check, ChevronDown, Inbox, Layers, Loader2, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const STORAGE_PRODUCT_KEY = 'genimages:v32:active-product';
@@ -47,6 +49,8 @@ export function ProductWorkbenchShell({
   const listQuery = useProductProjectsQuery();
   const products = listQuery.data?.products ?? [];
   const patchFlow = usePatchProductFlowMutation();
+  const patchMeta = usePatchProductMetaMutation();
+  const createIteration = useCreateProductIterationMutation();
 
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -66,6 +70,14 @@ export function ProductWorkbenchShell({
   const [newScreenTitle, setNewScreenTitle] = useState('');
   const [newScreenRoute, setNewScreenRoute] = useState('/');
   const [newScreenRole, setNewScreenRole] = useState<ScreenRole>('companion');
+
+  // Iteration switcher & creator popover
+  const [iterPopoverOpen, setIterPopoverOpen] = useState(false);
+  const [showNewIterForm, setShowNewIterForm] = useState(false);
+  const [newIterTitle, setNewIterTitle] = useState('');
+  const [newIterStatus, setNewIterStatus] = useState<IterationStatus>('planned');
+  const [newIterGoal, setNewIterGoal] = useState('');
+  const iterPopoverRef = useRef<HTMLDivElement>(null);
 
   const [studioTarget, setStudioTarget] = useState<{
     screenId: string;
@@ -154,6 +166,75 @@ export function ProductWorkbenchShell({
     if (list.length === 0) return null;
     return list.find((it) => it.iteration_id === project?.active_iteration_id) ?? list[0] ?? null;
   }, [project?.iterations, project?.active_iteration_id]);
+
+  useEffect(() => {
+    if (!iterPopoverOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIterPopoverOpen(false);
+        setShowNewIterForm(false);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (iterPopoverRef.current && !iterPopoverRef.current.contains(e.target as Node)) {
+        setIterPopoverOpen(false);
+        setShowNewIterForm(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [iterPopoverOpen]);
+
+  const handleSwitchIteration = async (iterationId: string) => {
+    if (!project) return;
+    if (project.active_iteration_id === iterationId) {
+      setIterPopoverOpen(false);
+      return;
+    }
+    try {
+      await patchMeta.mutateAsync({
+        projectId: project.id,
+        payload: {
+          active_iteration_id: iterationId,
+        } as unknown as Parameters<typeof patchMeta.mutateAsync>[0]['payload'],
+      });
+      setIterPopoverOpen(false);
+      showToast('已切换当前迭代');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '切换迭代失败');
+    }
+  };
+
+  const handleCreateIteration = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!project || !newIterTitle.trim()) {
+      showToast('请填写迭代名称');
+      return;
+    }
+    try {
+      await createIteration.mutateAsync({
+        projectId: project.id,
+        payload: {
+          title: newIterTitle.trim(),
+          status: newIterStatus,
+          goal_md: newIterGoal.trim() || undefined,
+          set_active: true,
+        },
+      });
+      setNewIterTitle('');
+      setNewIterStatus('planned');
+      setNewIterGoal('');
+      setShowNewIterForm(false);
+      setIterPopoverOpen(false);
+      showToast('已新建并切换到该迭代');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新建迭代失败');
+    }
+  };
 
   const collabBadgeCount = useMemo(() => {
     if (!project) return 0;
@@ -289,11 +370,11 @@ export function ProductWorkbenchShell({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]">
       {/* V9 Ultra-Quiet 44px Top Utility Bar */}
-      <header className="flex h-11 flex-none items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--panel)]/95 px-3 backdrop-blur-sm">
+      <header className="flex h-11 flex-none items-center justify-between gap-1.5 border-b border-[var(--border)] bg-[var(--panel)]/95 px-2 backdrop-blur-sm sm:gap-3 sm:px-3">
         <h1 className="sr-only">产品设计工作台{project ? ` · ${project.title}` : ''}</h1>
 
         {/* Left: Product Switcher + Create + Active Iteration Pill */}
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
           <select
             aria-label="选择产品项目"
             value={activeId}
@@ -302,7 +383,7 @@ export function ProductWorkbenchShell({
               setSelected(null);
               setStudioTarget(null);
             }}
-            className="h-7.5 min-w-0 max-w-[172px] cursor-pointer truncate rounded-lg border border-[var(--border)] bg-[var(--bg)] py-0 pr-6 pl-2 text-[12.5px] font-semibold tracking-tight text-[var(--text)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)]"
+            className="h-7.5 min-w-0 max-w-[108px] cursor-pointer truncate rounded-lg border border-[var(--border)] bg-[var(--bg)] py-0 pr-5 pl-2 text-[12px] font-semibold tracking-tight text-[var(--text)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)] sm:max-w-[172px] sm:pr-6 sm:text-[12.5px]"
           >
             {products.map((p) => (
               <option key={p.id} value={p.id}>
@@ -311,25 +392,138 @@ export function ProductWorkbenchShell({
             ))}
           </select>
 
-          <Button
-            variant="ghost"
+          <button
+            type="button"
             aria-label="从 0 新建产品"
+            title="新建产品项目"
             onClick={() => setCreateOpen(true)}
-            className="h-7.5 w-7.5 flex-none p-0"
+            className="inline-flex h-7.5 min-h-7 w-7.5 min-w-7 flex-none cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--accent)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
           >
-            <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
-          </Button>
+            <Plus className="h-4 w-4" />
+          </button>
 
-          {activeIteration && (
-            <button
-              type="button"
-              onClick={() => handleSelectMode({ kind: 'decisions' })}
-              title={`当前迭代：${activeIteration.title}`}
-              className="hidden h-7 min-h-7 max-w-[136px] flex-none cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 text-[10.5px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] lg:inline-flex"
-            >
-              <Layers className="h-3 w-3 flex-none text-[var(--accent)]" />
-              <span className="truncate">{activeIteration.title}</span>
-            </button>
+          {project && (
+            <div ref={iterPopoverRef} className="relative min-w-0 shrink">
+              <button
+                type="button"
+                aria-label="切换或新建迭代"
+                aria-expanded={iterPopoverOpen}
+                aria-haspopup="true"
+                onClick={() => setIterPopoverOpen((v) => !v)}
+                title={activeIteration ? `当前迭代：${activeIteration.title}` : '新建迭代'}
+                className="inline-flex h-7.5 min-h-7 max-w-[84px] cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] sm:max-w-[164px] sm:gap-1.5 sm:px-2.5 sm:text-[11.5px]"
+              >
+                <Layers className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
+                <span className="truncate">{activeIteration ? activeIteration.title : '迭代'}</span>
+                <ChevronDown className="h-3 w-3 flex-none text-[var(--muted)]" />
+              </button>
+
+              {iterPopoverOpen && (
+                <section
+                  aria-label="迭代切换与管理"
+                  className="absolute top-full left-0 z-[70] mt-1.5 flex w-72 flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5 shadow-[var(--shadow-lg)]"
+                >
+                  <div className="flex items-center justify-between px-1">
+                    <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                      迭代周期 ({(project.iterations ?? []).length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewIterForm((v) => !v)}
+                      className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      新建迭代
+                    </button>
+                  </div>
+
+                  {(project.iterations ?? []).length === 0 ? (
+                    <p className="m-0 px-1 py-2 text-[11.5px] text-[var(--muted)]">尚未创建迭代周期。</p>
+                  ) : (
+                    <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+                      {(project.iterations ?? []).map((it) => {
+                        const isActive = activeIteration?.iteration_id === it.iteration_id;
+                        const statusCls =
+                          it.status === 'active'
+                            ? 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]'
+                            : it.status === 'shipped'
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'bg-[var(--panel-2)] text-[var(--muted)]';
+                        return (
+                          <button
+                            key={it.iteration_id}
+                            type="button"
+                            disabled={patchMeta.isPending}
+                            onClick={() => void handleSwitchIteration(it.iteration_id)}
+                            className={`flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
+                              isActive
+                                ? 'bg-[var(--accent-soft)]/60 text-[var(--text)]'
+                                : 'text-[var(--text-2)] hover:bg-[var(--bg)] hover:text-[var(--text)]'
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="flex h-3.5 w-3.5 flex-none items-center justify-center">
+                                {isActive && <Check className="h-3.5 w-3.5 text-[var(--accent)]" />}
+                              </span>
+                              <span className="truncate text-[12px] font-medium">{it.title}</span>
+                            </div>
+                            <span
+                              className={`flex-none rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${statusCls}`}
+                            >
+                              {it.status}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {showNewIterForm && (
+                    <form
+                      onSubmit={(e) => void handleCreateIteration(e)}
+                      className="flex flex-col gap-2 border-t border-[var(--border)] pt-2.5"
+                    >
+                      <input
+                        required
+                        aria-label="迭代名称"
+                        value={newIterTitle}
+                        onChange={(e) => setNewIterTitle(e.target.value)}
+                        placeholder="例如：M2 互动打磨"
+                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label="迭代状态"
+                          value={newIterStatus}
+                          onChange={(e) => setNewIterStatus(e.target.value as IterationStatus)}
+                          className="h-8 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                        >
+                          <option value="planned">planned</option>
+                          <option value="active">active</option>
+                          <option value="shipped">shipped</option>
+                          <option value="archived">archived</option>
+                        </select>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          disabled={createIteration.isPending}
+                          className="min-h-8 px-2.5 text-xs"
+                        >
+                          创建
+                        </Button>
+                      </div>
+                      <input
+                        aria-label="迭代目标"
+                        value={newIterGoal}
+                        onChange={(e) => setNewIterGoal(e.target.value)}
+                        placeholder="迭代核心目标（可选）"
+                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </form>
+                  )}
+                </section>
+              )}
+            </div>
           )}
         </div>
 
@@ -349,7 +543,7 @@ export function ProductWorkbenchShell({
               variant="ghost"
               aria-label="打开一致性体检报告"
               onClick={() => setLintOpen(true)}
-              className="h-7.5 px-2 text-xs"
+              className="h-7.5 min-h-7 px-2 text-xs"
             >
               <ShieldCheck className={`h-3.5 w-3.5 ${lintToneCls.icon}`} />
               <span
@@ -364,7 +558,7 @@ export function ProductWorkbenchShell({
               variant="ghost"
               aria-label="打开人机协作中心"
               onClick={() => setCollabOpen(true)}
-              className="h-7.5 px-2 text-xs"
+              className="h-7.5 min-h-7 px-2 text-xs"
             >
               <Inbox className="h-3.5 w-3.5 text-[var(--accent)]" />
               {collabBadgeCount > 0 && (
@@ -384,7 +578,7 @@ export function ProductWorkbenchShell({
                 void verifyQuery.refetch();
                 onRefresh();
               }}
-              className="h-7.5 w-7.5 p-0"
+              className="h-7.5 w-7.5 min-h-7 min-w-7 p-0"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>

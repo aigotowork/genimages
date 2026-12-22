@@ -1,11 +1,33 @@
 import { apiFetch, copyToClipboard, fetchGroupTokens } from '@/shared/api/client';
-import { usePatchProductConceptMutation } from '@/shared/api/queries';
-import type { LifecycleStatus, Persona, ProductProjectSnapshot, TokenExportFormat } from '@/shared/api/types';
+import {
+  useCreateProductEntityMutation,
+  useCreateProductFeatureMutation,
+  useDeleteProductEntityMutation,
+  useDeleteProductFeatureMutation,
+  usePatchProductConceptMutation,
+  useUpdateProductArchitectureMutation,
+  useUpdateProductEntityMutation,
+  useUpdateProductFeatureMutation,
+} from '@/shared/api/queries';
+import type {
+  BusinessRule,
+  BusinessRuleSeverity,
+  DomainEntity,
+  EntityAttribute,
+  FeatureScope,
+  FeatureSpec,
+  LifecycleStatus,
+  Persona,
+  ProductProjectSnapshot,
+  TokenExportFormat,
+} from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
 import { renderInlineMarkdown } from '@/shared/utils/inlineMarkdown';
+import { safeImageUrl } from '@/shared/utils/safeHref';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Boxes,
   Check,
@@ -13,6 +35,8 @@ import {
   Copy,
   Edit3,
   FileText,
+  Image as ImageIcon,
+  ListChecks,
   Palette,
   Plus,
   Save,
@@ -20,14 +44,49 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 
 export interface ProductFoundationsViewProps {
   project: ProductProjectSnapshot;
   onSelectSlice: (screenId: string) => void;
 }
 
-type FoundationsTab = 'brief' | 'tokens' | 'domain';
+type FoundationsTab = 'brief' | 'scope' | 'domain' | 'tokens';
+
+const FEATURE_SCOPE_META: Array<{ id: FeatureScope; label: string; tone: string }> = [
+  { id: 'mvp', label: 'MVP', tone: 'bg-[var(--accent-soft)] text-[var(--accent)]' },
+  { id: 'v2', label: 'V2', tone: 'bg-[var(--panel-2)] text-[var(--text)]' },
+  { id: 'later', label: '后续', tone: 'bg-[var(--panel-2)] text-[var(--muted)]' },
+  { id: 'out', label: '不做', tone: 'bg-[var(--danger-soft)]/70 text-[var(--danger)]' },
+];
+
+function parseAttributesInput(raw: string): EntityAttribute[] {
+  return raw
+    .split(/[,，\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const colonIdx = part.indexOf(':');
+      if (colonIdx > 0) {
+        const name = part.slice(0, colonIdx).trim();
+        const type = part.slice(colonIdx + 1).trim() || 'string';
+        return { name, type, required: !name.endsWith('?'), note: '' };
+      }
+      return { name: part, type: 'string', required: !part.endsWith('?'), note: '' };
+    })
+    .map((attr) => ({
+      ...attr,
+      name: attr.name.replace(/\?$/, '').trim(),
+    }))
+    .filter((attr) => Boolean(attr.name));
+}
+
+function parseCommaList(raw: string): string[] {
+  return raw
+    .split(/[,，\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 interface PersonaDraft {
   persona_id: string;
@@ -138,6 +197,13 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
   const showToast = useToastStore((s) => s.showToast);
   const setWorkbench = useUiStore((s) => s.setWorkbench);
   const saveConcept = usePatchProductConceptMutation();
+  const createFeature = useCreateProductFeatureMutation();
+  const updateFeature = useUpdateProductFeatureMutation();
+  const deleteFeature = useDeleteProductFeatureMutation();
+  const createEntity = useCreateProductEntityMutation();
+  const updateEntity = useUpdateProductEntityMutation();
+  const deleteEntity = useDeleteProductEntityMutation();
+  const updateArchitecture = useUpdateProductArchitectureMutation();
 
   const [tab, setTab] = useState<FoundationsTab>('brief');
 
@@ -153,6 +219,32 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
   const [antiGoalsText, setAntiGoalsText] = useState(concept.anti_goals.join('\n'));
   const [personaDrafts, setPersonaDrafts] = useState<PersonaDraft[]>(() => toPersonaDrafts(concept.personas));
 
+  // Scope (features) state
+  const [scopeFilter, setScopeFilter] = useState<FeatureScope | 'all'>('all');
+  const [showAddFeature, setShowAddFeature] = useState(false);
+  const [newFeatTitle, setNewFeatTitle] = useState('');
+  const [newFeatScope, setNewFeatScope] = useState<FeatureScope>('mvp');
+  const [newFeatIterationId, setNewFeatIterationId] = useState(project.active_iteration_id ?? '');
+  const [newFeatUserValue, setNewFeatUserValue] = useState('');
+
+  // Domain entity create/edit state
+  const [showAddEntity, setShowAddEntity] = useState(false);
+  const [newEntityName, setNewEntityName] = useState('');
+  const [newEntityDesc, setNewEntityDesc] = useState('');
+  const [newEntityAttrs, setNewEntityAttrs] = useState('');
+  const [newEntityInvariants, setNewEntityInvariants] = useState('');
+  const [editingEntityId, setEditingEntityId] = useState<string | null>(null);
+  const [editEntityName, setEditEntityName] = useState('');
+  const [editEntityDesc, setEditEntityDesc] = useState('');
+  const [editEntityAttrs, setEditEntityAttrs] = useState('');
+  const [editEntityInvariants, setEditEntityInvariants] = useState('');
+
+  // Business rule create state
+  const [showAddRule, setShowAddRule] = useState(false);
+  const [newRuleTitle, setNewRuleTitle] = useState('');
+  const [newRuleCondition, setNewRuleCondition] = useState('');
+  const [newRuleSeverity, setNewRuleSeverity] = useState<BusinessRuleSeverity>('must');
+
   // Token export state
   const [exportingFmt, setExportingFmt] = useState<TokenExportFormat | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -165,8 +257,13 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
     if (project.id) {
       setEditingBrief(false);
       setTsExport(null);
+      setShowAddFeature(false);
+      setShowAddEntity(false);
+      setEditingEntityId(null);
+      setShowAddRule(false);
+      setNewFeatIterationId(project.active_iteration_id ?? '');
     }
-  }, [project.id]);
+  }, [project.id, project.active_iteration_id]);
 
   useEffect(() => {
     setVision(concept.vision);
@@ -207,9 +304,203 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
     );
   }, [colors]);
 
+  const features = project.feature_space?.features ?? [];
+  const iterations = project.iterations ?? [];
+  const iterationTitleMap = useMemo(
+    () => new Map(iterations.map((it) => [it.iteration_id, it.title])),
+    [iterations],
+  );
+  const featureScreensMap = useMemo(() => {
+    const map = new Map<string, Array<{ screen_id: string; title: string }>>();
+    for (const node of project.flow.nodes) {
+      for (const fid of node.implements_features ?? []) {
+        const arr = map.get(fid) ?? [];
+        arr.push({ screen_id: node.screen_id, title: node.title });
+        map.set(fid, arr);
+      }
+    }
+    return map;
+  }, [project.flow.nodes]);
+
+  const unmappedMvpCount = useMemo(
+    () =>
+      features.filter((f) => f.scope === 'mvp' && (featureScreensMap.get(f.feature_id)?.length ?? 0) === 0)
+        .length,
+    [features, featureScreensMap],
+  );
+
+  const groupedFeatures = useMemo(() => {
+    const targetScopes =
+      scopeFilter === 'all' ? FEATURE_SCOPE_META : FEATURE_SCOPE_META.filter((s) => s.id === scopeFilter);
+    return targetScopes.map((meta) => ({
+      ...meta,
+      items: features.filter((f) => f.scope === meta.id),
+    }));
+  }, [features, scopeFilter]);
+
+  const workspaceAssets = project.assets ?? [];
   const entities = project.architecture?.entities ?? [];
   const rules = project.architecture?.rules ?? [];
   const journeys = project.architecture?.journeys ?? [];
+
+  const handleCreateFeature = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newFeatTitle.trim()) {
+      showToast('请填写功能名称');
+      return;
+    }
+    try {
+      await createFeature.mutateAsync({
+        projectId: project.id,
+        payload: {
+          title: newFeatTitle.trim(),
+          scope: newFeatScope,
+          iteration_id: newFeatIterationId || undefined,
+          summary: newFeatUserValue.trim() || undefined,
+        },
+      });
+      setNewFeatTitle('');
+      setNewFeatUserValue('');
+      setShowAddFeature(false);
+      showToast('已新增功能条目');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新增功能失败');
+    }
+  };
+
+  const handleUpdateFeatureField = async (
+    feat: FeatureSpec,
+    patch: { scope?: FeatureScope; status?: LifecycleStatus },
+  ) => {
+    try {
+      await updateFeature.mutateAsync({
+        projectId: project.id,
+        featureId: feat.feature_id,
+        payload: patch,
+      });
+      showToast('已更新功能状态');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新功能失败');
+    }
+  };
+
+  const handleDeleteFeature = async (featureId: string) => {
+    try {
+      await deleteFeature.mutateAsync({ projectId: project.id, featureId });
+      showToast('已删除功能');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '删除功能失败');
+    }
+  };
+
+  const handleCreateEntity = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newEntityName.trim()) {
+      showToast('请填写实体名称');
+      return;
+    }
+    try {
+      await createEntity.mutateAsync({
+        projectId: project.id,
+        payload: {
+          name: newEntityName.trim(),
+          summary: newEntityDesc.trim() || undefined,
+          attributes: parseAttributesInput(newEntityAttrs),
+          invariants: parseCommaList(newEntityInvariants),
+        },
+      });
+      setNewEntityName('');
+      setNewEntityDesc('');
+      setNewEntityAttrs('');
+      setNewEntityInvariants('');
+      setShowAddEntity(false);
+      showToast('已新增领域实体');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新增实体失败');
+    }
+  };
+
+  const startEditEntity = (ent: DomainEntity) => {
+    setEditingEntityId(ent.entity_id);
+    setEditEntityName(ent.name);
+    setEditEntityDesc(ent.summary ?? '');
+    setEditEntityAttrs(ent.attributes.map((a) => `${a.name}${a.required ? '' : '?'}: ${a.type}`).join(', '));
+    setEditEntityInvariants((ent.invariants ?? []).join(', '));
+  };
+
+  const handleSaveEntityEdit = async (entityId: string) => {
+    if (!editEntityName.trim()) {
+      showToast('实体名称不能为空');
+      return;
+    }
+    try {
+      await updateEntity.mutateAsync({
+        projectId: project.id,
+        entityId,
+        payload: {
+          name: editEntityName.trim(),
+          summary: editEntityDesc.trim(),
+          attributes: parseAttributesInput(editEntityAttrs),
+          invariants: parseCommaList(editEntityInvariants),
+        },
+      });
+      setEditingEntityId(null);
+      showToast('已更新领域实体');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新实体失败');
+    }
+  };
+
+  const handleDeleteEntity = async (entityId: string) => {
+    try {
+      await deleteEntity.mutateAsync({ projectId: project.id, entityId });
+      if (editingEntityId === entityId) setEditingEntityId(null);
+      showToast('已删除领域实体');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '删除实体失败');
+    }
+  };
+
+  const handleCreateRule = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newRuleTitle.trim()) {
+      showToast('请填写业务规则标题');
+      return;
+    }
+    const nextRule: BusinessRule = {
+      rule_id: `rule-${Date.now().toString(36)}`,
+      title: newRuleTitle.trim(),
+      scope: 'domain',
+      severity: newRuleSeverity,
+      rule_md: newRuleCondition.trim(),
+      linked_refs: [],
+    };
+    try {
+      await updateArchitecture.mutateAsync({
+        projectId: project.id,
+        payload: { rules: [...rules, nextRule] },
+      });
+      setNewRuleTitle('');
+      setNewRuleCondition('');
+      setNewRuleSeverity('must');
+      setShowAddRule(false);
+      showToast('已新增业务规则');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新增业务规则失败');
+    }
+  };
+
+  const handleDeleteRule = async (ruleId: string) => {
+    try {
+      await updateArchitecture.mutateAsync({
+        projectId: project.id,
+        payload: { rules: rules.filter((r) => r.rule_id !== ruleId) },
+      });
+      showToast('已删除业务规则');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '删除业务规则失败');
+    }
+  };
 
   const handleSaveBrief = async () => {
     const cleanedPersonas: Persona[] = personaDrafts
@@ -286,13 +577,14 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
 
   const SUBTABS: Array<{ id: FoundationsTab; label: string; icon: typeof FileText; count?: number }> = [
     { id: 'brief', label: '产品简报', icon: FileText },
+    { id: 'scope', label: '功能范围', icon: ListChecks, count: features.length },
+    { id: 'domain', label: '领域与契约', icon: Boxes, count: entities.length + rules.length },
     {
       id: 'tokens',
-      label: '设计系统与 Token',
+      label: '设计系统与素材',
       icon: Palette,
-      count: colors.length + project.components.length,
+      count: colors.length + project.components.length + workspaceAssets.length,
     },
-    { id: 'domain', label: '领域模型与契约', icon: Boxes, count: entities.length },
   ];
 
   return (
@@ -712,7 +1004,274 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
           </div>
         )}
 
-        {/* TAB 2: 设计系统与 Token */}
+        {/* TAB 2: 功能范围 */}
+        {tab === 'scope' && (
+          <div className="flex flex-col divide-y divide-[var(--border)]">
+            <section className="flex flex-wrap items-center justify-between gap-3 py-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[15px] font-semibold text-[var(--text)]">功能范围与落屏矩阵</span>
+                  {unmappedMvpCount > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tone-amber-bg)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--tone-amber-text)]">
+                      <AlertTriangle className="h-3 w-3" />
+                      {unmappedMvpCount} 项 MVP 未落屏
+                    </span>
+                  )}
+                </div>
+                <p className="m-0 mt-0.5 text-[12px] text-[var(--muted)]">
+                  共 {features.length} 项功能 · 按 MVP / V2 / 后续 / 不做分层，追踪每个功能的承载切片
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--panel)] p-0.5">
+                  {(['all', 'mvp', 'v2', 'later', 'out'] as const).map((sc) => {
+                    const active = scopeFilter === sc;
+                    const label =
+                      sc === 'all'
+                        ? '全部'
+                        : (FEATURE_SCOPE_META.find((m) => m.id === sc)?.label ?? sc.toUpperCase());
+                    return (
+                      <button
+                        key={sc}
+                        type="button"
+                        onClick={() => setScopeFilter(sc)}
+                        className={`min-h-7 cursor-pointer rounded-md px-2.5 text-[11.5px] font-medium transition-colors ${
+                          active
+                            ? 'bg-[var(--bg)] text-[var(--accent)] shadow-xs'
+                            : 'text-[var(--muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button
+                  variant="primary"
+                  onClick={() => setShowAddFeature((v) => !v)}
+                  className="min-h-8 px-3 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  新增功能
+                </Button>
+              </div>
+            </section>
+
+            {showAddFeature && (
+              <form
+                onSubmit={(e) => void handleCreateFeature(e)}
+                className="flex flex-col gap-3 border-l-2 border-[var(--accent)] py-5 pl-4"
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                  <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-6">
+                    功能标题 *
+                    <input
+                      required
+                      aria-label="功能标题"
+                      value={newFeatTitle}
+                      onChange={(e) => setNewFeatTitle(e.target.value)}
+                      placeholder="例如：收礼人一键拆盒动效"
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-3">
+                    范围层级
+                    <select
+                      aria-label="新功能范围"
+                      value={newFeatScope}
+                      onChange={(e) => setNewFeatScope(e.target.value as FeatureScope)}
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 text-xs text-[var(--text)]"
+                    >
+                      {FEATURE_SCOPE_META.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label} ({m.id})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-3">
+                    所属迭代
+                    <select
+                      aria-label="新功能所属迭代"
+                      value={newFeatIterationId}
+                      onChange={(e) => setNewFeatIterationId(e.target.value)}
+                      className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 text-xs text-[var(--text)]"
+                    >
+                      <option value="">未指定迭代</option>
+                      {iterations.map((it) => (
+                        <option key={it.iteration_id} value={it.iteration_id}>
+                          {it.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                  用户价值 (User Value)
+                  <input
+                    aria-label="用户价值"
+                    value={newFeatUserValue}
+                    onChange={(e) => setNewFeatUserValue(e.target.value)}
+                    placeholder="一句话说明该功能为用户解决什么痛点或带来什么情绪价值"
+                    className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                  />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setShowAddFeature(false)}
+                    className="min-h-8 px-2.5 text-xs"
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={createFeature.isPending}
+                    className="min-h-8 px-3 text-xs"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    保存功能
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {features.length === 0 ? (
+              <section className="py-10 text-center text-xs text-[var(--muted)]">
+                尚未定义功能范围，点击右上角「新增功能」开始规划 MVP 与后续版本。
+              </section>
+            ) : (
+              groupedFeatures.map((group) => {
+                if (scopeFilter === 'all' && group.items.length === 0) return null;
+                return (
+                  <section key={group.id} className="flex flex-col gap-3 py-6">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${group.tone}`}
+                      >
+                        {group.label}
+                      </span>
+                      <span className="font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
+                        {group.items.length} 项
+                      </span>
+                    </div>
+                    {group.items.length === 0 ? (
+                      <p className="m-0 text-xs text-[var(--muted)]">该范围下暂无功能条目。</p>
+                    ) : (
+                      <div className="flex flex-col divide-y divide-[var(--border)]/60">
+                        {group.items.map((feat) => {
+                          const screens = featureScreensMap.get(feat.feature_id) ?? [];
+                          const isUnmappedMvp = feat.scope === 'mvp' && screens.length === 0;
+                          const iterTitle = feat.iteration_id
+                            ? iterationTitleMap.get(feat.iteration_id)
+                            : null;
+                          return (
+                            <div
+                              key={feat.feature_id}
+                              className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-start sm:justify-between"
+                            >
+                              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[13.5px] font-semibold text-[var(--text)]">
+                                    {feat.title}
+                                  </span>
+                                  <span className="font-mono text-[10.5px] text-[var(--muted)]">
+                                    {feat.feature_id}
+                                  </span>
+                                  {iterTitle && (
+                                    <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-2)]">
+                                      {iterTitle}
+                                    </span>
+                                  )}
+                                  {isUnmappedMvp && (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tone-amber-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--tone-amber-text)]">
+                                      未落屏
+                                    </span>
+                                  )}
+                                </div>
+                                {feat.summary && (
+                                  <p className="m-0 text-[12.5px] leading-relaxed text-[var(--text-2)]">
+                                    {renderInlineMarkdown(feat.summary)}
+                                  </p>
+                                )}
+                                {screens.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
+                                      承载切片
+                                    </span>
+                                    {screens.map((sc) => (
+                                      <button
+                                        key={sc.screen_id}
+                                        type="button"
+                                        onClick={() => onSelectSlice(sc.screen_id)}
+                                        className="inline-flex min-h-7 cursor-pointer items-center gap-0.5 rounded px-1.5 font-mono text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                                      >
+                                        {sc.title}
+                                        <ArrowUpRight className="h-3 w-3" />
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex flex-none items-center gap-1.5">
+                                <select
+                                  aria-label={`${feat.title} 范围`}
+                                  value={feat.scope}
+                                  disabled={updateFeature.isPending}
+                                  onChange={(e) =>
+                                    void handleUpdateFeatureField(feat, {
+                                      scope: e.target.value as FeatureScope,
+                                    })
+                                  }
+                                  className="h-7.5 min-h-7 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 font-mono text-[11px] text-[var(--text)]"
+                                >
+                                  <option value="mvp">mvp</option>
+                                  <option value="v2">v2</option>
+                                  <option value="later">later</option>
+                                  <option value="out">out</option>
+                                </select>
+                                <select
+                                  aria-label={`${feat.title} 状态`}
+                                  value={feat.status}
+                                  disabled={updateFeature.isPending}
+                                  onChange={(e) =>
+                                    void handleUpdateFeatureField(feat, {
+                                      status: e.target.value as LifecycleStatus,
+                                    })
+                                  }
+                                  className="h-7.5 min-h-7 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 font-mono text-[11px] text-[var(--text-2)]"
+                                >
+                                  <option value="draft">draft</option>
+                                  <option value="proposed">proposed</option>
+                                  <option value="approved">approved</option>
+                                  <option value="archived">archived</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  aria-label={`删除功能 ${feat.title}`}
+                                  disabled={deleteFeature.isPending}
+                                  onClick={() => void handleDeleteFeature(feat.feature_id)}
+                                  className="flex h-7.5 w-7.5 min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: 设计系统与素材 */}
         {tab === 'tokens' && (
           <div className="flex flex-col divide-y divide-[var(--border)]">
             {/* Header & 1-click Copy Tokens */}
@@ -1009,6 +1568,78 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                 </div>
               )}
             </section>
+            {/* Production Assets */}
+            <section className="flex flex-col gap-4 py-6">
+              <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                生产素材库 · Production Assets ({workspaceAssets.length})
+              </h3>
+              {workspaceAssets.length === 0 ? (
+                <p className="m-0 text-xs text-[var(--muted)]">尚未登记项目生产素材。</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {workspaceAssets.map((asset) => {
+                    const thumbSrc = safeImageUrl(asset.thumb_url);
+                    const isBound = asset.status === 'bound';
+                    const kindLabel = asset.binding?.role || 'asset';
+                    return (
+                      <div
+                        key={asset.asset_id}
+                        className="flex items-start gap-3 border-b border-[var(--border)]/70 pb-4"
+                      >
+                        <div className="flex h-16 w-16 flex-none items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel)]">
+                          {thumbSrc ? (
+                            <img
+                              src={thumbSrc}
+                              alt={asset.label || asset.asset_id}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <ImageIcon className="h-5 w-5 text-[var(--muted)]" />
+                          )}
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-mono text-[12px] font-semibold text-[var(--text)]">
+                              {asset.asset_id}
+                            </span>
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                                isBound
+                                  ? 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]'
+                                  : 'bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]'
+                              }`}
+                            >
+                              {isBound ? 'bound' : 'missing'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                            <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-2)]">
+                              {kindLabel}
+                            </span>
+                            {asset.label && <span className="truncate">{asset.label}</span>}
+                          </div>
+                          {asset.used_by_screens.length > 0 && (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                              {asset.used_by_screens.map((sid) => (
+                                <button
+                                  key={sid}
+                                  type="button"
+                                  onClick={() => onSelectSlice(sid)}
+                                  className="inline-flex min-h-7 cursor-pointer items-center gap-0.5 rounded px-1.5 font-mono text-[10.5px] text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                                >
+                                  {screenTitleMap.get(sid) ?? sid}
+                                  <ArrowUpRight className="h-2.5 w-2.5" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           </div>
         )}
 
@@ -1070,133 +1701,407 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
 
             {/* Entities */}
             <section className="flex flex-col gap-4 py-6">
-              <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
-                领域实体 ({entities.length})
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                  领域实体 ({entities.length})
+                </h3>
+                <Button
+                  variant="ghost"
+                  onClick={() => setShowAddEntity((v) => !v)}
+                  className="min-h-8 px-2.5 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  新增实体
+                </Button>
+              </div>
+
+              {showAddEntity && (
+                <form
+                  onSubmit={(e) => void handleCreateEntity(e)}
+                  className="flex flex-col gap-3 border-l-2 border-[var(--accent)] py-2 pl-4"
+                >
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                      实体名称 *
+                      <input
+                        required
+                        aria-label="实体名称"
+                        value={newEntityName}
+                        onChange={(e) => setNewEntityName(e.target.value)}
+                        placeholder="例如：GiftEnvelope"
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                      实体说明
+                      <input
+                        aria-label="实体说明"
+                        value={newEntityDesc}
+                        onChange={(e) => setNewEntityDesc(e.target.value)}
+                        placeholder="职责与业务边界"
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                      字段属性（逗号分隔，支持 name: type）
+                      <input
+                        aria-label="实体属性"
+                        value={newEntityAttrs}
+                        onChange={(e) => setNewEntityAttrs(e.target.value)}
+                        placeholder="id: string, status: string, amount: number"
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 font-mono text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                      不变量（逗号分隔）
+                      <input
+                        aria-label="实体不变量"
+                        value={newEntityInvariants}
+                        onChange={(e) => setNewEntityInvariants(e.target.value)}
+                        placeholder="已拆封后不可撤回, 金额必须大于 0"
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setShowAddEntity(false)}
+                      className="min-h-8 px-2.5 text-xs"
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={createEntity.isPending}
+                      className="min-h-8 px-3 text-xs"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      保存实体
+                    </Button>
+                  </div>
+                </form>
+              )}
+
               {entities.length === 0 ? (
                 <p className="m-0 text-xs text-[var(--muted)]">尚未建模领域实体。</p>
               ) : (
                 <div className="flex flex-col divide-y divide-[var(--border)]/70">
-                  {entities.map((ent) => (
-                    <div key={ent.entity_id} className="flex flex-col gap-3 py-5 first:pt-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <div className="flex items-baseline gap-2.5">
-                          <span className="text-[15px] font-semibold text-[var(--text)]">{ent.name}</span>
-                          <span className="font-mono text-[11px] text-[var(--muted)]">{ent.entity_id}</span>
-                        </div>
-                        {ent.state_machine && ent.state_machine.states.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {ent.state_machine.states.map((st) => {
-                              const isInit = st === ent.state_machine?.initial;
-                              return (
-                                <span
-                                  key={st}
-                                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                                    isInit
-                                      ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                                      : 'bg-[var(--panel-2)] text-[var(--text-2)]'
-                                  }`}
-                                >
-                                  {st}
-                                  {isInit ? ' · init' : ''}
-                                </span>
-                              );
-                            })}
+                  {entities.map((ent) => {
+                    const isEditing = editingEntityId === ent.entity_id;
+                    return (
+                      <div key={ent.entity_id} className="flex flex-col gap-3 py-5 first:pt-1">
+                        {isEditing ? (
+                          <div className="flex flex-col gap-3 border-l-2 border-[var(--accent)] pl-4">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <input
+                                aria-label="编辑实体名称"
+                                value={editEntityName}
+                                onChange={(e) => setEditEntityName(e.target.value)}
+                                placeholder="实体名称"
+                                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                              />
+                              <input
+                                aria-label="编辑实体说明"
+                                value={editEntityDesc}
+                                onChange={(e) => setEditEntityDesc(e.target.value)}
+                                placeholder="实体说明"
+                                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                              />
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <input
+                                aria-label="编辑实体属性"
+                                value={editEntityAttrs}
+                                onChange={(e) => setEditEntityAttrs(e.target.value)}
+                                placeholder="字段属性（逗号分隔）"
+                                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 font-mono text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                              />
+                              <input
+                                aria-label="编辑实体不变量"
+                                value={editEntityInvariants}
+                                onChange={(e) => setEditEntityInvariants(e.target.value)}
+                                placeholder="不变量（逗号分隔）"
+                                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                              />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => setEditingEntityId(null)}
+                                className="min-h-8 px-2.5 text-xs"
+                              >
+                                取消
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                disabled={updateEntity.isPending}
+                                onClick={() => void handleSaveEntityEdit(ent.entity_id)}
+                                className="min-h-8 px-3 text-xs"
+                              >
+                                <Save className="h-3.5 w-3.5" />
+                                保存修改
+                              </Button>
+                            </div>
                           </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-baseline gap-2.5">
+                                <span className="text-[15px] font-semibold text-[var(--text)]">
+                                  {ent.name}
+                                </span>
+                                <span className="font-mono text-[11px] text-[var(--muted)]">
+                                  {ent.entity_id}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {ent.state_machine && ent.state_machine.states.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {ent.state_machine.states.map((st) => {
+                                      const isInit = st === ent.state_machine?.initial;
+                                      return (
+                                        <span
+                                          key={st}
+                                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                                            isInit
+                                              ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                                              : 'bg-[var(--panel-2)] text-[var(--text-2)]'
+                                          }`}
+                                        >
+                                          {st}
+                                          {isInit ? ' · init' : ''}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  aria-label={`编辑实体 ${ent.name}`}
+                                  onClick={() => startEditEntity(ent)}
+                                  className="flex h-7.5 w-7.5 min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--accent)]"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`删除实体 ${ent.name}`}
+                                  disabled={deleteEntity.isPending}
+                                  onClick={() => void handleDeleteEntity(ent.entity_id)}
+                                  className="flex h-7.5 w-7.5 min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {ent.summary && (
+                              <p className="m-0 text-[13px] leading-relaxed text-[var(--text-2)]">
+                                {renderInlineMarkdown(ent.summary)}
+                              </p>
+                            )}
+
+                            {/* Attributes */}
+                            {ent.attributes.length > 0 && (
+                              <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 border-l-2 border-[var(--border)] pl-3.5 sm:grid-cols-2">
+                                {ent.attributes.map((attr) => (
+                                  <div
+                                    key={attr.name}
+                                    className="flex items-baseline justify-between gap-2 text-[12px]"
+                                  >
+                                    <span className="font-mono text-[var(--text)]">
+                                      {attr.name}
+                                      {attr.required ? '' : '?'}
+                                    </span>
+                                    <span className="truncate font-mono text-[11px] text-[var(--muted)]">
+                                      {attr.type}
+                                      {attr.note ? ` · ${attr.note}` : ''}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Invariants */}
+                            {ent.invariants && ent.invariants.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--text-2)]">
+                                <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
+                                  不变量
+                                </span>
+                                {ent.invariants.map((inv) => (
+                                  <span
+                                    key={inv}
+                                    className="rounded bg-[var(--panel-2)] px-2 py-0.5 text-[11px] text-[var(--text-2)]"
+                                  >
+                                    {inv}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Commands (API Contracts) */}
+                            {ent.commands && ent.commands.length > 0 && (
+                              <div className="flex flex-col gap-1.5 pt-1">
+                                <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                                  API Commands
+                                </span>
+                                <div className="flex flex-col gap-1">
+                                  {ent.commands.map((cmd) => (
+                                    <div
+                                      key={`${ent.entity_id}-${cmd.name}`}
+                                      className="flex flex-wrap items-baseline gap-2 text-[12px]"
+                                    >
+                                      {cmd.method && (
+                                        <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] uppercase">
+                                          {cmd.method}
+                                        </span>
+                                      )}
+                                      <span className="font-mono font-medium text-[var(--text)]">
+                                        {cmd.name}
+                                      </span>
+                                      {cmd.endpoint && (
+                                        <span className="font-mono text-[11px] text-[var(--muted)]">
+                                          {cmd.endpoint}
+                                        </span>
+                                      )}
+                                      {cmd.summary && (
+                                        <span className="text-[var(--text-2)]">— {cmd.summary}</span>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
-
-                      {ent.summary && (
-                        <p className="m-0 text-[13px] leading-relaxed text-[var(--text-2)]">
-                          {renderInlineMarkdown(ent.summary)}
-                        </p>
-                      )}
-
-                      {/* Attributes */}
-                      {ent.attributes.length > 0 && (
-                        <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 border-l-2 border-[var(--border)] pl-3.5 sm:grid-cols-2">
-                          {ent.attributes.map((attr) => (
-                            <div
-                              key={attr.name}
-                              className="flex items-baseline justify-between gap-2 text-[12px]"
-                            >
-                              <span className="font-mono text-[var(--text)]">
-                                {attr.name}
-                                {attr.required ? '' : '?'}
-                              </span>
-                              <span className="truncate font-mono text-[11px] text-[var(--muted)]">
-                                {attr.type}
-                                {attr.note ? ` · ${attr.note}` : ''}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Commands (API Contracts) */}
-                      {ent.commands && ent.commands.length > 0 && (
-                        <div className="flex flex-col gap-1.5 pt-1">
-                          <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
-                            API Commands
-                          </span>
-                          <div className="flex flex-col gap-1">
-                            {ent.commands.map((cmd) => (
-                              <div
-                                key={`${ent.entity_id}-${cmd.name}`}
-                                className="flex flex-wrap items-baseline gap-2 text-[12px]"
-                              >
-                                {cmd.method && (
-                                  <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] uppercase">
-                                    {cmd.method}
-                                  </span>
-                                )}
-                                <span className="font-mono font-medium text-[var(--text)]">{cmd.name}</span>
-                                {cmd.endpoint && (
-                                  <span className="font-mono text-[11px] text-[var(--muted)]">
-                                    {cmd.endpoint}
-                                  </span>
-                                )}
-                                {cmd.summary && <span className="text-[var(--text-2)]">— {cmd.summary}</span>}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
 
             {/* Business Rules */}
             <section className="flex flex-col gap-3 py-6">
-              <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
-                业务规则与不变量 ({rules.length})
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                  业务规则与不变量 ({rules.length})
+                </h3>
+                <Button
+                  variant="ghost"
+                  onClick={() => setShowAddRule((v) => !v)}
+                  className="min-h-8 px-2.5 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  新增业务规则
+                </Button>
+              </div>
+
+              {showAddRule && (
+                <form
+                  onSubmit={(e) => void handleCreateRule(e)}
+                  className="flex flex-col gap-3 border-l-2 border-[var(--accent)] py-2 pl-4"
+                >
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-9">
+                      规则标题 *
+                      <input
+                        required
+                        aria-label="业务规则标题"
+                        value={newRuleTitle}
+                        onChange={(e) => setNewRuleTitle(e.target.value)}
+                        placeholder="例如：拆封后禁止二次修改寄语"
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-3">
+                      约束级别
+                      <select
+                        aria-label="业务规则级别"
+                        value={newRuleSeverity}
+                        onChange={(e) => setNewRuleSeverity(e.target.value as BusinessRuleSeverity)}
+                        className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 text-xs text-[var(--text)]"
+                      >
+                        <option value="must">must</option>
+                        <option value="should">should</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                    规则条件 / 约束描述 (Markdown)
+                    <textarea
+                      aria-label="规则条件"
+                      rows={2}
+                      value={newRuleCondition}
+                      onChange={(e) => setNewRuleCondition(e.target.value)}
+                      placeholder="描述触发条件、前置不变量与违规行为处理…"
+                      className="resize-none rounded-lg border border-[var(--border)] bg-[var(--panel)] p-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    />
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setShowAddRule(false)}
+                      className="min-h-8 px-2.5 text-xs"
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={updateArchitecture.isPending}
+                      className="min-h-8 px-3 text-xs"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      保存规则
+                    </Button>
+                  </div>
+                </form>
+              )}
+
               {rules.length === 0 ? (
                 <p className="m-0 text-xs text-[var(--muted)]">尚未定义业务规则。</p>
               ) : (
                 <div className="flex flex-col divide-y divide-[var(--border)]/60">
                   {rules.map((r) => (
-                    <div key={r.rule_id} className="flex flex-col gap-1 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                            r.severity === 'must'
-                              ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                              : 'bg-[var(--panel-2)] text-[var(--text-2)]'
-                          }`}
-                        >
-                          {r.severity}
-                        </span>
-                        <span className="text-[13px] font-medium text-[var(--text)]">{r.title}</span>
-                        <span className="font-mono text-[10.5px] text-[var(--muted)]">{r.scope}</span>
+                    <div key={r.rule_id} className="flex items-start justify-between gap-3 py-3">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                              r.severity === 'must'
+                                ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                                : 'bg-[var(--panel-2)] text-[var(--text-2)]'
+                            }`}
+                          >
+                            {r.severity}
+                          </span>
+                          <span className="text-[13px] font-medium text-[var(--text)]">{r.title}</span>
+                          <span className="font-mono text-[10.5px] text-[var(--muted)]">{r.scope}</span>
+                        </div>
+                        {r.rule_md && (
+                          <p className="m-0 text-[12.5px] leading-relaxed text-[var(--text-2)]">
+                            {renderInlineMarkdown(r.rule_md)}
+                          </p>
+                        )}
                       </div>
-                      {r.rule_md && (
-                        <p className="m-0 text-[12.5px] leading-relaxed text-[var(--text-2)]">
-                          {renderInlineMarkdown(r.rule_md)}
-                        </p>
-                      )}
+                      <button
+                        type="button"
+                        aria-label={`删除业务规则 ${r.title}`}
+                        disabled={updateArchitecture.isPending}
+                        onClick={() => void handleDeleteRule(r.rule_id)}
+                        className="flex h-7.5 w-7.5 min-h-7 min-w-7 flex-none cursor-pointer items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
                 </div>

@@ -26,7 +26,7 @@ import {
   Smartphone,
   Sparkles,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ResourcePickerDrawer } from './ResourcePickerDrawer';
 import { WireframePreview } from './WireframePreview';
 import type { SelectedDeskObject } from './sliceTypes';
@@ -42,8 +42,6 @@ export interface SliceDeskCanvasProps {
     initialMode?: 'spec' | 'wireframe' | 'comp' | 'live' | 'audit',
   ) => void;
 }
-
-type ZoomPreset = 0.75 | 0.9 | 1 | 'fit';
 
 const CONN_DOT_CLS: Record<string, string> = {
   primary: 'bg-[var(--accent)]',
@@ -89,12 +87,17 @@ export function SliceDeskCanvas({
   onSwitchSlice,
   onOpenFullStudio,
 }: SliceDeskCanvasProps) {
-  const [zoom, setZoom] = useState<ZoomPreset>(1);
   const [showRegions, setShowRegions] = useState(true);
+  const [hoveredRegion, setHoveredRegion] = useState<{ screenId: string; regionId: string } | null>(null);
   const [slotIndex, setSlotIndex] = useState(0);
   const [protoViewport, setProtoViewport] = useState<'mobile' | 'desktop'>('mobile');
+  const [protoStageWidth, setProtoStageWidth] = useState(0);
+  const [pinScopeState, setPinScopeState] = useState<{ screenId: string; mode: 'slice' | 'all' } | null>(
+    null,
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [activeTopicIdx, setActiveTopicIdx] = useState(0);
+  const protoStageRef = useRef<HTMLDivElement | null>(null);
 
   const patchConcept = usePatchProductConceptMutation();
   const showToast = useToastStore((s) => s.showToast);
@@ -104,6 +107,22 @@ export function SliceDeskCanvas({
   const node = nodeIndex >= 0 ? nodes[nodeIndex] : nodes[0];
 
   const sliceNum = String((nodeIndex >= 0 ? nodeIndex : 0) + 1).padStart(2, '0');
+  const hasProto = Boolean(node?.prototype_html?.trim());
+
+  useEffect(() => {
+    if (protoViewport !== 'desktop' || !hasProto) return;
+    const el = protoStageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setProtoStageWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [protoViewport, hasProto]);
 
   const nodeTitleMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -124,7 +143,18 @@ export function SliceDeskCanvas({
   }, [project.architecture?.entities]);
 
   const moodboard = project.concept?.moodboard ?? [];
-  const pinnedItems = useMemo(() => moodboard.slice(0, 3), [moodboard]);
+  const slicePinTag = node ? `screen:${node.screen_id}` : '';
+  const sliceMoodboard = useMemo(
+    () => (slicePinTag ? moodboard.filter((m) => (m.tags ?? []).includes(slicePinTag)) : []),
+    [moodboard, slicePinTag],
+  );
+  const pinScopeOverride =
+    pinScopeState && node && pinScopeState.screenId === node.screen_id ? pinScopeState.mode : null;
+  const pinScope: 'slice' | 'all' = pinScopeOverride ?? (sliceMoodboard.length > 0 ? 'slice' : 'all');
+  const pinnedItems = useMemo(
+    () => (pinScope === 'slice' ? sliceMoodboard : moodboard).slice(0, 6),
+    [moodboard, sliceMoodboard, pinScope],
+  );
   const selectedMoodIds = useMemo(() => new Set(moodboard.map((m) => m.resource_id)), [moodboard]);
 
   const relevantTopics = useMemo(
@@ -149,7 +179,8 @@ export function SliceDeskCanvas({
     activeSlot?.active_revision?.file_url ?? activeSlot?.active_revision?.thumb_url,
   );
   const regions: ScreenRegionOverlay[] = node.regions ?? [];
-  const hasProto = Boolean(node.prototype_html?.trim());
+  const hoveredRegionId =
+    hoveredRegion && hoveredRegion.screenId === node.screen_id ? hoveredRegion.regionId : null;
 
   const isBreadboardSelected = selected?.kind === 'breadboard' && selected.screenId === node.screen_id;
   const isCompSelected = selected?.kind === 'comp' && selected.screenId === node.screen_id;
@@ -158,9 +189,11 @@ export function SliceDeskCanvas({
     activeTopic && selected?.kind === 'exploration' && selected.topicId === activeTopic.topic_id,
   );
 
-  const numericZoom = zoom === 'fit' ? 0.82 : zoom;
+  const desktopScale = protoStageWidth > 0 ? Math.min(1, protoStageWidth / 1280) : 0.35;
+  const desktopScaledHeight = Math.max(220, Math.round(800 * desktopScale));
 
   const handlePickPin = async (item: ResourceCatalogItem, note: string) => {
+    const nextTags = Array.from(new Set([...(item.tags ?? []), `screen:${node.screen_id}`]));
     const nextItem: MoodboardItem = {
       item_id: `mb_${Date.now().toString(36)}`,
       provider: item.provider,
@@ -169,7 +202,7 @@ export function SliceDeskCanvas({
       url: item.url,
       image_url: item.image_url,
       note,
-      tags: item.tags ?? [],
+      tags: nextTags,
     };
     const existing = moodboard.filter((m) => m.resource_id !== item.resource_id);
     try {
@@ -227,15 +260,9 @@ export function SliceDeskCanvas({
         onClick={(e) => {
           if (e.target === e.currentTarget) onSelect(null);
         }}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-4 pb-20 md:px-6 md:pt-5"
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-4 pb-8 md:px-6 md:pt-5"
       >
-        <div
-          className="mx-auto flex w-full max-w-[1680px] flex-col gap-6 transition-transform duration-150 ease-out"
-          style={{
-            transform: numericZoom === 1 ? undefined : `scale(${numericZoom})`,
-            transformOrigin: 'top center',
-          }}
-        >
+        <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-6">
           {/* Primary Above-the-Fold Studio Band: Breadboard | 4K Visual Comp | Living Prototype */}
           <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(250px,0.88fr)_minmax(310px,1.08fr)_minmax(320px,1.04fr)]">
             {/* COL 1 · 面包板逻辑 (Breadboard) */}
@@ -266,7 +293,7 @@ export function SliceDeskCanvas({
                 <button
                   type="button"
                   onClick={() => onSelect({ kind: 'breadboard', screenId: node.screen_id })}
-                  className="w-full cursor-pointer border-0 bg-transparent p-0 text-left"
+                  className="min-h-7 w-full cursor-pointer border-0 bg-transparent p-0 text-left"
                 >
                   <WireframePreview
                     blocks={blocks}
@@ -292,7 +319,7 @@ export function SliceDeskCanvas({
                             key={edge.edge_id}
                             type="button"
                             onClick={() => onSwitchSlice(edge.to_screen)}
-                            className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2 py-1.5 text-left text-[11px] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]/50"
+                            className="group flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2 py-1.5 text-left text-[11px] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]/50"
                           >
                             <span className="flex min-w-0 items-center gap-1.5">
                               <span
@@ -397,42 +424,62 @@ export function SliceDeskCanvas({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onSelect({ kind: 'comp', screenId: node.screen_id })}
-                className={`group flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-[#161513] p-0 text-left transition-all ${
+              <div
+                className={`group flex w-full flex-col overflow-hidden rounded-xl border bg-[#161513] transition-all ${
                   isCompSelected
                     ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
                     : 'border-[var(--border-strong)]/60 hover:border-[var(--accent-border)]'
                 }`}
               >
-                <div className="relative flex min-h-[260px] w-full items-center justify-center overflow-hidden bg-[#161513] p-2">
+                <button
+                  type="button"
+                  onClick={() => onSelect({ kind: 'comp', screenId: node.screen_id })}
+                  className="relative flex min-h-[260px] max-h-[420px] w-full cursor-pointer items-center justify-center overflow-hidden border-0 bg-[#161513] p-2 text-left"
+                >
                   {compImgSrc ? (
-                    <div className="relative inline-flex max-h-[500px] w-full items-center justify-center">
+                    <div className="relative inline-flex max-h-[404px] w-full items-center justify-center">
                       <SmartImage
                         src={compImgSrc}
                         alt={`${node.title} 4K 视觉基准`}
                         fill={false}
                         retryable={false}
-                        className="max-h-[480px] w-full object-contain"
+                        className="max-h-[404px] w-full object-contain"
                       />
                       {showRegions && regions.length > 0 && (
                         <div className="pointer-events-none absolute inset-0">
-                          {regions.map((reg) => {
+                          {regions.map((reg, idx) => {
                             const [x, y, w, h] = normalizeBbox(reg.bbox);
+                            const isHovered = hoveredRegionId === reg.region_id;
+                            const isDimmed = Boolean(hoveredRegionId && !isHovered);
                             return (
                               <div
                                 key={reg.region_id}
+                                onMouseEnter={() =>
+                                  setHoveredRegion({ screenId: node.screen_id, regionId: reg.region_id })
+                                }
+                                onMouseLeave={() => setHoveredRegion(null)}
                                 style={{
                                   left: `${x}%`,
                                   top: `${y}%`,
                                   width: `${w}%`,
                                   height: `${h}%`,
                                 }}
-                                className="absolute border border-[#818cf8]/85 bg-[#4f46e5]/12"
+                                className={`pointer-events-auto absolute transition-all duration-150 ${
+                                  isHovered
+                                    ? 'z-10 border-[1.5px] border-[#a5b4fc] bg-[#6366f1]/28 ring-1 ring-[#a5b4fc]/60'
+                                    : isDimmed
+                                      ? 'border border-[#818cf8]/50 bg-[#4f46e5]/6 opacity-45'
+                                      : 'border border-[#818cf8]/85 bg-[#4f46e5]/12'
+                                }`}
                               >
-                                <span className="absolute -top-4 left-0 truncate rounded bg-[#161513]/90 px-1 py-0.2 font-mono text-[9px] text-[#c7d2fe] ring-1 ring-[#818cf8]/50">
-                                  {reg.label || reg.region_id}
+                                <span
+                                  className={`absolute top-1 left-1 inline-flex h-4 min-w-4 items-center justify-center rounded px-1 font-mono text-[9px] leading-none font-semibold tabular-nums transition-colors ${
+                                    isHovered
+                                      ? 'bg-[#6366f1] text-white ring-1 ring-white/80'
+                                      : 'bg-[#161513]/90 text-[#e0e7ff] ring-1 ring-[#818cf8]/75'
+                                  }`}
+                                >
+                                  {idx + 1}
                                 </span>
                               </div>
                             );
@@ -449,7 +496,48 @@ export function SliceDeskCanvas({
                       </span>
                     </div>
                   )}
-                </div>
+                </button>
+
+                {showRegions && regions.length > 0 && (
+                  <div
+                    aria-label="视觉区域图例"
+                    className="flex flex-wrap items-center gap-1.5 border-t border-white/10 bg-[#191815] px-3 py-2"
+                  >
+                    {regions.map((reg, idx) => {
+                      const isHovered = hoveredRegionId === reg.region_id;
+                      return (
+                        <button
+                          key={reg.region_id}
+                          type="button"
+                          onMouseEnter={() =>
+                            setHoveredRegion({ screenId: node.screen_id, regionId: reg.region_id })
+                          }
+                          onMouseLeave={() => setHoveredRegion(null)}
+                          onFocus={() =>
+                            setHoveredRegion({ screenId: node.screen_id, regionId: reg.region_id })
+                          }
+                          onBlur={() => setHoveredRegion(null)}
+                          onClick={() => onSelect({ kind: 'comp', screenId: node.screen_id })}
+                          title={reg.notes || reg.label || reg.region_id}
+                          className={`inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                            isHovered
+                              ? 'border-[#818cf8] bg-[#4f46e5]/30 text-[#e0e7ff]'
+                              : 'border-white/10 bg-white/5 text-white/70 hover:border-[#818cf8]/60 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className={`inline-flex h-4 min-w-4 flex-none items-center justify-center rounded px-1 text-[9px] font-semibold tabular-nums ${
+                              isHovered ? 'bg-[#6366f1] text-white' : 'bg-white/10 text-[#c7d2fe]'
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <span className="truncate">{reg.label || reg.region_id}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="flex w-full items-center justify-between gap-2 border-t border-white/10 bg-[#1c1b18] px-3 py-2 font-mono text-[10px] text-white/65">
                   <span className="truncate">
@@ -461,7 +549,7 @@ export function SliceDeskCanvas({
                     {regions.length} 区域 · {node.effective_components?.length ?? 0} 组件
                   </span>
                 </div>
-              </button>
+              </div>
             </section>
 
             {/* COL 3 · 可交互活原型 (Living Prototype) */}
@@ -539,16 +627,37 @@ export function SliceDeskCanvas({
                         编辑 HTML
                       </button>
                     </div>
-                    <div className="w-full bg-white">
-                      <iframe
-                        title={`${node.title} 可交互活原型`}
-                        srcDoc={node.prototype_html}
-                        sandbox="allow-scripts"
-                        className={`block w-full border-0 ${
-                          protoViewport === 'desktop' ? 'h-[480px]' : 'h-[560px]'
-                        }`}
-                      />
-                    </div>
+                    {protoViewport === 'desktop' ? (
+                      <div
+                        ref={protoStageRef}
+                        className="relative w-full overflow-hidden bg-white"
+                        style={{ height: desktopScaledHeight }}
+                      >
+                        <iframe
+                          title={`${node.title} 可交互活原型`}
+                          srcDoc={node.prototype_html}
+                          sandbox="allow-scripts"
+                          className="block border-0"
+                          style={{
+                            width: 1280,
+                            height: 800,
+                            transform: `scale(${desktopScale})`,
+                            transformOrigin: 'top left',
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-full bg-[#161513] px-2 py-2.5">
+                        <div className="mx-auto w-full max-w-[390px] overflow-hidden rounded-lg bg-white shadow-sm">
+                          <iframe
+                            title={`${node.title} 可交互活原型`}
+                            srcDoc={node.prototype_html}
+                            sandbox="allow-scripts"
+                            className="block h-[540px] w-full border-0"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="flex h-[340px] flex-col items-center justify-center gap-3 p-6 text-center">
@@ -565,7 +674,7 @@ export function SliceDeskCanvas({
                       <button
                         type="button"
                         onClick={() => onSelect({ kind: 'prototype', screenId: node.screen_id })}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+                        className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
                       >
                         <Code2 className="h-3.5 w-3.5" />
                         点击编写 HTML 活原型
@@ -573,7 +682,7 @@ export function SliceDeskCanvas({
                       <button
                         type="button"
                         onClick={() => onOpenFullStudio(node.screen_id, 'live')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11.5px] font-medium text-white/80 transition-colors hover:bg-white/10"
+                        className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11.5px] font-medium text-white/80 transition-colors hover:bg-white/10"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         打开运行态 Live
@@ -589,21 +698,49 @@ export function SliceDeskCanvas({
           <div className="grid grid-cols-1 items-start gap-5 border-t border-dashed border-[var(--border)] pt-5 xl:grid-cols-[minmax(320px,1.25fr)_minmax(320px,1fr)]">
             {/* 04 · 灵感切片 (Pinboard) */}
             <section aria-label="灵感切片" className="flex min-w-0 flex-col">
-              <div className="mb-2 flex min-h-7 items-center justify-between gap-2 px-0.5">
+              <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-[10px] font-semibold text-[#0ea5e9]">04</span>
                   <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--text-2)] uppercase">
-                    灵感切片 PINBOARD ({moodboard.length})
+                    灵感切片 PINBOARD ({pinScope === 'slice' ? sliceMoodboard.length : moodboard.length})
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen(true)}
-                  className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 py-1 font-mono text-[10px] text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                >
-                  <Plus className="h-2.5 w-2.5" />
-                  贴入
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex items-center rounded-md border border-[var(--border)] bg-[var(--panel)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPinScopeState({ screenId: node.screen_id, mode: 'slice' })}
+                      aria-pressed={pinScope === 'slice'}
+                      className={`min-h-7 cursor-pointer rounded px-2 py-0.5 font-mono text-[9.5px] tabular-nums transition-colors ${
+                        pinScope === 'slice'
+                          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                          : 'text-[var(--muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      本切片 ({sliceMoodboard.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPinScopeState({ screenId: node.screen_id, mode: 'all' })}
+                      aria-pressed={pinScope === 'all'}
+                      className={`min-h-7 cursor-pointer rounded px-2 py-0.5 font-mono text-[9.5px] tabular-nums transition-colors ${
+                        pinScope === 'all'
+                          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                          : 'text-[var(--muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      全部 ({moodboard.length})
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 py-1 font-mono text-[10px] text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  >
+                    <Plus className="h-2.5 w-2.5" />
+                    贴入
+                  </button>
+                </div>
               </div>
               {pinnedItems.length === 0 ? (
                 <button
@@ -612,7 +749,11 @@ export function SliceDeskCanvas({
                   className="flex h-[132px] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--panel)]/45 text-[11.5px] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <Pin className="h-4 w-4 opacity-70" />
-                  <span>从参考库贴入视觉灵感</span>
+                  <span>
+                    {pinScope === 'slice' && moodboard.length > 0
+                      ? '本切片暂未单独贴入灵感，点击贴入或切换「全部」查看'
+                      : '从参考库贴入视觉灵感'}
+                  </span>
                 </button>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -624,7 +765,7 @@ export function SliceDeskCanvas({
                         key={m.item_id}
                         type="button"
                         onClick={() => onSelect({ kind: 'pin', refId: m.item_id })}
-                        className={`group flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--panel)] text-left transition-all ${
+                        className={`group flex min-h-7 w-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--panel)] text-left transition-all ${
                           pinSelected
                             ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25'
                             : 'border-[var(--border)] hover:border-[var(--border-strong)]'
@@ -677,7 +818,7 @@ export function SliceDeskCanvas({
                           key={t.topic_id}
                           type="button"
                           onClick={() => setActiveTopicIdx(i)}
-                          className={`min-h-7 min-w-6 cursor-pointer rounded px-1.5 py-0.5 font-mono text-[9.5px] ${
+                          className={`min-h-7 min-w-7 cursor-pointer rounded px-1.5 py-0.5 font-mono text-[9.5px] ${
                             i === activeTopicIdx
                               ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
                               : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -724,7 +865,7 @@ export function SliceDeskCanvas({
                           key={opt.option_id}
                           type="button"
                           onClick={() => onSelect({ kind: 'exploration', topicId: activeTopic.topic_id })}
-                          className={`flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-colors ${
+                          className={`flex min-h-7 cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-colors ${
                             chosen
                               ? 'border-[var(--success-border)] bg-[var(--success-soft)]/35'
                               : 'border-[var(--border)] bg-[var(--panel-2)]/50 hover:border-[var(--border-strong)]'
@@ -766,31 +907,6 @@ export function SliceDeskCanvas({
               </section>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Floating bottom zoom dock (desktop) */}
-      <div className="pointer-events-none absolute right-0 bottom-4 left-0 z-20 hidden justify-center md:flex">
-        <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-[var(--border-strong)]/80 bg-[var(--panel)]/95 p-1 shadow-[var(--shadow-md)] backdrop-blur-md">
-          {[
-            { value: 0.75 as const, label: '75%' },
-            { value: 0.9 as const, label: '90%' },
-            { value: 1 as const, label: '100%' },
-            { value: 'fit' as const, label: '适应' },
-          ].map((opt) => (
-            <button
-              key={String(opt.value)}
-              type="button"
-              onClick={() => setZoom(opt.value)}
-              className={`min-h-7 cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10.5px] transition-colors ${
-                zoom === opt.value
-                  ? 'bg-[var(--text)] font-semibold text-[var(--panel)]'
-                  : 'text-[var(--text-2)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
         </div>
       </div>
 
