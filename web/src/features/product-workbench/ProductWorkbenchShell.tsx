@@ -1,35 +1,28 @@
-import { BriefDecisionSpace } from '@/features/product-workbench/BriefDecisionSpace';
 import { CollabInboxDrawer } from '@/features/product-workbench/CollabInboxDrawer';
 import { CreateProductModal } from '@/features/product-workbench/CreateProductModal';
-import { EvolutionVerifySpace, type StreamSection } from '@/features/product-workbench/EvolutionVerifySpace';
+import { FlowCanvasStage } from '@/features/product-workbench/FlowCanvasStage';
 import { LintDrawer } from '@/features/product-workbench/LintDrawer';
-import { type MapInspectorTab, ProductMapSpace } from '@/features/product-workbench/ProductMapSpace';
+import { ProductDecisionsView } from '@/features/product-workbench/ProductDecisionsView';
+import { ProductFoundationsView } from '@/features/product-workbench/ProductFoundationsView';
 import {
   type PolymorphicMode,
   ScreenPolymorphicStudio,
 } from '@/features/product-workbench/ScreenPolymorphicStudio';
+import { SliceDeskCanvas } from '@/features/product-workbench/SliceDeskCanvas';
+import { SliceInspectorRail } from '@/features/product-workbench/SliceInspectorRail';
+import { SliceNavigator } from '@/features/product-workbench/SliceNavigator';
+import type { SelectedDeskObject, StudioMode } from '@/features/product-workbench/sliceTypes';
 import {
-  deriveProductVerifyFromSnapshot,
+  usePatchProductFlowMutation,
   useProductProjectQuery,
   useProductProjectsQuery,
   useProductVerifyQuery,
 } from '@/shared/api/queries';
-import type { OverviewResponse } from '@/shared/api/types';
+import type { OverviewResponse, ScreenRole } from '@/shared/api/types';
+import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
-import {
-  Compass,
-  GitBranch,
-  History,
-  Inbox,
-  Layers,
-  Loader2,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-export type WorkbenchSpace = 'brief' | 'map' | 'stream';
+import { Inbox, Layers, Loader2, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const STORAGE_PRODUCT_KEY = 'genimages:v32:active-product';
 
@@ -50,8 +43,10 @@ export function ProductWorkbenchShell({
   onRefresh,
   onActiveProductChange,
 }: ProductWorkbenchShellProps) {
+  const showToast = useToastStore((s) => s.showToast);
   const listQuery = useProductProjectsQuery();
   const products = listQuery.data?.products ?? [];
+  const patchFlow = usePatchProductFlowMutation();
 
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -61,14 +56,17 @@ export function ProductWorkbenchShell({
       return '';
     }
   });
-  const [space, setSpace] = useState<WorkbenchSpace>('brief');
-  const [mapInspectorTab, setMapInspectorTab] = useState<MapInspectorTab | null>(null);
-  const [mapCausalRef, setMapCausalRef] = useState<string | null>(null);
-  const [streamSection, setStreamSection] = useState<StreamSection>('explore');
+  const [mode, setMode] = useState<StudioMode>({ kind: 'foundations' });
+  const [selected, setSelected] = useState<SelectedDeskObject | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
   const [lintOpen, setLintOpen] = useState(false);
+  const [addScreenOpen, setAddScreenOpen] = useState(false);
+  const [newScreenTitle, setNewScreenTitle] = useState('');
+  const [newScreenRoute, setNewScreenRoute] = useState('/');
+  const [newScreenRole, setNewScreenRole] = useState<ScreenRole>('companion');
+
   const [studioTarget, setStudioTarget] = useState<{
     screenId: string;
     mode: PolymorphicMode;
@@ -123,20 +121,31 @@ export function ProductWorkbenchShell({
     }
   }, [project, products, activeId, onActiveProductChange]);
 
-  // Smart Progressive Disclosure landing:
-  // New 0-image product (<=1 screen and no features/comps) -> 'brief'
-  // Mature product with screens -> 'map'
+  // Smart default landing: first screen with living prototype -> first screen -> foundations
   useEffect(() => {
     if (!project || landedProjectRef.current === project.id) return;
     landedProjectRef.current = project.id;
-    setMapInspectorTab(null);
-    setMapCausalRef(null);
-    setStreamSection('explore');
-    const hasComps = project.flow.nodes.some((n) => n.representation_flags?.visual_comp);
-    const isColdStart =
-      project.flow.nodes.length <= 1 && (project.feature_space?.features.length ?? 0) === 0 && !hasComps;
-    setSpace(isColdStart ? 'brief' : 'map');
+    setSelected(null);
+    const nodes = project.flow.nodes;
+    const firstWithProto = nodes.find((n) => n.has_prototype || n.prototype_html?.trim())?.screen_id;
+    const firstScreenId = firstWithProto || nodes[0]?.screen_id;
+    if (firstScreenId) {
+      setMode({ kind: 'slice', screenId: firstScreenId });
+    } else {
+      setMode({ kind: 'foundations' });
+    }
   }, [project]);
+
+  // Recover cleanly if current slice screen was removed
+  useEffect(() => {
+    if (!project || mode.kind !== 'slice') return;
+    const exists = project.flow.nodes.some((n) => n.screen_id === mode.screenId);
+    if (!exists) {
+      const fallback = project.flow.nodes[0]?.screen_id;
+      setSelected(null);
+      setMode(fallback ? { kind: 'slice', screenId: fallback } : { kind: 'foundations' });
+    }
+  }, [project, mode]);
 
   const groupOptions = useMemo(() => (overview?.groups ?? []).map((g) => g.name), [overview?.groups]);
 
@@ -150,43 +159,21 @@ export function ProductWorkbenchShell({
     if (!project) return 0;
     const pendingProposals = (project.collab?.proposals ?? []).filter((p) => p.status === 'pending').length;
     const openThreads = (project.collab?.threads ?? []).filter((t) => t.status === 'open').length;
-    const nextActions = (project.next_actions ?? []).length;
-    return pendingProposals + openThreads + nextActions;
+    return pendingProposals + openThreads;
   }, [project]);
 
-  const verify = useMemo(() => {
-    if (verifyQuery.data) return verifyQuery.data;
-    return project ? deriveProductVerifyFromSnapshot(project) : null;
-  }, [verifyQuery.data, project]);
+  const lintScore = project?.lint?.score ?? 100;
+  const lintErrors = project?.lint?.error_count ?? 0;
+  const lintWarnings = project?.lint?.warning_count ?? 0;
 
-  const isEmptyGraph = Boolean(
-    project &&
-      project.flow.nodes.length <= 1 &&
-      (project.feature_space?.features.length ?? 0) === 0 &&
-      (project.architecture?.entities.length ?? 0) === 0,
-  );
-
-  const gateStatusLabel = useMemo(() => {
-    if (isEmptyGraph || !verify) return '待起步';
-    if (verify.gate_status === 'blocked') return `${verify.blockers.length} 项阻断`;
-    if (verify.gate_status === 'needs_attention') return `${verify.warnings.length} 项待关注`;
-    return '已就绪';
-  }, [isEmptyGraph, verify]);
-
-  const gateToneCls = useMemo(() => {
-    if (isEmptyGraph || !verify) {
-      return {
-        icon: 'text-[var(--muted)]',
-        pill: 'bg-[var(--panel-2)] text-[var(--muted)]',
-      };
-    }
-    if (verify.gate_status === 'blocked') {
+  const lintToneCls = useMemo(() => {
+    if (lintErrors > 0) {
       return {
         icon: 'text-[var(--danger)]',
         pill: 'bg-[var(--danger-soft)] text-[var(--danger)]',
       };
     }
-    if (verify.gate_status === 'needs_attention') {
+    if (lintWarnings > 0) {
       return {
         icon: 'text-[var(--tone-amber-text)]',
         pill: 'bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]',
@@ -196,268 +183,381 @@ export function ProductWorkbenchShell({
       icon: 'text-[var(--tone-emerald-text)]',
       pill: 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]',
     };
-  }, [isEmptyGraph, verify]);
+  }, [lintErrors, lintWarnings]);
+
+  const focusBreadcrumb = useMemo(() => {
+    if (!project) return '';
+    if (mode.kind === 'flow') return '全产品流图';
+    if (mode.kind === 'foundations') return '简报与规范';
+    if (mode.kind === 'decisions') return '决策与反馈';
+    const idx = project.flow.nodes.findIndex((n) => n.screen_id === mode.screenId);
+    const node = idx >= 0 ? project.flow.nodes[idx] : null;
+    if (!node) return '切片工作台';
+    return `Slice ${String(idx + 1).padStart(2, '0')} · ${node.title}`;
+  }, [project, mode]);
+
+  const openStudio = useCallback((screenId: string, initialMode?: PolymorphicMode) => {
+    setStudioTarget({ screenId, mode: initialMode ?? 'wireframe' });
+  }, []);
+
+  const handleSelectMode = useCallback((nextMode: StudioMode) => {
+    setMode(nextMode);
+    setSelected(null);
+  }, []);
 
   const handleJumpToTarget = (targetRef: string, fallbackStage?: string) => {
     if (!project) return;
+    setSelected(null);
     if (targetRef.startsWith('screen:')) {
       const sid = targetRef.slice(7).split('#')[0];
       const exists = project.flow.nodes.some((n) => n.screen_id === sid);
       if (exists) {
-        setStudioTarget({ screenId: sid, mode: 'spec' });
+        setMode({ kind: 'slice', screenId: sid });
         return;
       }
-      setSpace('map');
+      setMode({ kind: 'flow' });
       return;
     }
-    if (targetRef.startsWith('feature:')) {
-      setMapInspectorTab('scope');
-      setMapCausalRef(targetRef === 'feature:all' ? null : targetRef);
-      setSpace('map');
-      return;
-    }
-    if (targetRef.startsWith('topic:')) {
-      setStreamSection('explore');
-      setSpace('stream');
+    if (targetRef.startsWith('topic:') || targetRef.startsWith('feedback:')) {
+      setMode({ kind: 'decisions' });
       return;
     }
     if (
+      targetRef.startsWith('feature:') ||
       targetRef.startsWith('entity:') ||
       targetRef.startsWith('journey:') ||
-      targetRef.startsWith('rule:')
+      targetRef.startsWith('rule:') ||
+      targetRef === 'system' ||
+      targetRef === 'concept'
     ) {
-      setMapInspectorTab('domain');
-      setMapCausalRef(targetRef.startsWith('entity:') ? targetRef : null);
-      setSpace('map');
-      return;
-    }
-    if (targetRef.startsWith('feedback:')) {
-      setStreamSection('live');
-      setSpace('stream');
-      return;
-    }
-    if (targetRef === 'system') {
-      setMapInspectorTab('system');
-      setSpace('map');
+      setMode({ kind: 'foundations' });
       return;
     }
     const stageKey = fallbackStage || targetRef;
-    if (stageKey === 'explore' || stageKey === 'features') {
-      setStreamSection('explore');
-      setSpace('stream');
-    } else if (stageKey === 'verify' || stageKey === 'stream') {
-      setStreamSection('live');
-      setSpace('stream');
+    if (stageKey === 'explore' || stageKey === 'verify' || stageKey === 'stream') {
+      setMode({ kind: 'decisions' });
     } else if (stageKey === 'flow' || stageKey === 'map') {
-      setSpace('map');
-    } else if (stageKey === 'architecture') {
-      setMapInspectorTab('domain');
-      setSpace('map');
-    } else if (stageKey === 'system') {
-      setMapInspectorTab('system');
-      setSpace('map');
+      setMode({ kind: 'flow' });
     } else {
-      setSpace('brief');
+      setMode({ kind: 'foundations' });
     }
   };
 
-  const SPACES: Array<{
-    id: WorkbenchSpace;
-    step: string;
-    label: string;
-    shortLabel: string;
-    icon: typeof Compass;
-  }> = [
-    { id: 'brief', step: '01', label: '规划与决策', shortLabel: '规划', icon: Compass },
-    { id: 'map', step: '02', label: '产品画布', shortLabel: '画布', icon: GitBranch },
-    { id: 'stream', step: '03', label: '演进与验闭', shortLabel: '演进', icon: History },
-  ];
+  const handleCreateScreen = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!project || !newScreenTitle.trim()) {
+      showToast('请填写页面标题');
+      return;
+    }
+    const maxX = project.flow.nodes.reduce((acc, n) => Math.max(acc, n.x), -300);
+    const prevIds = new Set(project.flow.nodes.map((n) => n.screen_id));
+    try {
+      const updated = await patchFlow.mutateAsync({
+        projectId: project.id,
+        payload: {
+          add_node: {
+            title: newScreenTitle.trim(),
+            route: newScreenRoute.trim() || '/',
+            role: newScreenRole,
+            x: maxX + 360,
+            y: 90,
+            key_blocks: ['顶部导航', '核心内容区', '主行动按钮'],
+          },
+        },
+      });
+      const created = updated?.flow?.nodes?.find((n) => !prevIds.has(n.screen_id));
+      setNewScreenTitle('');
+      setNewScreenRoute('/');
+      setNewScreenRole('companion');
+      setAddScreenOpen(false);
+      if (created) {
+        setMode({ kind: 'slice', screenId: created.screen_id });
+        setSelected(null);
+      }
+      showToast('已新增页面切片');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新增页面失败');
+    }
+  };
+
+  const collabActiveStage = useMemo(() => {
+    if (mode.kind === 'foundations') return 'brief' as const;
+    if (mode.kind === 'decisions') return 'stream' as const;
+    return 'flow' as const;
+  }, [mode.kind]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]">
-      {/* V6 Single-Row Slim Topbar (<= 56px on desktop, clean wrap on 390px mobile) */}
-      <header className="flex-none border-b border-[var(--border)] bg-[var(--panel)]/95 px-3 py-2 backdrop-blur-sm sm:px-5">
+      {/* V9 Ultra-Quiet 44px Top Utility Bar */}
+      <header className="flex h-11 flex-none items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--panel)]/95 px-3 backdrop-blur-sm">
         <h1 className="sr-only">产品设计工作台{project ? ` · ${project.title}` : ''}</h1>
-        <div className="mx-auto flex min-h-[36px] max-w-[1560px] flex-wrap items-center justify-between gap-2">
-          {/* Left: Product Selector + Create + Compact Active Iteration Pill */}
-          <div className="flex min-w-0 items-center gap-1.5">
-            <select
-              aria-label="选择产品项目"
-              value={activeId}
-              onChange={(e) => {
-                setSelectedId(e.target.value);
-                setStudioTarget(null);
-              }}
-              className="h-8.5 min-w-0 max-w-[180px] cursor-pointer truncate rounded-[9px] border border-[var(--border)] bg-[var(--panel)] py-0 pr-6 pl-2.5 text-[13px] font-bold tracking-tight text-[var(--text)] shadow-[var(--shadow-sm)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)]"
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
 
+        {/* Left: Product Switcher + Create + Active Iteration Pill */}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <select
+            aria-label="选择产品项目"
+            value={activeId}
+            onChange={(e) => {
+              setSelectedId(e.target.value);
+              setSelected(null);
+              setStudioTarget(null);
+            }}
+            className="h-7.5 min-w-0 max-w-[172px] cursor-pointer truncate rounded-lg border border-[var(--border)] bg-[var(--bg)] py-0 pr-6 pl-2 text-[12.5px] font-semibold tracking-tight text-[var(--text)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)]"
+          >
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+
+          <Button
+            variant="ghost"
+            aria-label="从 0 新建产品"
+            onClick={() => setCreateOpen(true)}
+            className="h-7.5 w-7.5 flex-none p-0"
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+          </Button>
+
+          {activeIteration && (
+            <button
+              type="button"
+              onClick={() => handleSelectMode({ kind: 'decisions' })}
+              title={`当前迭代：${activeIteration.title}`}
+              className="hidden h-7 min-h-7 max-w-[136px] flex-none cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 text-[10.5px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] lg:inline-flex"
+            >
+              <Layers className="h-3 w-3 flex-none text-[var(--accent)]" />
+              <span className="truncate">{activeIteration.title}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Center: Quiet Focus Breadcrumb */}
+        {project && (
+          <div className="hidden min-w-0 items-center gap-1.5 truncate text-[12px] md:flex">
+            <span className="truncate text-[var(--muted)]">{project.title}</span>
+            <span className="text-[var(--border-strong)]">/</span>
+            <span className="truncate font-medium text-[var(--text)]">{focusBreadcrumb}</span>
+          </div>
+        )}
+
+        {/* Right: Compact Lint Score + Collab Inbox + Refresh */}
+        <div className="flex flex-none items-center gap-1">
+          {project && (
             <Button
               variant="ghost"
-              aria-label="从 0 新建产品"
-              onClick={() => setCreateOpen(true)}
-              className="min-h-8 flex-none px-2 text-xs"
+              aria-label="打开一致性体检报告"
+              onClick={() => setLintOpen(true)}
+              className="h-7.5 px-2 text-xs"
             >
-              <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span className="hidden sm:inline">新建</span>
+              <ShieldCheck className={`h-3.5 w-3.5 ${lintToneCls.icon}`} />
+              <span
+                className={`rounded-full px-1.5 py-0.2 font-mono text-[10.5px] font-semibold tabular-nums ${lintToneCls.pill}`}
+              >
+                {lintScore}
+              </span>
             </Button>
-
-            {activeIteration && (
-              <button
-                type="button"
-                onClick={() => setSpace('stream')}
-                title={`当前迭代：${activeIteration.title}`}
-                className="hidden min-h-7 max-w-[136px] flex-none cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] xl:inline-flex"
-              >
-                <Layers className="h-3 w-3 flex-none text-[var(--accent)]" />
-                <span className="truncate">{activeIteration.title}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Center: 3-Space Segmented Switcher (zero collision with global nav) */}
-          <nav
-            aria-label="产品三空间导航"
-            className="order-3 flex w-full items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--panel-2)] p-0.5 md:order-2 md:w-auto"
-          >
-            {SPACES.map((sp) => {
-              const Icon = sp.icon;
-              const active = space === sp.id;
-              return (
-                <button
-                  key={sp.id}
-                  type="button"
-                  onClick={() => setSpace(sp.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-7.5 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 py-1 text-[12px] font-medium transition-colors md:flex-none ${
-                    active
-                      ? 'bg-[var(--panel)] font-semibold text-[var(--accent)] shadow-[var(--shadow-sm)]'
-                      : 'text-[var(--text-2)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  <span className="hidden font-mono text-[10px] lg:inline">{sp.step}</span>
-                  <Icon className="h-3.5 w-3.5 flex-none" />
-                  <span className="hidden sm:inline">{sp.label}</span>
-                  <span className="sm:hidden">{sp.shortLabel}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right: Unified Gate Status Badge + Collab Center + Refresh */}
-          <div className="order-2 flex min-h-8 w-full flex-none items-center justify-end gap-1 sm:w-auto md:order-3">
-            {project && (
-              <Button
-                variant="ghost"
-                aria-label="打开统一验闭门禁与体检报告"
-                onClick={() => setLintOpen(true)}
-                className="min-h-8 px-2 text-xs"
-              >
-                <ShieldCheck className={`h-3.5 w-3.5 ${gateToneCls.icon}`} />
-                <span
-                  className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-semibold tabular-nums ${gateToneCls.pill}`}
-                >
-                  {gateStatusLabel}
+          )}
+          {project && (
+            <Button
+              variant="ghost"
+              aria-label="打开人机协作中心"
+              onClick={() => setCollabOpen(true)}
+              className="h-7.5 px-2 text-xs"
+            >
+              <Inbox className="h-3.5 w-3.5 text-[var(--accent)]" />
+              {collabBadgeCount > 0 && (
+                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-[var(--accent)] tabular-nums">
+                  {collabBadgeCount}
                 </span>
-              </Button>
-            )}
-            {project && (
-              <Button
-                variant="ghost"
-                aria-label="打开人机协作中心"
-                onClick={() => setCollabOpen(true)}
-                className="min-h-8 px-2 text-xs"
-              >
-                <Inbox className="h-3.5 w-3.5 text-[var(--accent)]" />
-                <span className="hidden lg:inline">协作中心</span>
-                {collabBadgeCount > 0 && (
-                  <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-[var(--accent)] tabular-nums">
-                    {collabBadgeCount}
-                  </span>
-                )}
-              </Button>
-            )}
-            {onRefresh && (
-              <Button
-                variant="ghost"
-                aria-label="刷新"
-                onClick={() => {
-                  void listQuery.refetch();
-                  void projectQuery.refetch();
-                  void verifyQuery.refetch();
-                  onRefresh();
-                }}
-                className="min-h-8 px-2 text-xs"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </Button>
-            )}
-          </div>
+              )}
+            </Button>
+          )}
+          {onRefresh && (
+            <Button
+              variant="ghost"
+              aria-label="刷新"
+              onClick={() => {
+                void listQuery.refetch();
+                void projectQuery.refetch();
+                void verifyQuery.refetch();
+                onRefresh();
+              }}
+              className="h-7.5 w-7.5 p-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </header>
 
-      {/* Active Space Body */}
+      {/* Main V9 Slice Studio Workspace */}
       {listQuery.isLoading || (activeId && projectQuery.isLoading && !project) ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-xs text-[var(--muted)]">
           <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
-          正在加载产品设计空间…
+          正在加载切片设计工作台…
         </div>
       ) : !project ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
           <p className="m-0 text-sm font-medium text-[var(--text)]">还没有产品设计项目</p>
           <p className="m-0 text-xs text-[var(--muted)]">
-            从 0 创建一个产品，先写活文档、在画布勾勒页面流并持续演进。
+            从 0 创建一个产品，先写简报、拆垂直切片并直接在画布上交互体验。
           </p>
           <Button variant="primary" onClick={() => setCreateOpen(true)} className="min-h-9 px-4 text-xs">
             <Plus className="h-3.5 w-3.5" />
             新建第一个产品
           </Button>
         </div>
-      ) : space === 'map' ? (
-        <ProductMapSpace
-          project={project}
-          initialInspectorTab={mapInspectorTab}
-          initialCausalRef={mapCausalRef}
-          onOpenScreen={(screenId, initialMode) =>
-            setStudioTarget({ screenId, mode: initialMode ?? 'wireframe' })
-          }
-          onGoExplore={() => {
-            setStreamSection('explore');
-            setSpace('stream');
-          }}
-        />
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {space === 'brief' && (
-            <BriefDecisionSpace
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+          <SliceNavigator
+            project={project}
+            mode={mode}
+            onSelectMode={handleSelectMode}
+            onAddScreen={() => setAddScreenOpen(true)}
+          />
+
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            {mode.kind === 'slice' && (
+              <SliceDeskCanvas
+                project={project}
+                screenId={mode.screenId}
+                selected={selected}
+                onSelect={setSelected}
+                onSwitchSlice={(sid) => {
+                  setMode({ kind: 'slice', screenId: sid });
+                  setSelected(null);
+                }}
+                onOpenFullStudio={openStudio}
+              />
+            )}
+            {mode.kind === 'flow' && (
+              <FlowCanvasStage
+                project={project}
+                onOpenScreen={(sid) => {
+                  setMode({ kind: 'slice', screenId: sid });
+                  setSelected(null);
+                }}
+              />
+            )}
+            {mode.kind === 'foundations' && (
+              <ProductFoundationsView
+                project={project}
+                onSelectSlice={(sid) => {
+                  setMode({ kind: 'slice', screenId: sid });
+                  setSelected(null);
+                }}
+              />
+            )}
+            {mode.kind === 'decisions' && (
+              <ProductDecisionsView
+                project={project}
+                onSelectSlice={(sid) => {
+                  setMode({ kind: 'slice', screenId: sid });
+                  setSelected(null);
+                }}
+                onOpenLint={() => setLintOpen(true)}
+              />
+            )}
+          </div>
+
+          {mode.kind === 'slice' && selected !== null && (
+            <SliceInspectorRail
               project={project}
-              onGoSpace={(target, opts) => {
-                if (target === 'stream' && opts?.streamSection) {
-                  setStreamSection(opts.streamSection);
-                }
-                setSpace(target);
-              }}
-              onJumpToTarget={handleJumpToTarget}
-              onOpenLint={() => setLintOpen(true)}
-            />
-          )}
-          {space === 'stream' && (
-            <EvolutionVerifySpace
-              project={project}
-              initialSection={streamSection}
-              onOpenScreen={(screenId, initialMode) =>
-                setStudioTarget({ screenId, mode: initialMode ?? 'spec' })
-              }
-              onJumpToTarget={handleJumpToTarget}
-              onOpenLint={() => setLintOpen(true)}
+              selected={selected}
+              onClose={() => setSelected(null)}
+              onOpenFullStudio={openStudio}
             />
           )}
         </div>
+      )}
+
+      {/* Quick Add Screen Modal */}
+      {project && addScreenOpen && (
+        <dialog
+          open
+          aria-modal="true"
+          aria-label="新增垂直切片页面"
+          className="fixed inset-0 z-[80] m-0 flex h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent p-4"
+        >
+          <button
+            type="button"
+            aria-label="关闭新增页面弹窗"
+            onClick={() => setAddScreenOpen(false)}
+            className="fixed inset-0 cursor-default border-0 bg-[#1a1815]/45 backdrop-blur-[2px]"
+          />
+          <form
+            onSubmit={(e) => void handleCreateScreen(e)}
+            className="relative z-10 flex w-full max-w-[420px] flex-col gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-lg)]"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="m-0 text-[14.5px] font-semibold text-[var(--text)]">新增页面切片</h2>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label="关闭"
+                onClick={() => setAddScreenOpen(false)}
+                className="h-7.5 w-7.5 p-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <label className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
+              页面标题 *
+              <input
+                required
+                value={newScreenTitle}
+                onChange={(e) => setNewScreenTitle(e.target.value)}
+                placeholder="例如：Recipient Unwrap Premiere"
+                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
+                路由路径
+                <input
+                  value={newScreenRoute}
+                  onChange={(e) => setNewScreenRoute(e.target.value)}
+                  placeholder="/unwrap"
+                  className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
+                页面角色
+                <select
+                  value={newScreenRole}
+                  onChange={(e) => setNewScreenRole(e.target.value as ScreenRole)}
+                  className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                >
+                  <option value="anchor">主锚点</option>
+                  <option value="companion">伴随页</option>
+                  <option value="modal">弹层</option>
+                  <option value="edge-state">边界态</option>
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setAddScreenOpen(false)}
+                className="min-h-8 px-3 text-xs"
+              >
+                取消
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={patchFlow.isPending}
+                className="min-h-8 px-3.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                创建切片
+              </Button>
+            </div>
+          </form>
+        </dialog>
       )}
 
       <CreateProductModal
@@ -468,8 +568,9 @@ export function ProductWorkbenchShell({
           setCreateOpen(false);
           landedProjectRef.current = newId;
           setSelectedId(newId);
+          setSelected(null);
           setStudioTarget(null);
-          setSpace('brief');
+          setMode({ kind: 'foundations' });
         }}
       />
 
@@ -486,7 +587,7 @@ export function ProductWorkbenchShell({
         <CollabInboxDrawer
           open={collabOpen}
           project={project}
-          activeStage={space}
+          activeStage={collabActiveStage}
           onJumpToTarget={handleJumpToTarget}
           onClose={() => setCollabOpen(false)}
         />
