@@ -21,7 +21,12 @@ export function safeImageUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith('/files/') || trimmed.startsWith('/thumb/')) {
+  if (
+    trimmed.startsWith('/files/') ||
+    trimmed.startsWith('/thumb/') ||
+    trimmed.startsWith('/api/references/assets/') ||
+    trimmed.startsWith('/api/catalog/')
+  ) {
     return trimmed;
   }
   return safeHref(trimmed);
