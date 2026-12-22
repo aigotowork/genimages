@@ -1,7 +1,14 @@
+import {
+  buildLibraryPath,
+  buildProductPath,
+  buildVisualPath,
+  buildWalkthroughPath,
+} from '@/shared/routing/routes';
 import { type ThemeMode, usePrefsStore } from '@/shared/store/prefsStore';
 import { type WorkbenchId, useUiStore } from '@/shared/store/uiStore';
 import { Bookmark, Frame, Layers, Monitor, Moon, Palette, Settings, ShieldCheck, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
 interface WorkbenchNavItem {
   id: WorkbenchId;
@@ -45,13 +52,17 @@ const WORKBENCHES: WorkbenchNavItem[] = [
 const THEME_CYCLE: ThemeMode[] = ['light', 'dark', 'system'];
 
 export interface WorkbenchRailProps {
+  activeProductId?: string;
   activeProductTitle?: string;
   activeProductVisualGroup?: string;
 }
 
-export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: WorkbenchRailProps) {
+export function WorkbenchRail({
+  activeProductId,
+  activeProductTitle,
+  activeProductVisualGroup,
+}: WorkbenchRailProps) {
   const workbench = useUiStore((s) => s.workbench);
-  const setWorkbench = useUiStore((s) => s.setWorkbench);
   const openSettings = useUiStore((s) => s.openSettings);
   const theme = usePrefsStore((s) => s.theme);
   const setPref = usePrefsStore((s) => s.setPref);
@@ -59,6 +70,23 @@ export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: 
   const cycleTheme = () => {
     const next = THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length];
     setPref('theme', next);
+  };
+
+  const productHref = activeProductId ? buildProductPath(activeProductId) : '/products';
+  const getWorkbenchHref = (id: WorkbenchId): string => {
+    if (id === 'product') return productHref;
+    if (id === 'visual') {
+      return activeProductVisualGroup
+        ? buildVisualPath(`group:${activeProductVisualGroup}`, 'grid')
+        : '/visual/runs';
+    }
+    if (id === 'library') {
+      return buildLibraryPath(
+        'references',
+        activeProductId ? { product: activeProductId, scope: 'product' } : undefined,
+      );
+    }
+    return buildWalkthroughPath();
   };
 
   const themeIcon =
@@ -78,15 +106,14 @@ export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: 
         className="hidden h-dvh w-[68px] flex-none flex-col items-center justify-between border-r border-[var(--border)] bg-[var(--panel)] py-3.5 md:flex"
       >
         <div className="flex flex-col items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setWorkbench('product')}
+          <Link
+            to={productHref}
             title="Product Design Studio"
             aria-label="回到产品设计工作台"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] bg-gradient-to-br from-[#5b54e8] to-[#4338ca] text-white shadow-[0_4px_12px_-2px_rgba(79,70,229,0.45)] transition-transform hover:scale-[1.03]"
           >
             <Layers className="h-4 w-4" />
-          </button>
+          </Link>
 
           <div className="h-px w-7 bg-[var(--border)]" />
 
@@ -98,13 +125,12 @@ export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: 
                   ? `（当前产品上下文：${activeProductTitle}${activeProductVisualGroup ? ` · ${activeProductVisualGroup}` : ''}）`
                   : '';
               return (
-                <button
+                <Link
                   key={item.id}
-                  type="button"
-                  onClick={() => setWorkbench(item.id)}
+                  to={getWorkbenchHref(item.id)}
                   aria-current={active ? 'page' : undefined}
                   title={`${item.label} — ${item.description}${scopedHint}`}
-                  className={`group relative flex w-[54px] cursor-pointer flex-col items-center gap-1 rounded-[12px] px-1 py-2 transition-colors ${
+                  className={`group relative flex w-[54px] cursor-pointer flex-col items-center gap-1 rounded-[12px] px-1 py-2 no-underline transition-colors ${
                     active
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'text-[var(--muted)] hover:bg-[var(--panel-3)] hover:text-[var(--text)]'
@@ -123,7 +149,7 @@ export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: 
                   <span className="text-[10px] leading-none font-semibold tracking-tight">
                     {item.shortLabel}
                   </span>
-                </button>
+                </Link>
               );
             })}
           </div>
@@ -160,12 +186,11 @@ export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: 
           {WORKBENCHES.map((item) => {
             const active = workbench === item.id;
             return (
-              <button
+              <Link
                 key={item.id}
-                type="button"
-                onClick={() => setWorkbench(item.id)}
+                to={getWorkbenchHref(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[9px] px-1.5 text-[11.5px] font-semibold transition-colors ${
+                className={`flex min-h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[9px] px-1.5 text-[11.5px] font-semibold no-underline transition-colors ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'text-[var(--muted)] hover:bg-[var(--panel-3)] hover:text-[var(--text)]'
@@ -173,7 +198,7 @@ export function WorkbenchRail({ activeProductTitle, activeProductVisualGroup }: 
               >
                 <span className="flex-none">{item.icon}</span>
                 <span className="truncate">{item.shortLabel}</span>
-              </button>
+              </Link>
             );
           })}
         </div>

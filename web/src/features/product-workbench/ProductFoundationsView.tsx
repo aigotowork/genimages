@@ -48,6 +48,8 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface ProductFoundationsViewProps {
   project: ProductProjectSnapshot;
+  activeTab?: FoundationsTab;
+  onSelectTab?: (tab: FoundationsTab) => void;
   onSelectSlice: (screenId: string) => void;
   onAddScreen?: () => void;
 }
@@ -138,9 +140,16 @@ function clampPreviewFontSize(raw: string): string {
   return `${clamped}px`;
 }
 
-export function ProductFoundationsView({ project, onSelectSlice, onAddScreen }: ProductFoundationsViewProps) {
+export function ProductFoundationsView({
+  project,
+  activeTab,
+  onSelectTab,
+  onSelectSlice,
+  onAddScreen,
+}: ProductFoundationsViewProps) {
   const showToast = useToastStore((s) => s.showToast);
   const setWorkbench = useUiStore((s) => s.setWorkbench);
+  const setView = useUiStore((s) => s.setView);
   const saveConcept = usePatchProductConceptMutation();
   const createFeature = useCreateProductFeatureMutation();
   const updateFeature = useUpdateProductFeatureMutation();
@@ -150,7 +159,12 @@ export function ProductFoundationsView({ project, onSelectSlice, onAddScreen }: 
   const deleteEntity = useDeleteProductEntityMutation();
   const updateArchitecture = useUpdateProductArchitectureMutation();
 
-  const [tab, setTab] = useState<FoundationsTab>('brief');
+  const [localTab, setLocalTab] = useState<FoundationsTab>('brief');
+  const tab = activeTab ?? localTab;
+  const setTab = (next: FoundationsTab) => {
+    if (onSelectTab) onSelectTab(next);
+    else setLocalTab(next);
+  };
 
   // Brief inline editor state
   const concept = project.concept;
@@ -1388,7 +1402,10 @@ export function ProductFoundationsView({ project, onSelectSlice, onAddScreen }: 
                 )}
                 <Button
                   variant="ghost"
-                  onClick={() => setWorkbench('visual')}
+                  onClick={() => {
+                    if (project.visual_group) setView(`group:${project.visual_group}`);
+                    else setWorkbench('visual');
+                  }}
                   className="min-h-8 px-2.5 text-xs"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />

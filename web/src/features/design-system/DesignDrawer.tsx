@@ -5,6 +5,7 @@ import { VisualContractTab } from '@/features/design-system/VisualContractTab';
 import { defaultBuildPathForMode } from '@/features/design-system/model';
 import { useGroupDesignQuery } from '@/shared/api/queries';
 import { useKeyScope } from '@/shared/hooks/useKeyScope';
+import { buildProductPath } from '@/shared/routing/routes';
 import { type DesignDrawerTab, useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
 import {
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
 const TABS: Array<{ id: DesignDrawerTab; label: string; icon: ReactNode }> = [
   { id: 'product', label: '产品画像', icon: <SlidersHorizontal className="h-3.5 w-3.5 flex-none" /> },
@@ -32,7 +34,7 @@ export function DesignDrawer() {
   const tab = useUiStore((s) => s.designDrawerTab);
   const close = useUiStore((s) => s.closeDesignDrawer);
   const setTab = useUiStore((s) => s.setDesignDrawerTab);
-  const setWorkbench = useUiStore((s) => s.setWorkbench);
+  const navigate = useNavigate();
 
   const isOpen = Boolean(group);
   const { data: bundle, isLoading, isError, error } = useGroupDesignQuery(group);
@@ -112,13 +114,9 @@ export function DesignDrawer() {
             <button
               type="button"
               onClick={() => {
-                try {
-                  window.localStorage.setItem('genimages:v32:active-product', bundle.ssot_product_id ?? '');
-                } catch {
-                  /* ignore */
-                }
+                const pid = bundle.ssot_product_id ?? '';
                 close();
-                setWorkbench('product');
+                navigate(pid ? buildProductPath(pid) : '/products');
               }}
               className="inline-flex h-6.5 flex-none cursor-pointer items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--panel)] px-2 text-[11px] font-medium whitespace-nowrap text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
             >

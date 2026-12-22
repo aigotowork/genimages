@@ -18,6 +18,7 @@ import type {
   MoodboardItem,
   OverviewResponse,
 } from '@/shared/api/types';
+import { buildLibraryPath, isLibraryTab } from '@/shared/routing/routes';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
 import { LiveComponentSandbox } from '@/shared/ui/LiveComponentSandbox';
@@ -27,6 +28,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
   Camera,
+  Check,
   CheckCircle2,
   Code2,
   Component,
@@ -36,6 +38,7 @@ import {
   Globe,
   Image as ImageIcon,
   Layers,
+  Link2,
   Loader2,
   MapPin,
   Pin,
@@ -54,6 +57,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 type LibraryTab = 'references' | 'components';
 type LibraryScope = 'product' | 'all';
@@ -157,11 +161,58 @@ export function LibraryWorkbenchView({
 }: LibraryWorkbenchViewProps) {
   const qc = useQueryClient();
   const showToast = useToastStore((s) => s.showToast);
+  const navigate = useNavigate();
+  const { tab: tabParam } = useParams<{ tab?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [tab, setTab] = useState<LibraryTab>('references');
-  const [scope, setScope] = useState<LibraryScope>(activeProductId ? 'product' : 'all');
-  const [kindFilter, setKindFilter] = useState<string>('');
-  const [patternFilter, setPatternFilter] = useState<PatternFilter>('');
+  const tab: LibraryTab = isLibraryTab(tabParam) ? tabParam : 'references';
+  const urlProduct = searchParams.get('product') || '';
+  const effectiveActiveProductId = urlProduct || activeProductId || '';
+  const scopeParam = searchParams.get('scope');
+  const scope: LibraryScope =
+    scopeParam === 'all' || scopeParam === 'product'
+      ? scopeParam
+      : effectiveActiveProductId
+        ? 'product'
+        : 'all';
+  const kindFilter = searchParams.get('kind') ?? '';
+  const rawPattern = searchParams.get('pattern') ?? '';
+  const patternFilter: PatternFilter =
+    rawPattern === 'visual' || rawPattern === 'flow' || rawPattern === 'component' || rawPattern === 'copy'
+      ? rawPattern
+      : '';
+
+  const setTab = (nextTab: LibraryTab) => {
+    navigate(
+      buildLibraryPath(nextTab, {
+        product: effectiveActiveProductId || undefined,
+        scope,
+        pattern: nextTab === 'references' ? patternFilter || undefined : undefined,
+        kind: nextTab === 'references' ? kindFilter || undefined : undefined,
+      }),
+    );
+  };
+
+  const updateFilterParams = (updates: Record<string, string | null>) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(updates)) {
+          if (v == null || v === '') next.delete(k);
+          else next.set(k, v);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const setScope = (nextScope: LibraryScope) => updateFilterParams({ scope: nextScope });
+  const setKindFilter = (nextKind: string) => updateFilterParams({ kind: nextKind || null });
+  const setPatternFilter = (nextPattern: PatternFilter) =>
+    updateFilterParams({ pattern: nextPattern || null });
+
+  const [linkCopied, setLinkCopied] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
 
   const [title, setTitle] = useState('');
@@ -201,9 +252,9 @@ export function LibraryWorkbenchView({
   const { data: productsData } = useProductProjectsQuery();
 
   const resolvedProductId = useMemo(() => {
-    if (activeProductId) return activeProductId;
+    if (effectiveActiveProductId) return effectiveActiveProductId;
     return productsData?.products?.[0]?.id ?? null;
-  }, [activeProductId, productsData]);
+  }, [effectiveActiveProductId, productsData]);
 
   const { data: productSnapshot, isLoading: isProductLoading } = useProductProjectQuery(resolvedProductId);
 
@@ -725,6 +776,23 @@ export function LibraryWorkbenchView({
                 收录参考
               </Button>
             )}
+            <Button
+              variant="ghost"
+              aria-label="复制当前页面链接"
+              title="复制当前页面链接"
+              onClick={() => {
+                void copyToClipboard(window.location.href, '已复制当前页面链接');
+                setLinkCopied(true);
+                window.setTimeout(() => setLinkCopied(false), 1400);
+              }}
+              className="h-8 w-8 p-0"
+            >
+              {linkCopied ? (
+                <Check className="h-3.5 w-3.5 text-[var(--tone-emerald-text)]" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5" />
+              )}
+            </Button>
           </div>
         </div>
       </header>

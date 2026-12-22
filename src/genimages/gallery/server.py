@@ -31,6 +31,46 @@ from .tasks import StudioTaskManager
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+_SPA_REJECT_EXTENSIONS = frozenset(
+    {
+        ".js",
+        ".mjs",
+        ".cjs",
+        ".css",
+        ".map",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".gif",
+        ".svg",
+        ".ico",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".otf",
+        ".eot",
+        ".json",
+        ".xml",
+        ".txt",
+        ".pdf",
+        ".zip",
+        ".mp4",
+        ".webm",
+    }
+)
+
+
+def _is_spa_route_path(path: str) -> bool:
+    """Return True if *path* should fall back to SPA index.html."""
+    if path in ("/", "/index.html"):
+        return True
+    if path == "/api" or path.startswith(("/api/", "/static/", "/files/", "/thumb/")):
+        return False
+    last_segment = path.rsplit("/", 1)[-1]
+    suffix = Path(last_segment).suffix.lower()
+    return suffix not in _SPA_REJECT_EXTENSIONS
+
 
 class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
@@ -429,6 +469,9 @@ class GalleryServer:
                     for mod in (product_routes, design_routes, catalog_routes, asset_routes, reference_routes, walkthrough_routes):
                         if mod.handle_get(self, server_ref, path, query):
                             return
+                    if _is_spa_route_path(path):
+                        self._serve_static("index.html")
+                        return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 except (BrokenPipeError, ConnectionResetError):
                     self.close_connection = True

@@ -23,6 +23,8 @@ import { WalkthroughWorkbenchView } from '@/features/walkthrough-workbench/Walkt
 import { apiFetch } from '@/shared/api/client';
 import { queryKeys, useOverviewQuery } from '@/shared/api/queries';
 import type { OverviewResponse } from '@/shared/api/types';
+import { registerRouterNavigate } from '@/shared/routing/routerBridge';
+import { buildProductPath, resolveLegacyRedirect } from '@/shared/routing/routes';
 import { bindSystemThemeListener } from '@/shared/store/prefsStore';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
@@ -30,16 +32,11 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { ToastViewport } from '@/shared/ui/ToastViewport';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 const STORAGE_PRODUCT_ID_KEY = 'genimages:v32:active-product';
 const STORAGE_PRODUCT_META_KEY = 'genimages:v7:active-product-context';
-
-const ScopedLibraryWorkbenchView = LibraryWorkbenchView as ComponentType<{
-  overview?: OverviewResponse;
-  activeProductId?: string;
-  activeProductVisualGroup?: string;
-}>;
 
 function loadStoredProductContext(): ActiveProductContextInfo {
   if (typeof window === 'undefined') return { id: '', title: '', visualGroup: '' };
@@ -62,19 +59,29 @@ function loadStoredProductContext(): ActiveProductContextInfo {
   }
 }
 
+function RootRedirect({ activeProductId }: { activeProductId: string }) {
+  const location = useLocation();
+  const legacy = resolveLegacyRedirect(location.search);
+  if (legacy) {
+    return <Navigate to={legacy} replace />;
+  }
+  const target = activeProductId ? buildProductPath(activeProductId) : '/products';
+  return <Navigate to={target} replace />;
+}
+
 export function App() {
   const qc = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const workbench = useUiStore((s) => s.workbench);
-  const setWorkbench = useUiStore((s) => s.setWorkbench);
   const view = useUiStore((s) => s.view);
-  const setView = useUiStore((s) => s.setView);
   const layoutMode = useUiStore((s) => s.layoutMode);
   const search = useUiStore((s) => s.search);
   const pageLimit = useUiStore((s) => s.pageLimit);
   const detailRunId = useUiStore((s) => s.detailRunId);
   const compareRunIds = useUiStore((s) => s.compareRunIds);
-  const setLayoutMode = useUiStore((s) => s.setLayoutMode);
-  const openDetail = useUiStore((s) => s.openDetail);
+  const syncFromLocation = useUiStore((s) => s.syncFromLocation);
   const openSettings = useUiStore((s) => s.openSettings);
   const bumpCacheBust = useUiStore((s) => s.bumpCacheBust);
   const showToast = useToastStore((s) => s.showToast);
@@ -82,7 +89,17 @@ export function App() {
   const [activeProduct, setActiveProduct] = useState<ActiveProductContextInfo>(() =>
     loadStoredProductContext(),
   );
-  const prevWorkbenchRef = useRef(workbench);
+
+  // Register navigate function for store-driven navigation
+  useEffect(() => {
+    registerRouterNavigate(navigate);
+    return () => registerRouterNavigate(null);
+  }, [navigate]);
+
+  // URL -> Store single-direction sync on every route change
+  useEffect(() => {
+    syncFromLocation(location.pathname, location.search);
+  }, [location.pathname, location.search, syncFromLocation]);
 
   const handleActiveProductChange = useCallback((info: ActiveProductContextInfo) => {
     setActiveProduct((prev) => {
@@ -97,18 +114,6 @@ export function App() {
       return info;
     });
   }, []);
-
-  // When switching from Product workbench -> Visual workbench, auto-scope gallery to active product's visual_group
-  useEffect(() => {
-    const prev = prevWorkbenchRef.current;
-    prevWorkbenchRef.current = workbench;
-    if (workbench === 'visual' && prev !== 'visual' && activeProduct.visualGroup) {
-      const targetView = `group:${activeProduct.visualGroup}`;
-      if (view === 'all' || view.startsWith('group:')) {
-        setView(targetView);
-      }
-    }
-  }, [workbench, activeProduct.visualGroup, view, setView]);
 
   const { data: overview, isLoading } = useOverviewQuery(view, search, pageLimit);
   const lastFingerprintRef = useRef<string>('');
@@ -125,24 +130,6 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openSettings]);
-
-  // Sync initial URL params (?workbench=visual&view=canvas&run=xxx)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const wb = params.get('workbench');
-    if (wb === 'product' || wb === 'visual' || wb === 'library' || wb === 'walkthrough') {
-      setWorkbench(wb);
-    }
-    if (params.get('view') === 'canvas') {
-      setWorkbench('visual');
-      setLayoutMode('canvas');
-    }
-    const runParam = params.get('run');
-    if (runParam) {
-      setWorkbench('visual');
-      openDetail(runParam);
-    }
-  }, [setWorkbench, setLayoutMode, openDetail]);
 
   // Track overview fingerprint
   useEffect(() => {
@@ -190,6 +177,18 @@ export function App() {
   const isStyleAtlas = isVisual && view === 'style-atlas';
   const isCanvas = isVisual && layoutMode === 'canvas' && !isBoardView && !isStyleAtlas;
 
+  const visualContent = isCanvas ? (
+    <CanvasStudio active={isCanvas} />
+  ) : isStyleAtlas ? (
+    <ErrorBoundary label="美学图谱">
+      <StyleAtlasView />
+    </ErrorBoundary>
+  ) : isBoardView ? (
+    <BoardView boardId={view.slice(6)} />
+  ) : (
+    <RunGridView overview={overview} isLoading={isLoading} />
+  );
+
   return (
     <div
       className={`flex h-dvh flex-col overflow-hidden md:grid ${
@@ -197,6 +196,7 @@ export function App() {
       }`}
     >
       <WorkbenchRail
+        activeProductId={activeProduct.id}
         activeProductTitle={activeProduct.title}
         activeProductVisualGroup={activeProduct.visualGroup}
       />
@@ -208,42 +208,60 @@ export function App() {
             overview={overview}
             onRefresh={handleRefresh}
             activeProduct={activeProduct}
-            onReturnToProduct={() => setWorkbench('product')}
+            onReturnToProduct={() =>
+              navigate(activeProduct.id ? buildProductPath(activeProduct.id) : '/products')
+            }
           />
         )}
         {isVisual && !isCanvas && !isStyleAtlas && <BatchBar overview={overview} />}
 
-        {workbench === 'product' ? (
-          <ErrorBoundary label="产品设计工作台">
-            <ProductWorkbenchShell
-              overview={overview}
-              onRefresh={handleRefresh}
-              onActiveProductChange={handleActiveProductChange}
-            />
-          </ErrorBoundary>
-        ) : workbench === 'library' ? (
-          <ErrorBoundary label="参考与组件工作台">
-            <ScopedLibraryWorkbenchView
-              overview={overview}
-              activeProductId={activeProduct.id}
-              activeProductVisualGroup={activeProduct.visualGroup}
-            />
-          </ErrorBoundary>
-        ) : workbench === 'walkthrough' ? (
-          <ErrorBoundary label="体验走查工作台">
-            <WalkthroughWorkbenchView />
-          </ErrorBoundary>
-        ) : isCanvas ? (
-          <CanvasStudio active={isCanvas} />
-        ) : isStyleAtlas ? (
-          <ErrorBoundary label="美学图谱">
-            <StyleAtlasView />
-          </ErrorBoundary>
-        ) : isBoardView ? (
-          <BoardView boardId={view.slice(6)} />
-        ) : (
-          <RunGridView overview={overview} isLoading={isLoading} />
-        )}
+        <Routes>
+          <Route path="/" element={<RootRedirect activeProductId={activeProduct.id} />} />
+          <Route
+            path="/products/*"
+            element={
+              <ErrorBoundary label="产品设计工作台">
+                <ProductWorkbenchShell
+                  overview={overview}
+                  onRefresh={handleRefresh}
+                  onActiveProductChange={handleActiveProductChange}
+                />
+              </ErrorBoundary>
+            }
+          />
+          <Route path="/visual" element={<Navigate to="/visual/runs" replace />} />
+          <Route path="/visual/*" element={visualContent} />
+          <Route path="/library" element={<Navigate to="/library/references" replace />} />
+          <Route
+            path="/library/:tab"
+            element={
+              <ErrorBoundary label="参考与组件工作台">
+                <LibraryWorkbenchView
+                  overview={overview}
+                  activeProductId={activeProduct.id}
+                  activeProductTitle={activeProduct.title}
+                />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/walkthrough"
+            element={
+              <ErrorBoundary label="体验走查工作台">
+                <WalkthroughWorkbenchView />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/walkthrough/:projectId"
+            element={
+              <ErrorBoundary label="体验走查工作台">
+                <WalkthroughWorkbenchView />
+              </ErrorBoundary>
+            }
+          />
+          <Route path="*" element={<RootRedirect activeProductId={activeProduct.id} />} />
+        </Routes>
       </main>
 
       <RunDetailModal groups={overview?.groups ?? []} boards={overview?.boards ?? []} />

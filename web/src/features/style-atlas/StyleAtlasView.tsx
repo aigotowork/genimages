@@ -29,7 +29,8 @@ const ATLAS_TABS: Array<{ id: AtlasTab; label: string; icon: typeof GitFork }> =
 ];
 
 export function StyleAtlasView() {
-  const [atlasTab, setAtlasTab] = useState<AtlasTab>('families');
+  const atlasTab = useUiStore((s) => s.atlasTab);
+  const setAtlasTab = useUiStore((s) => s.setAtlasTab);
   const [lineage, setLineage] = useState('');
   const [emotion, setEmotion] = useState('');
   const [polarity, setPolarity] = useState('');

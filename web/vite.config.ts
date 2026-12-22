@@ -29,6 +29,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('@tanstack')) return 'vendor-tanstack';
+          if (id.includes('react-router')) return 'vendor-router';
           if (id.includes('@radix-ui')) return 'vendor-radix';
           if (id.includes('lucide-react')) return 'vendor-icons';
           if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {

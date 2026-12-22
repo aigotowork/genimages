@@ -12,6 +12,7 @@ import { SliceDeskCanvas } from '@/features/product-workbench/SliceDeskCanvas';
 import { SliceInspectorRail } from '@/features/product-workbench/SliceInspectorRail';
 import { SliceNavigator } from '@/features/product-workbench/SliceNavigator';
 import type { SelectedDeskObject, StudioMode } from '@/features/product-workbench/sliceTypes';
+import { copyToClipboard } from '@/shared/api/client';
 import {
   useCreateProductIterationMutation,
   usePatchProductFlowMutation,
@@ -21,10 +22,30 @@ import {
   useProductVerifyQuery,
 } from '@/shared/api/queries';
 import type { IterationStatus, OverviewResponse, ScreenRole } from '@/shared/api/types';
+import {
+  type FoundationsTab,
+  buildProductPath,
+  isPolymorphicStudioMode,
+  parseInspect,
+  parseProductRoute,
+  serializeInspect,
+} from '@/shared/routing/routes';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
-import { Check, ChevronDown, Inbox, Layers, Loader2, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Inbox,
+  Layers,
+  Link2,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 const STORAGE_PRODUCT_KEY = 'genimages:v32:active-product';
 
@@ -46,30 +67,52 @@ export function ProductWorkbenchShell({
   onActiveProductChange,
 }: ProductWorkbenchShellProps) {
   const showToast = useToastStore((s) => s.showToast);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const listQuery = useProductProjectsQuery();
   const products = listQuery.data?.products ?? [];
   const patchFlow = usePatchProductFlowMutation();
   const patchMeta = usePatchProductMetaMutation();
   const createIteration = useCreateProductIterationMutation();
 
-  const [selectedId, setSelectedId] = useState<string>(() => {
-    if (typeof window === 'undefined') return '';
-    try {
-      return window.localStorage.getItem(STORAGE_PRODUCT_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  });
-  const [mode, setMode] = useState<StudioMode>({ kind: 'foundations' });
-  const [selected, setSelected] = useState<SelectedDeskObject | null>(null);
+  const parsedRoute = useMemo(() => parseProductRoute(location.pathname), [location.pathname]);
+  const routeProductId = parsedRoute.productId;
+
+  const mode: StudioMode = useMemo(() => {
+    if (parsedRoute.subkind === 'slice') return { kind: 'slice', screenId: parsedRoute.screenId };
+    if (parsedRoute.subkind === 'flow') return { kind: 'flow' };
+    if (parsedRoute.subkind === 'decisions') return { kind: 'decisions' };
+    return { kind: 'foundations' };
+  }, [parsedRoute]);
+
+  const foundationsTab: FoundationsTab =
+    parsedRoute.subkind === 'foundations' ? parsedRoute.foundationsTab : 'brief';
+
+  const selected: SelectedDeskObject | null = useMemo(() => {
+    if (mode.kind !== 'slice') return null;
+    return parseInspect(searchParams.get('inspect'), mode.screenId);
+  }, [mode, searchParams]);
+
+  const drawerParam = searchParams.get('drawer');
+  const collabOpen = drawerParam === 'collab';
+  const lintOpen = drawerParam === 'lint';
+
+  const studioTarget = useMemo(() => {
+    const raw = searchParams.get('studio');
+    if (!isPolymorphicStudioMode(raw)) return null;
+    const sid = searchParams.get('studioScreen') || (mode.kind === 'slice' ? mode.screenId : '');
+    if (!sid) return null;
+    return { screenId: sid, mode: raw };
+  }, [searchParams, mode]);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [collabOpen, setCollabOpen] = useState(false);
-  const [lintOpen, setLintOpen] = useState(false);
   const [addScreenOpen, setAddScreenOpen] = useState(false);
   const [newScreenTitle, setNewScreenTitle] = useState('');
   const [newScreenRoute, setNewScreenRoute] = useState('/');
   const [newScreenRole, setNewScreenRole] = useState<ScreenRole>('companion');
+  const [linkCopied, setLinkCopied] = useState(false);
 
   // Iteration switcher & creator popover
   const [iterPopoverOpen, setIterPopoverOpen] = useState(false);
@@ -79,38 +122,85 @@ export function ProductWorkbenchShell({
   const [newIterGoal, setNewIterGoal] = useState('');
   const iterPopoverRef = useRef<HTMLDivElement>(null);
 
-  const [studioTarget, setStudioTarget] = useState<{
-    screenId: string;
-    mode: PolymorphicMode;
-  } | null>(null);
-
-  const activeId = selectedId || products[0]?.id || '';
+  const activeId = routeProductId || products[0]?.id || '';
   const projectQuery = useProductProjectQuery(activeId || null);
   const project = projectQuery.data ?? null;
   const verifyQuery = useProductVerifyQuery(project?.id ?? null);
-  const landedProjectRef = useRef<string>('');
 
+  const updateQueryParam = useCallback(
+    (updates: Record<string, string | null>, replace = false) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(updates)) {
+            if (v == null || v === '') next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const setSelected = useCallback(
+    (obj: SelectedDeskObject | null) => {
+      updateQueryParam({ inspect: serializeInspect(obj) }, false);
+    },
+    [updateQueryParam],
+  );
+
+  const setCollabOpen = useCallback(
+    (open: boolean) => {
+      updateQueryParam({ drawer: open ? 'collab' : null }, !open);
+    },
+    [updateQueryParam],
+  );
+
+  const setLintOpen = useCallback(
+    (open: boolean) => {
+      updateQueryParam({ drawer: open ? 'lint' : null }, !open);
+    },
+    [updateQueryParam],
+  );
+
+  // Redirect /products -> /products/<stored-or-first> once products list loads
   useEffect(() => {
     if (listQuery.isLoading || products.length === 0) return;
-    if (!selectedId) {
-      setSelectedId(products[0].id);
+    if (!routeProductId) {
+      let stored = '';
+      try {
+        stored = window.localStorage.getItem(STORAGE_PRODUCT_KEY) ?? '';
+      } catch {
+        /* ignore */
+      }
+      const target = products.some((p) => p.id === stored) ? stored : products[0].id;
+      navigate(buildProductPath(target), { replace: true });
       return;
     }
-    const inList = products.some((p) => p.id === selectedId);
-    const matchesLoaded = projectQuery.data?.id === selectedId;
+    const inList = products.some((p) => p.id === routeProductId);
+    const matchesLoaded = projectQuery.data?.id === routeProductId;
     if (!inList && !matchesLoaded && !projectQuery.isFetching) {
-      setSelectedId(products[0].id);
+      navigate(buildProductPath(products[0].id), { replace: true });
     }
-  }, [products, selectedId, listQuery.isLoading, projectQuery.data?.id, projectQuery.isFetching]);
+  }, [
+    products,
+    routeProductId,
+    listQuery.isLoading,
+    projectQuery.data?.id,
+    projectQuery.isFetching,
+    navigate,
+  ]);
 
   useEffect(() => {
-    if (!selectedId || typeof window === 'undefined') return;
+    if (!routeProductId || typeof window === 'undefined') return;
     try {
-      window.localStorage.setItem(STORAGE_PRODUCT_KEY, selectedId);
+      window.localStorage.setItem(STORAGE_PRODUCT_KEY, routeProductId);
     } catch {
       /* ignore */
     }
-  }, [selectedId]);
+  }, [routeProductId]);
 
   // Broadcast active product context to sibling workbenches (Visual / Library)
   useEffect(() => {
@@ -133,31 +223,33 @@ export function ProductWorkbenchShell({
     }
   }, [project, products, activeId, onActiveProductChange]);
 
-  // Smart default landing: first screen with living prototype -> first screen -> foundations
+  // Smart default landing when visiting /products/:productId index route
   useEffect(() => {
-    if (!project || landedProjectRef.current === project.id) return;
-    landedProjectRef.current = project.id;
-    setSelected(null);
+    if (!project || parsedRoute.subkind !== 'index' || project.id !== routeProductId) return;
     const nodes = project.flow.nodes;
     const firstWithProto = nodes.find((n) => n.has_prototype || n.prototype_html?.trim())?.screen_id;
     const firstScreenId = firstWithProto || nodes[0]?.screen_id;
     if (firstScreenId) {
-      setMode({ kind: 'slice', screenId: firstScreenId });
+      navigate(buildProductPath(project.id, { kind: 'slice', screenId: firstScreenId }), { replace: true });
     } else {
-      setMode({ kind: 'foundations' });
+      navigate(buildProductPath(project.id, { kind: 'foundations' }, 'brief'), { replace: true });
     }
-  }, [project]);
+  }, [project, parsedRoute.subkind, routeProductId, navigate]);
 
   // Recover cleanly if current slice screen was removed
   useEffect(() => {
-    if (!project || mode.kind !== 'slice') return;
-    const exists = project.flow.nodes.some((n) => n.screen_id === mode.screenId);
+    if (!project || parsedRoute.subkind !== 'slice' || project.id !== routeProductId) return;
+    const exists = project.flow.nodes.some((n) => n.screen_id === parsedRoute.screenId);
     if (!exists) {
       const fallback = project.flow.nodes[0]?.screen_id;
-      setSelected(null);
-      setMode(fallback ? { kind: 'slice', screenId: fallback } : { kind: 'foundations' });
+      navigate(
+        fallback
+          ? buildProductPath(project.id, { kind: 'slice', screenId: fallback })
+          : buildProductPath(project.id, { kind: 'foundations' }, 'brief'),
+        { replace: true },
+      );
     }
-  }, [project, mode]);
+  }, [project, parsedRoute, routeProductId, navigate]);
 
   const groupOptions = useMemo(() => (overview?.groups ?? []).map((g) => g.name), [overview?.groups]);
 
@@ -189,7 +281,7 @@ export function ProductWorkbenchShell({
     };
   }, [iterPopoverOpen]);
 
-  const popoverContextKey = `${selectedId}:${mode.kind}:${mode.kind === 'slice' ? mode.screenId : ''}`;
+  const popoverContextKey = `${routeProductId}:${mode.kind}:${mode.kind === 'slice' ? mode.screenId : ''}`;
   useEffect(() => {
     if (popoverContextKey) {
       setIterPopoverOpen(false);
@@ -294,50 +386,99 @@ export function ProductWorkbenchShell({
     return `Slice ${String(idx + 1).padStart(2, '0')} · ${node.title}`;
   }, [project, mode]);
 
-  const openStudio = useCallback((screenId: string, initialMode?: PolymorphicMode) => {
-    setStudioTarget({ screenId, mode: initialMode ?? 'wireframe' });
+  const openStudio = useCallback(
+    (screenId: string, initialMode?: PolymorphicMode) => {
+      const targetMode = initialMode ?? 'wireframe';
+      const updates: Record<string, string | null> = { studio: targetMode };
+      if (mode.kind !== 'slice' || mode.screenId !== screenId) {
+        updates.studioScreen = screenId;
+      } else {
+        updates.studioScreen = null;
+      }
+      updateQueryParam(updates, false);
+    },
+    [mode, updateQueryParam],
+  );
+
+  const handleSelectMode = useCallback(
+    (nextMode: StudioMode) => {
+      const pid = project?.id || activeId;
+      if (!pid) return;
+      navigate(buildProductPath(pid, nextMode, foundationsTab));
+    },
+    [project?.id, activeId, foundationsTab, navigate],
+  );
+
+  const handleSelectFoundationsTab = useCallback(
+    (tab: FoundationsTab) => {
+      const pid = project?.id || activeId;
+      if (!pid) return;
+      navigate(buildProductPath(pid, { kind: 'foundations' }, tab));
+    },
+    [project?.id, activeId, navigate],
+  );
+
+  const handleCopyShareLink = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    await copyToClipboard(window.location.href, '已复制当前页面链接');
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 1400);
   }, []);
 
-  const handleSelectMode = useCallback((nextMode: StudioMode) => {
-    setMode(nextMode);
-    setSelected(null);
-  }, []);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (project && focusBreadcrumb) {
+      document.title = `${focusBreadcrumb} · ${project.title} — genimages Studio`;
+    } else if (project) {
+      document.title = `${project.title} — genimages Studio`;
+    } else {
+      document.title = '产品设计工作台 — genimages Studio';
+    }
+  }, [project, focusBreadcrumb]);
 
   const handleJumpToTarget = (targetRef: string, fallbackStage?: string) => {
     if (!project) return;
-    setSelected(null);
     if (targetRef.startsWith('screen:')) {
       const sid = targetRef.slice(7).split('#')[0];
       const exists = project.flow.nodes.some((n) => n.screen_id === sid);
       if (exists) {
-        setMode({ kind: 'slice', screenId: sid });
+        navigate(buildProductPath(project.id, { kind: 'slice', screenId: sid }));
         return;
       }
-      setMode({ kind: 'flow' });
+      navigate(buildProductPath(project.id, { kind: 'flow' }));
       return;
     }
     if (targetRef.startsWith('topic:') || targetRef.startsWith('feedback:')) {
-      setMode({ kind: 'decisions' });
+      navigate(buildProductPath(project.id, { kind: 'decisions' }));
+      return;
+    }
+    if (targetRef.startsWith('feature:')) {
+      navigate(buildProductPath(project.id, { kind: 'foundations' }, 'scope'));
       return;
     }
     if (
-      targetRef.startsWith('feature:') ||
       targetRef.startsWith('entity:') ||
       targetRef.startsWith('journey:') ||
-      targetRef.startsWith('rule:') ||
-      targetRef === 'system' ||
-      targetRef === 'concept'
+      targetRef.startsWith('rule:')
     ) {
-      setMode({ kind: 'foundations' });
+      navigate(buildProductPath(project.id, { kind: 'foundations' }, 'domain'));
+      return;
+    }
+    if (targetRef === 'system') {
+      navigate(buildProductPath(project.id, { kind: 'foundations' }, 'tokens'));
+      return;
+    }
+    if (targetRef === 'concept') {
+      navigate(buildProductPath(project.id, { kind: 'foundations' }, 'brief'));
       return;
     }
     const stageKey = fallbackStage || targetRef;
     if (stageKey === 'explore' || stageKey === 'verify' || stageKey === 'stream') {
-      setMode({ kind: 'decisions' });
+      navigate(buildProductPath(project.id, { kind: 'decisions' }));
     } else if (stageKey === 'flow' || stageKey === 'map') {
-      setMode({ kind: 'flow' });
+      navigate(buildProductPath(project.id, { kind: 'flow' }));
     } else {
-      setMode({ kind: 'foundations' });
+      navigate(buildProductPath(project.id, { kind: 'foundations' }, 'brief'));
     }
   };
 
@@ -369,8 +510,7 @@ export function ProductWorkbenchShell({
       setNewScreenRole('companion');
       setAddScreenOpen(false);
       if (created) {
-        setMode({ kind: 'slice', screenId: created.screen_id });
-        setSelected(null);
+        navigate(buildProductPath(project.id, { kind: 'slice', screenId: created.screen_id }));
       }
       showToast('已新增页面切片');
     } catch (err) {
@@ -396,9 +536,8 @@ export function ProductWorkbenchShell({
             aria-label="选择产品项目"
             value={activeId}
             onChange={(e) => {
-              setSelectedId(e.target.value);
-              setSelected(null);
-              setStudioTarget(null);
+              const nextId = e.target.value;
+              if (nextId) navigate(buildProductPath(nextId));
             }}
             className="h-7.5 min-w-0 max-w-[168px] flex-1 cursor-pointer truncate rounded-lg border border-[var(--border)] bg-[var(--bg)] py-0 pr-5 pl-2 text-[12px] font-semibold tracking-tight text-[var(--text)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)] sm:max-w-[180px] sm:flex-initial sm:pr-6 sm:text-[12.5px]"
           >
@@ -592,6 +731,19 @@ export function ProductWorkbenchShell({
               )}
             </Button>
           )}
+          <Button
+            variant="ghost"
+            aria-label="复制当前页面分享链接"
+            title="复制当前页面链接"
+            onClick={() => void handleCopyShareLink()}
+            className="h-7.5 w-7.5 min-h-7 min-w-7 p-0"
+          >
+            {linkCopied ? (
+              <Check className="h-3.5 w-3.5 text-[var(--tone-emerald-text)]" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" />
+            )}
+          </Button>
           {onRefresh && (
             <Button
               variant="ghost"
@@ -644,8 +796,7 @@ export function ProductWorkbenchShell({
                 selected={selected}
                 onSelect={setSelected}
                 onSwitchSlice={(sid) => {
-                  setMode({ kind: 'slice', screenId: sid });
-                  setSelected(null);
+                  navigate(buildProductPath(project.id, { kind: 'slice', screenId: sid }));
                 }}
                 onOpenFullStudio={openStudio}
               />
@@ -654,17 +805,17 @@ export function ProductWorkbenchShell({
               <FlowCanvasStage
                 project={project}
                 onOpenScreen={(sid) => {
-                  setMode({ kind: 'slice', screenId: sid });
-                  setSelected(null);
+                  navigate(buildProductPath(project.id, { kind: 'slice', screenId: sid }));
                 }}
               />
             )}
             {mode.kind === 'foundations' && (
               <ProductFoundationsView
                 project={project}
+                activeTab={foundationsTab}
+                onSelectTab={handleSelectFoundationsTab}
                 onSelectSlice={(sid) => {
-                  setMode({ kind: 'slice', screenId: sid });
-                  setSelected(null);
+                  navigate(buildProductPath(project.id, { kind: 'slice', screenId: sid }));
                 }}
                 onAddScreen={() => setAddScreenOpen(true)}
               />
@@ -673,8 +824,7 @@ export function ProductWorkbenchShell({
               <ProductDecisionsView
                 project={project}
                 onSelectSlice={(sid) => {
-                  setMode({ kind: 'slice', screenId: sid });
-                  setSelected(null);
+                  navigate(buildProductPath(project.id, { kind: 'slice', screenId: sid }));
                 }}
                 onOpenLint={() => setLintOpen(true)}
               />
@@ -785,11 +935,7 @@ export function ProductWorkbenchShell({
         onClose={() => setCreateOpen(false)}
         onCreated={(newId) => {
           setCreateOpen(false);
-          landedProjectRef.current = newId;
-          setSelectedId(newId);
-          setSelected(null);
-          setStudioTarget(null);
-          setMode({ kind: 'foundations' });
+          navigate(buildProductPath(newId, { kind: 'foundations' }, 'brief'));
         }}
       />
 
@@ -817,8 +963,13 @@ export function ProductWorkbenchShell({
           project={project}
           screenId={studioTarget.screenId}
           initialMode={studioTarget.mode}
-          onSelectScreen={(sid) => setStudioTarget((prev) => (prev ? { ...prev, screenId: sid } : null))}
-          onClose={() => setStudioTarget(null)}
+          onSelectScreen={(sid) =>
+            updateQueryParam(
+              { studioScreen: mode.kind === 'slice' && mode.screenId === sid ? null : sid },
+              true,
+            )
+          }
+          onClose={() => updateQueryParam({ studio: null, studioScreen: null }, true)}
         />
       )}
     </div>

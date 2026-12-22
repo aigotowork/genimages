@@ -1,15 +1,17 @@
 import type { ActiveProductContextInfo } from '@/features/product-workbench/ProductWorkbenchShell';
-import { groupZipUrl } from '@/shared/api/client';
+import { copyToClipboard, groupZipUrl } from '@/shared/api/client';
 import type { GroupByMode, OverviewResponse } from '@/shared/api/types';
 import { type GridDensity, usePrefsStore } from '@/shared/store/prefsStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import {
   ArrowLeft,
+  Check,
   Compass,
   Download,
   Grid2x2,
   Grid3x3,
   LayoutGrid,
+  Link2,
   Menu,
   Palette,
   RefreshCw,
@@ -52,6 +54,7 @@ export function Topbar({ overview, onRefresh, activeProduct, onReturnToProduct }
 
   const [inputValue, setInputValue] = useState(search);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const mobileSearchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -342,6 +345,24 @@ export function Topbar({ overview, onRefresh, activeProduct, onReturnToProduct }
               <span className="hidden xl:inline">ZIP</span>
             </a>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              void copyToClipboard(window.location.href, '已复制当前页面链接');
+              setLinkCopied(true);
+              window.setTimeout(() => setLinkCopied(false), 1400);
+            }}
+            title="复制当前页面链接"
+            aria-label="复制当前页面链接"
+            className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--text-2)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          >
+            {linkCopied ? (
+              <Check className="h-3.5 w-3.5 text-[var(--tone-emerald-text)]" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" />
+            )}
+          </button>
 
           <button
             type="button"

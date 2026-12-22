@@ -1,14 +1,16 @@
 import { useWalkthroughOverviewQuery } from '@/shared/api/queries';
+import { buildWalkthroughPath } from '@/shared/routing/routes';
 import { LinkButton } from '@/shared/ui/Button';
 import { CheckCircle2, ExternalLink, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 
 export function WalkthroughWorkbenchView() {
   const { data, isLoading, isError, error } = useWalkthroughOverviewQuery(true);
   const projects = data?.projects ?? [];
-  const [selectedId, setSelectedId] = useState<string>('');
+  const { projectId } = useParams<{ projectId?: string }>();
+  const navigate = useNavigate();
 
-  const active = projects.find((p) => p.project_id === selectedId) ?? projects[0] ?? null;
+  const active = projects.find((p) => p.project_id === projectId) ?? projects[0] ?? null;
   const latestProbe = active?.latest_probe ?? null;
   const stress = latestProbe?.stress_summary;
   const advisoryGroups = latestProbe?.advisory_groups ?? [];
@@ -35,7 +37,7 @@ export function WalkthroughWorkbenchView() {
                   <button
                     key={p.project_id}
                     type="button"
-                    onClick={() => setSelectedId(p.project_id)}
+                    onClick={() => navigate(buildWalkthroughPath(p.project_id))}
                     className={`cursor-pointer rounded-[8px] px-3 py-1 text-[12px] font-medium transition-colors ${
                       active?.project_id === p.project_id
                         ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
