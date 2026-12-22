@@ -486,6 +486,34 @@ class ProductService:
         )
         return saved
 
+    def reconcile_brief_for_agent_run(
+        self,
+        project_id: str,
+        brief_id: str,
+        *,
+        run_id: str,
+        run_status: str,
+        expected_rev: int | None = None,
+        gen_run_id: str = "",
+        artifact_id: str = "",
+    ) -> AssetBrief | None:
+        if not project_id.strip() or not brief_id.strip():
+            return None
+
+        def _op(p: ProductProject) -> AssetBrief | None:
+            produced_changes = expected_rev is not None and int(p.rev) > int(expected_rev)
+            return p.reconcile_brief_on_run_terminal(
+                brief_id,
+                run_id=run_id,
+                run_status=run_status,
+                produced_changes=produced_changes,
+                gen_run_id=gen_run_id,
+                artifact_id=artifact_id,
+            )
+
+        _, updated = self._mutate(project_id, _op, expected_rev=None)
+        return updated
+
     def pin_moodboard_item(
         self,
         project_id: str,

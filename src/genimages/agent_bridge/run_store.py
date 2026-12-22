@@ -170,6 +170,15 @@ class AgentRunStore:
                 return rec
         return None
 
+    def find_by_session_id(self, session_id: str) -> AgentRunRecord | None:
+        sid = str(session_id or "").strip()
+        if not sid:
+            return None
+        for rec in self._read_all_unlocked():
+            if rec.opencode_session_id == sid:
+                return rec
+        return None
+
     def upsert_run(self, record: AgentRunRecord) -> AgentRunRecord:
         record.updated_at = _now_iso()
         with self._lock():

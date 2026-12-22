@@ -1,4 +1,10 @@
-"""TaskPromptCompiler for compiling focused ProductProject tasks into OpenCode prompts (T-92 · ADR-025)."""
+"""TaskPromptCompiler for compiling focused ProductProject tasks into OpenCode prompts (T-92 · ADR-025 · V14.1).
+
+Injects the full Product North Star Anchor (vision, personas, explicit anti-goals,
+locked visual world/tokens, accepted decisions, active iteration, open feedback)
+alongside the focused slice/screen snapshot and stage-specific execution rubric so
+every specialized agent — especially `design-reviewer` — operates with deep context.
+"""
 
 from __future__ import annotations
 
@@ -19,18 +25,58 @@ TASK_KIND_TO_AGENT: dict[str, str] = {
 }
 
 _TASK_OBJECTIVES: dict[str, str] = {
-    "shape-product": "梳理产品概念、探索议题、功能规格与领域实体，收敛清晰的 MVP 边界。",
-    "design-slice": "围绕当前 Vertical Slice（迭代或旅程）补全页面流转、线框结构、实体关系与业务规则。",
-    "explore-visuals": "基于当前产品语境与视觉简报，开展多方向视觉探索并沉淀高保真视觉稿与 DesignSystemSpec。",
-    "generate-assets": "围绕已锁定视觉世界观与 AssetBrief，生成无缝纹理、透明底图标或状态插画并绑定至 VisualContract。",
-    "craft-prototype": "基于页面规约、线框和视觉 tokens，构建可交互的 Living HTML Prototype（screens/<sid>.prototype.html）。",
-    "craft-component": "基于 ComponentSpec 与视觉区域绑定，构建带状态矩阵的可交互组件预览（components/<cid>.preview.html）。",
-    "review-audit": "执行全链路一致性校验、视觉还原与运行态体验走查，记录发现并提出根因级改进提案。",
+    "shape-product": "梳理产品概念、目标用户、反目标红线、探索议题、功能规格与领域实体，收敛清晰的 MVP 边界。",
+    "design-slice": "围绕当前 Vertical Slice（迭代或旅程）补全页面流转、Shape Up 面包板、边界态、实体关系与业务规则。",
+    "explore-visuals": "基于当前产品锚点、反目标与灵感参考，开展防收敛 4K 视觉探索并沉淀高保真视觉稿与 DesignSystemSpec。",
+    "generate-assets": "围绕已锁定视觉世界观与 AssetBrief，生成无缝纹理、透明底图标或状态插画并绑定至 VisualContract 与血缘。",
+    "craft-prototype": "基于页面规约、面包板与视觉 tokens，构建可交互的 Living HTML Prototype（screens/<sid>.prototype.html）。",
+    "craft-component": "基于 ComponentSpec 与视觉区域绑定，构建支持 postMessage 状态矩阵切换的活体组件（components/<cid>.preview.html）。",
+    "review-audit": "对照产品目标、用户画像、反目标红线与已定决策，执行全链路一致性、原型工艺、视觉还原与运行态体验深度审计，输出证据化分级结论与精准回流路由。",
+}
+
+_STAGE_RUBRICS: dict[str, list[str]] = {
+    "review-audit": [
+        "**D1 目标与反目标对齐**：逐条对照下方 Personas / JTBD / Anti-Goals / Accepted Decisions，指出偏离或违背之处。",
+        "**D2 流程与边界态完整性**：检查主路径断点、`empty`/`loading`/`error`/超长文案态与领域规则是否一致。",
+        "**D3 视觉与反平庸工艺**：检查是否忠实于已锁定视觉世界观与 Tokens，严查通用 SaaS 堆砌、低对比、裁切或无设计感大卡片。",
+        "**D4 原型与组件可执行性**：如当前焦点存在 `prototype.html` / `preview.html`，必须读取源码核验真实交互与 `set-state` 协议。",
+        "**D5 运行态探针**：若上方配置了 `Live URL`，必须执行 `ux.py probe <url> --live --stress --viewports 1440x900,390x844 --json` 并引用真实缺陷。",
+        "**D6 强制输出契约**：每条发现必须写明 `[P0/P1/P2] 目标ID | 客观证据 | 违背的目标/规则 | 根因层级(model/contract/flow/visual/prototype) | 建议回流 Agent(product-shaper/visual-director/prototype-crafter) 与具体改法`。",
+    ],
+    "shape-product": [
+        "所有 MVP Feature 必须映射到至少一个 Screen，并定义清晰的 `anti_goals` 防止范围蔓延。",
+        "每个 Screen 必须有明确 `user_goal`、Breadboard 交互要素与关键边界态；探索议题至少对比 2 个有实质差异的方案。",
+    ],
+    "design-slice": [
+        "围绕当前切片收敛页面流转、实体命令、业务规则与组件契约，禁止修改已锁定的无关决策。",
+    ],
+    "explore-visuals": [
+        "4K 默认出图，发散探索阶段使用 `--no-refs` 防收敛，成图后视觉打标并绑定 VisualContract。",
+    ],
+    "generate-assets": [
+        "严格 `--inherit-design` 继承已锁定视觉世界观，产出后自动绑定 VisualContract 并回写 AssetBrief 血缘。",
+    ],
+    "craft-prototype": [
+        "产出单文件离线可运行 `<iframe srcDoc>` 活原型，复用真实 Design Tokens 与真实业务文案，写入时携带 `--brief`（如有）自动推进简报状态。",
+    ],
+    "craft-component": [
+        "产出支持 `window.addEventListener('message', ...)` 响应 `{ type: 'set-state', state }` 的多态组件预览，写入时携带 `--brief`（如有）。",
+    ],
 }
 
 
+def _clip(text: str, limit: int) -> str:
+    raw = str(text or "").strip()
+    if len(raw) <= limit:
+        return raw
+    cut = raw[:limit]
+    if "\n" in cut and cut.rfind("\n") > limit // 2:
+        cut = cut[: cut.rfind("\n")]
+    return cut.rstrip() + "…"
+
+
 class TaskPromptCompiler:
-    """Compiles a ProductProject focus context + optional AssetBrief + user note into a structured prompt."""
+    """Compiles a ProductProject North Star Anchor + focus context + optional AssetBrief + user note into a structured prompt."""
 
     @staticmethod
     def default_agent_for(task_kind: str) -> str:
@@ -73,7 +119,15 @@ class TaskPromptCompiler:
         visual_group = project.visual_group or project.id
 
         focus_flag = f" --focus {eff_focus}" if eff_focus else ""
-        commands = self._build_commands(project.id, visual_group, norm_kind, expected_rev, eff_focus, matched_brief)
+        commands = self._build_commands(
+            project.id,
+            visual_group,
+            norm_kind,
+            expected_rev,
+            eff_focus,
+            matched_brief,
+            live_base_url=project.live_base_url,
+        )
 
         lines: list[str] = [
             f"# Studio Task · {norm_kind} ({project.title})",
@@ -91,6 +145,11 @@ class TaskPromptCompiler:
 
         if user_note.strip():
             lines.extend(["", "## User Directive", user_note.strip()])
+
+        # ---- Product North Star Anchor (Why / Who / Red Lines / Locked Decisions / Visual World) ----
+        anchor_lines = self._build_product_anchor(svc, project, ctx)
+        if anchor_lines:
+            lines.extend(["", "## Product North Star Anchor", *anchor_lines])
 
         if matched_brief is not None:
             lines.extend(
@@ -110,6 +169,12 @@ class TaskPromptCompiler:
             if matched_brief.prompt:
                 lines.extend(["", "**Brief Prompt**:", matched_brief.prompt])
 
+        rubric = _STAGE_RUBRICS.get(norm_kind) or []
+        if rubric:
+            lines.extend(["", "## Stage Quality Rubric"])
+            for item in rubric:
+                lines.append(f"- {item}")
+
         lint_summary = ctx.get("lint_summary") or {}
         lines.extend(
             [
@@ -117,7 +182,7 @@ class TaskPromptCompiler:
                 "## Focused Context Snapshot",
                 f"- Lint: score={lint_summary.get('score', 100)}, errors={lint_summary.get('error_count', 0)}, warnings={lint_summary.get('warning_count', 0)}",
                 "```json",
-                json.dumps(ctx.get("focus_data") or {}, ensure_ascii=False, indent=2)[:2800],
+                json.dumps(ctx.get("focus_data") or {}, ensure_ascii=False, indent=2)[:3200],
                 "```",
             ]
         )
@@ -126,7 +191,7 @@ class TaskPromptCompiler:
         if blockers:
             lines.append("")
             lines.append("## Active Blockers")
-            for blk in blockers[:6]:
+            for blk in blockers[:8]:
                 lines.append(f"- [{blk.get('code', '')}] `{blk.get('target_ref', '')}`: {blk.get('message', '')}")
 
         lines.extend(
@@ -156,6 +221,79 @@ class TaskPromptCompiler:
         }
 
     @staticmethod
+    def _build_product_anchor(svc: "ProductService", project: Any, ctx: dict[str, Any]) -> list[str]:
+        out: list[str] = []
+        if project.tagline:
+            out.append(f"- **Tagline**: {project.tagline}")
+        concept = getattr(project, "concept", None)
+        if concept is not None:
+            if getattr(concept, "vision", ""):
+                out.append(f"- **Vision**: {_clip(concept.vision, 260)}")
+            if getattr(concept, "body_md", ""):
+                out.append(f"- **Brief Excerpt**: {_clip(concept.body_md, 420)}")
+            personas = getattr(concept, "personas", None) or []
+            if personas:
+                p_summaries = []
+                for p in personas[:4]:
+                    goals = ", ".join((getattr(p, "goals", None) or [])[:2])
+                    pains = ", ".join((getattr(p, "pain_points", None) or [])[:2])
+                    bits = [f"{p.name} ({p.role})" if getattr(p, "role", "") else p.name]
+                    if goals:
+                        bits.append(f"goals: {goals}")
+                    if pains:
+                        bits.append(f"pains: {pains}")
+                    p_summaries.append(" — ".join(bits))
+                out.append("- **Personas & JTBD**:")
+                for ps in p_summaries:
+                    out.append(f"  - {ps}")
+            anti_goals = getattr(concept, "anti_goals", None) or []
+            if anti_goals:
+                out.append("- **Anti-Goals (红线，严禁违背)**:")
+                for ag in anti_goals[:6]:
+                    out.append(f"  - {ag}")
+
+        active_iter = ctx.get("active_iteration")
+        if isinstance(active_iter, dict) and active_iter.get("title"):
+            goal = f" — {active_iter['goal_md']}" if active_iter.get("goal_md") else ""
+            out.append(f"- **Active Iteration**: `{active_iter.get('iteration_id', '')}` {active_iter['title']}{goal}")
+
+        # Visual World & Key Tokens
+        if project.visual_group:
+            try:
+                bundle = svc.design_store.load_bundle(project.visual_group)
+                ds = bundle.design_system
+                if ds is not None:
+                    world_bits = [b for b in (ds.aesthetic_direction, ds.typography_pairing, ds.surface_material) if b]
+                    if world_bits:
+                        out.append(f"- **Locked Visual World**: {' · '.join(world_bits[:3])}")
+                    tk = ds.tokens.to_dict()
+                    color_preview = {k: v for k, v in (tk.get("colors") or {}).items() if v}
+                    if color_preview:
+                        pairs = ", ".join(f"{k}={v}" for k, v in list(color_preview.items())[:6])
+                        out.append(f"- **Key Tokens**: {pairs}")
+            except Exception:
+                pass
+
+        locked_decisions = ctx.get("locked_decisions") or []
+        if locked_decisions:
+            out.append("- **Locked Decisions (已拍板，不得静默推翻)**:")
+            for dec in locked_decisions[:5]:
+                rationale = _clip(str(dec.get("rationale_md") or ""), 120)
+                out.append(f"  - `{dec.get('decision_id', '')}` {dec.get('title', '')}{f' — {rationale}' if rationale else ''}")
+
+        open_feedbacks = [
+            fb
+            for fb in (getattr(project, "feedbacks", None) or [])
+            if fb.status not in ("resolved", "verified", "wontfix")
+        ]
+        if open_feedbacks:
+            out.append(f"- **Open Feedbacks ({len(open_feedbacks)})**:")
+            for fb in open_feedbacks[:5]:
+                out.append(f"  - [{fb.severity.upper()}] `{fb.feedback_id}` ({fb.target_ref or 'product'}): {fb.title}")
+
+        return out
+
+    @staticmethod
     def _build_commands(
         product_id: str,
         visual_group: str,
@@ -163,27 +301,40 @@ class TaskPromptCompiler:
         expected_rev: int,
         focus: str,
         brief: Any | None,
+        *,
+        live_base_url: str = "",
     ) -> list[str]:
+        brief_flag = f" --brief {brief.brief_id}" if brief is not None else ""
         if task_kind in ("shape-product", "design-slice"):
             return [
                 f"以原子 ChangeSet 写入结构变更：`.venv/bin/genimages product propose {product_id} --expected-rev {expected_rev} --file <changeset.json> --apply`",
                 f"检查跨层一致性：`.venv/bin/genimages product lint {product_id}`",
             ]
         if task_kind == "explore-visuals":
-            return [
+            cmds = [
                 f"执行防收敛视觉探索：`.venv/bin/genimages design explore --group {visual_group}`",
                 f"锁定视觉世界观与 Tokens：`.venv/bin/genimages design set-system --group {visual_group} --json @system.json`",
             ]
+            if brief is not None:
+                cmds.append(
+                    f"回写简报血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`"
+                )
+            return cmds
         if task_kind == "generate-assets":
             if brief is not None and brief.kind == "icons":
                 return [
                     f"生成透明底图标套件：`.venv/bin/genimages asset icons --group {visual_group} --auto-bind`",
-                    f"回写简报状态：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`",
+                    f"回写简报状态与血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`",
                 ]
-            return [
+            cmds = [
                 f"生成无缝材质或原子素材：`.venv/bin/genimages asset texture --group {visual_group} --material '<material>' --blend-seam --auto-bind`",
                 f"检查视觉契约：`.venv/bin/genimages contract show --group {visual_group}`",
             ]
+            if brief is not None:
+                cmds.append(
+                    f"回写简报状态与血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`"
+                )
+            return cmds
         if task_kind == "craft-prototype":
             sid = "<screen_id>"
             if brief is not None and brief.screen_id:
@@ -191,13 +342,20 @@ class TaskPromptCompiler:
             elif focus.startswith("screen:"):
                 sid = focus.split(":", 1)[1].split("#", 1)[0]
             return [
-                f"写入页面活原型：`.venv/bin/genimages product screen {product_id} --update {sid} --prototype-html @prototype.html --expected-rev {expected_rev}`",
+                f"写入页面活原型（自动推进简报状态）：`.venv/bin/genimages product screen {product_id} --update {sid} --prototype-html @prototype.html{brief_flag} --expected-rev {expected_rev}`",
             ]
         if task_kind == "craft-component":
             return [
-                f"写入活体组件与预览：`.venv/bin/genimages product component {product_id} --add --json @component.json --expected-rev {expected_rev}`",
+                f"写入活体组件与预览（自动推进简报状态）：`.venv/bin/genimages product component {product_id} --add --json @component.json --preview-html @preview.html{brief_flag} --expected-rev {expected_rev}`",
             ]
-        return [
+        cmds = [
             f"执行全量图谱体检：`.venv/bin/genimages product lint {product_id}`",
-            f"提交改进提案：`.venv/bin/genimages product propose {product_id} --expected-rev {expected_rev} --file <fix.json>`",
         ]
+        if live_base_url:
+            cmds.append(
+                f"执行双视口 5 引擎压力探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {live_base_url} --live --stress --viewports 1440x900,390x844 --json`"
+            )
+        cmds.append(
+            f"将 P0/P1 真实缺陷沉淀至反馈池：`.venv/bin/genimages product feedback {product_id} --add --title '<finding>' --severity p1 --target '{focus or 'product'}'`"
+        )
+        return cmds

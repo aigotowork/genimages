@@ -23,6 +23,7 @@ import { StyleAtlasView } from '@/features/style-atlas/StyleAtlasView';
 import { BatchBar } from '@/features/topbar/BatchBar';
 import { Topbar } from '@/features/topbar/Topbar';
 import { WalkthroughWorkbenchView } from '@/features/walkthrough-workbench/WalkthroughWorkbenchView';
+import { useAgentEventStream } from '@/shared/api/agentQueries';
 import { apiFetch } from '@/shared/api/client';
 import {
   queryKeys,
@@ -105,6 +106,7 @@ export function App() {
   const setCommandPaletteOpen = useAgentUiStore((s) => s.setCommandPaletteOpen);
   const productsListQuery = useProductProjectsQuery();
   const activeProductQuery = useProductProjectQuery(activeProduct.id || null);
+  useAgentEventStream(activeProduct.id || undefined);
 
   // Register navigate function for store-driven navigation
   useEffect(() => {

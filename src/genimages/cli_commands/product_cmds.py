@@ -240,6 +240,8 @@ def handle_product(args: argparse.Namespace) -> int:
             if getattr(args, "prototype_html", None) is not None:
                 phtml = str(args.prototype_html)
                 raw["prototype_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
+            if getattr(args, "brief_id", ""):
+                raw["brief_id"] = args.brief_id
             if getattr(args, "status", ""):
                 raw["status"] = args.status
             if getattr(args, "implements", None):
@@ -268,6 +270,8 @@ def handle_product(args: argparse.Namespace) -> int:
             if getattr(args, "prototype_html", None) is not None:
                 phtml = str(args.prototype_html)
                 raw["prototype_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
+            if getattr(args, "brief_id", ""):
+                raw["brief_id"] = args.brief_id
             if getattr(args, "status", ""):
                 raw["status"] = args.status
             if getattr(args, "implements", None):
@@ -301,6 +305,8 @@ def handle_product(args: argparse.Namespace) -> int:
             if getattr(args, "preview_html", None) is not None:
                 phtml = str(args.preview_html)
                 raw["preview_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
+            if getattr(args, "brief_id", ""):
+                raw["brief_id"] = args.brief_id
             saved, comp = svc.upsert_component(pid, raw, component_id=cid, require_existing=True, expected_rev=exp_rev)
             _print_json({"id": saved.id, "rev": saved.rev, "component": comp.to_dict()})
             return 0
@@ -317,6 +323,8 @@ def handle_product(args: argparse.Namespace) -> int:
             if getattr(args, "preview_html", None) is not None:
                 phtml = str(args.preview_html)
                 raw["preview_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
+            if getattr(args, "brief_id", ""):
+                raw["brief_id"] = args.brief_id
             saved, comp = svc.upsert_component(pid, raw, expected_rev=exp_rev)
             _print_json({"id": saved.id, "rev": saved.rev, "component": comp.to_dict()})
             return 0

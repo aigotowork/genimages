@@ -766,6 +766,94 @@ class ProductProject:
         self._bump_rev()
         return True
 
+    def reconcile_brief_on_artifact(
+        self,
+        *,
+        brief_id: str = "",
+        kind: str = "",
+        screen_id: str = "",
+        gen_run_id: str = "",
+        artifact_id: str = "",
+        agent_run_id: str = "",
+        promoted_to_screen_id: str = "",
+        target_status: str = "ready",
+    ) -> AssetBrief | None:
+        """Advance matching AssetBrief and populate AssetProvenance when an artifact lands."""
+        target: AssetBrief | None = None
+        if brief_id.strip():
+            target = self.get_brief(brief_id.strip())
+        if target is None and screen_id.strip():
+            sid = screen_id.strip().lower()
+            for br in self.asset_briefs:
+                if br.status not in ("in_progress", "open"):
+                    continue
+                if br.screen_id == sid and (not kind or br.kind == kind):
+                    target = br
+                    break
+        if target is None and kind:
+            for br in self.asset_briefs:
+                if br.status == "in_progress" and br.kind == kind:
+                    target = br
+                    break
+        if target is None:
+            return None
+        if gen_run_id:
+            target.provenance.gen_run_id = gen_run_id
+        if artifact_id:
+            target.provenance.artifact_id = artifact_id
+        if agent_run_id:
+            target.provenance.agent_run_id = agent_run_id
+        if promoted_to_screen_id:
+            target.provenance.promoted_to_screen_id = promoted_to_screen_id
+        if target_status in ("ready", "adopted") and target.status != "adopted":
+            target.status = target_status
+        target.updated_at = _now_iso()
+        return target
+
+    def reconcile_brief_on_run_terminal(
+        self,
+        brief_id: str,
+        *,
+        run_id: str,
+        run_status: str,
+        produced_changes: bool = False,
+        gen_run_id: str = "",
+        artifact_id: str = "",
+    ) -> AssetBrief | None:
+        """Reconcile an AssetBrief when its dispatched OpenCode Agent run reaches a terminal state."""
+        br = self.get_brief(brief_id)
+        if br is None:
+            return None
+        if run_id and not br.provenance.agent_run_id:
+            br.provenance.agent_run_id = run_id
+        if gen_run_id:
+            br.provenance.gen_run_id = gen_run_id
+        if artifact_id:
+            br.provenance.artifact_id = artifact_id
+        st = str(run_status or "").strip().lower()
+        if st in ("failed", "interrupted"):
+            if br.status == "in_progress":
+                br.status = "open"
+                br.updated_at = _now_iso()
+                self._bump_rev()
+                return br
+            return None
+        if st == "completed":
+            has_artifact = produced_changes or bool(gen_run_id or artifact_id)
+            if not has_artifact and br.kind == "prototype" and br.screen_id:
+                node = self.get_node(br.screen_id)
+                has_artifact = bool(node and node.prototype_html.strip())
+            if not has_artifact and br.kind == "component":
+                has_artifact = any(bool(c.preview_html.strip()) for c in self.components)
+            if br.status == "in_progress" and has_artifact:
+                br.status = "ready"
+                if br.screen_id and not br.provenance.promoted_to_screen_id:
+                    br.provenance.promoted_to_screen_id = br.screen_id
+                br.updated_at = _now_iso()
+                self._bump_rev()
+                return br
+        return None
+
     # ---- Components ----
 
     def upsert_component(
@@ -802,6 +890,12 @@ class ProductProject:
             else:
                 self.components.append(candidate)
                 result = candidate
+        if result.preview_html.strip():
+            self.reconcile_brief_on_artifact(
+                brief_id=str(data.get("brief_id") or ""),
+                kind="component",
+                target_status="ready",
+            )
         self._bump_rev()
         return result
 
@@ -1111,6 +1205,16 @@ class ProductProject:
             screen_ref = f"screen:{target_node.screen_id}"
             if screen_ref not in affected_refs:
                 affected_refs.append(screen_ref)
+
+        if promoted_screen_id:
+            for br in self.asset_briefs:
+                if br.status in ("open", "in_progress", "ready") and (
+                    (br.topic_id and br.topic_id == topic.topic_id)
+                    or (br.screen_id and br.screen_id == promoted_screen_id and br.kind in ("exploration", "comp"))
+                ):
+                    br.status = "adopted"
+                    br.provenance.promoted_to_screen_id = promoted_screen_id
+                    br.updated_at = _now_iso()
 
         decision = DesignDecision(
             title=f"拍板：{topic.title} → {chosen.title}",
@@ -1470,6 +1574,14 @@ class ProductProject:
             node.spec_md = str(body.get("spec_md") or "")
         if "prototype_html" in body:
             node.prototype_html = str(body.get("prototype_html") or "")
+            if node.prototype_html.strip():
+                self.reconcile_brief_on_artifact(
+                    brief_id=str(body.get("brief_id") or ""),
+                    kind="prototype",
+                    screen_id=node.screen_id,
+                    promoted_to_screen_id=node.screen_id,
+                    target_status="ready",
+                )
         if "status" in body:
             node.status = str(body.get("status") or "draft").strip().lower()
         if "ux_scene_id" in body:

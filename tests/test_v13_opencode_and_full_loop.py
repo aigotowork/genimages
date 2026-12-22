@@ -468,3 +468,137 @@ def test_gallery_rest_full_loop_upload_briefs_export_and_agent(tmp_path: Path, c
         assert st == 200 and del_doc["deleted"] == bid
     finally:
         server.close()
+
+
+def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> None:
+    from genimages.agent_bridge import OpenCodeEventRelay
+
+    svc = _build_service(tmp_path)
+    svc.create_project(
+        title="Studio Anchor Test",
+        tagline="Focused design instrument",
+        project_id="anchor-test",
+        visual_group="Anchor-4K",
+        live_base_url="http://192.168.10.10:8780",
+    )
+    svc.patch_concept(
+        "anchor-test",
+        {
+            "vision": "Craft unmistakable editorial workflows without SaaS clutter.",
+            "anti_goals": ["Never build a generic KPI dashboard with 6-card grids."],
+            "personas": [
+                {
+                    "name": "Lin",
+                    "role": "Design Lead",
+                    "goals": ["Ship cohesive slices fast"],
+                    "pain_points": ["Generic AI mockups"],
+                }
+            ],
+        },
+    )
+    svc.upsert_screen(
+        "anchor-test",
+        {"screen_id": "home", "title": "Home Desk", "route": "/", "role": "anchor"},
+    )
+    svc.add_decision(
+        "anchor-test",
+        {"title": "Keep warm paper surface", "rationale_md": "Reject neon dark gradients", "affected_refs": ["screen:home"]},
+    )
+    svc.design_store.save_design_system(
+        DesignSystemSpec(
+            group="Anchor-4K",
+            aesthetic_direction="Editorial warm paper",
+            typography_pairing="Newsreader + Inter",
+            tokens=DesignTokens(colors={"bg": "#f7f3eb", "ink": "#181512"}),
+        ),
+    )
+
+    # 1. TaskPromptCompiler injects full Product North Star Anchor + review-audit rubric + live probe
+    compiler = TaskPromptCompiler()
+    compiled = compiler.compile(svc, "anchor-test", task_kind="review-audit", focus="screen:home")
+    prompt = compiled["prompt"]
+    assert "## Product North Star Anchor" in prompt
+    assert "Never build a generic KPI dashboard" in prompt
+    assert "Lin (Design Lead)" in prompt
+    assert "Keep warm paper surface" in prompt
+    assert "Editorial warm paper" in prompt
+    assert "## Stage Quality Rubric" in prompt
+    assert "ux.py probe http://192.168.10.10:8780 --live --stress" in prompt
+
+    # 2. Artifact-driven AssetBrief lifecycle (prototype + component + run rollback)
+    _, proto_brief = svc.create_brief(
+        "anchor-test",
+        {"kind": "prototype", "title": "Home Prototype", "screen_id": "home", "status": "in_progress"},
+    )
+    svc.patch_screen(
+        "anchor-test",
+        "home",
+        {"prototype_html": "<html><body><button>Play</button></body></html>", "brief_id": proto_brief.brief_id},
+    )
+    reloaded = svc.get_project("anchor-test")
+    b_proto = reloaded.get_brief(proto_brief.brief_id)
+    assert b_proto is not None
+    assert b_proto.status == "ready"
+    assert b_proto.provenance.promoted_to_screen_id == "home"
+
+    _, comp_brief = svc.create_brief(
+        "anchor-test",
+        {"kind": "component", "title": "Wax Seal Button", "status": "in_progress"},
+    )
+    svc.upsert_component(
+        "anchor-test",
+        {
+            "component_id": "wax-seal",
+            "name": "Wax Seal",
+            "preview_html": "<div>seal</div>",
+            "brief_id": comp_brief.brief_id,
+        },
+    )
+    b_comp = svc.get_project("anchor-test").get_brief(comp_brief.brief_id)
+    assert b_comp is not None and b_comp.status == "ready"
+
+    # 3. OpenCodeEventRelay transitions run & reconciles brief on upstream session.idle / session.error
+    _, fail_brief = svc.create_brief(
+        "anchor-test",
+        {"kind": "exploration", "title": "Hero 4K", "screen_id": "home", "status": "in_progress"},
+    )
+    rstore = AgentRunStore(tmp_path)
+    rec = rstore.upsert_run(
+        AgentRunRecord(
+            product_id="anchor-test",
+            task_kind="explore-visuals",
+            agent="visual-director",
+            brief_id=fail_brief.brief_id,
+            opencode_session_id="ses_err_1",
+            status="running",
+            expected_rev=svc.get_project("anchor-test").rev,
+        )
+    )
+
+    def _on_terminal(updated_rec: AgentRunRecord) -> None:
+        svc.reconcile_brief_for_agent_run(
+            updated_rec.product_id,
+            updated_rec.brief_id,
+            run_id=updated_rec.run_id,
+            run_status=updated_rec.status,
+            expected_rev=updated_rec.expected_rev,
+        )
+
+    relay = OpenCodeEventRelay(
+        OpenCodeClient(base_url="", password=""),
+        rstore,
+        on_run_terminal=_on_terminal,
+        auto_start=False,
+    )
+    sub = relay.subscribe(product_id="anchor-test")
+    relay.handle_upstream_event({"type": "session.error", "data": {"sessionID": "ses_err_1"}})
+
+    updated_rec = rstore.get_run(rec.run_id)
+    assert updated_rec is not None and updated_rec.status == "failed"
+    # Failed run automatically rolls in_progress brief back to open
+    b_fail = svc.get_project("anchor-test").get_brief(fail_brief.brief_id)
+    assert b_fail is not None and b_fail.status == "open"
+    evt1 = sub.queue.get_nowait()
+    evt2 = sub.queue.get_nowait()
+    assert {evt1["type"], evt2["type"]} == {"agent.run.completed", "product.updated"}
+    relay.unsubscribe(sub)

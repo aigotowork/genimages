@@ -1,6 +1,7 @@
 import {
   useAgentRunDetailQuery,
   useAgentRunsQuery,
+  useAgentSseConnected,
   useAgentStatusQuery,
   useDispatchAgentMutation,
   useInterruptAgentRunMutation,
@@ -202,6 +203,7 @@ export function AgentDispatchDrawer({
   const agentsQuery = useOpenCodeAgentsQuery();
   const runsQuery = useAgentRunsQuery(productId, screenId);
   const runDetailQuery = useAgentRunDetailQuery(expandedRunId);
+  const sseConnected = useAgentSseConnected();
   const dispatchMutation = useDispatchAgentMutation();
   const replyMutation = useReplyAgentRunMutation();
   const interruptMutation = useInterruptAgentRunMutation();
@@ -303,7 +305,7 @@ export function AgentDispatchDrawer({
                     {statusQuery.isLoading
                       ? '检测 OpenCode 服务…'
                       : isConnected
-                        ? `OpenCode 已连接${status?.version ? ` · v${status.version}` : ''}`
+                        ? `OpenCode 已连接${status?.version ? ` · v${status.version}` : ''}${sseConnected ? ' · SSE 实时' : ''}`
                         : 'OpenCode 未连接'}
                   </span>
                   {productTitle && (

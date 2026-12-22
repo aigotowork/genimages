@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from ..agent_bridge import AgentRunStore, OpenCodeClient
+from ..agent_bridge import AgentRunStore, OpenCodeClient, OpenCodeEventRelay
 from ..catalog import StyleCatalogStore
 from ..client import ImageAPIClient
 from ..config import AppConfig, detect_lan_ip, get_config_schema, load_config, update_config
@@ -118,6 +118,12 @@ class GalleryServer:
         self.pipeline = GenerationPipeline(self.client, self.store)
         self.opencode_client = OpenCodeClient()
         self.agent_run_store = AgentRunStore(self.store.root_dir)
+        self.agent_event_relay = OpenCodeEventRelay(
+            self.opencode_client,
+            self.agent_run_store,
+            directory=str(Path.cwd()),
+            on_run_terminal=self._on_agent_run_terminal,
+        )
         self.host = host
         self.port = port
         self.lan_ip = lan_ip.strip() or self.config.gallery.lan_ip.strip() or detect_lan_ip()
@@ -470,6 +476,7 @@ class GalleryServer:
                                     "agent": [
                                         "GET /api/agent/status",
                                         "GET /api/agent/agents",
+                                        "GET /api/agent/events?product_id=<pid>&run_id=<rid> (SSE)",
                                         "GET /api/agent/runs",
                                         "GET /api/agent/runs/<run_id>",
                                         "POST /api/agent/dispatch",
@@ -681,7 +688,22 @@ class GalleryServer:
         finally:
             self.httpd.server_close()
 
+    def _on_agent_run_terminal(self, record: Any) -> None:
+        if getattr(record, "product_id", "") and getattr(record, "brief_id", ""):
+            try:
+                self.product_service.reconcile_brief_for_agent_run(
+                    record.product_id,
+                    record.brief_id,
+                    run_id=record.run_id,
+                    run_status=record.status,
+                    expected_rev=record.expected_rev,
+                )
+            except Exception:
+                pass
+
     def close(self) -> None:
+        if hasattr(self, "agent_event_relay") and self.agent_event_relay is not None:
+            self.agent_event_relay.close()
         self.task_manager.shutdown()
         self.httpd.shutdown()
         self.httpd.server_close()

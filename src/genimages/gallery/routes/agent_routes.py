@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from http import HTTPStatus
+import json
 from pathlib import Path
+import queue
 from typing import Any
 from urllib.parse import unquote
 
@@ -168,6 +170,50 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
             handler._send_json({"connected": False, "total": 0, "agents": [], "error": str(exc)})
         return True
 
+    if path == "/api/agent/events":
+        relay = getattr(ctx, "agent_event_relay", None)
+        product_id = (query.get("product_id", [""])[0] or "").strip()
+        run_id = (query.get("run_id", [""])[0] or "").strip()
+        handler.send_response(HTTPStatus.OK)
+        handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        handler.send_header("Cache-Control", "no-cache, no-transform")
+        handler.send_header("Connection", "keep-alive")
+        handler.send_header("X-Accel-Buffering", "no")
+        handler.end_headers()
+        init_payload = json.dumps(
+            {
+                "type": "studio.connected",
+                "upstream_connected": bool(relay.upstream_connected) if relay is not None else False,
+                "product_id": product_id,
+                "run_id": run_id,
+            },
+            ensure_ascii=False,
+        )
+        handler.wfile.write(f"event: studio.connected\ndata: {init_payload}\n\n".encode("utf-8"))
+        handler.wfile.flush()
+        if relay is None:
+            return True
+        sub = relay.subscribe(product_id=product_id, run_id=run_id)
+        try:
+            while True:
+                try:
+                    evt = sub.queue.get(timeout=20.0)
+                except queue.Empty:
+                    handler.wfile.write(b": heartbeat\n\n")
+                    handler.wfile.flush()
+                    continue
+                if evt.get("type") == "relay.closed":
+                    break
+                etype = str(evt.get("type") or "message")
+                body = json.dumps(evt, ensure_ascii=False)
+                handler.wfile.write(f"event: {etype}\ndata: {body}\n\n".encode("utf-8"))
+                handler.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            handler.close_connection = True
+        finally:
+            relay.unsubscribe(sub)
+        return True
+
     if path == "/api/agent/runs":
         product_id = (query.get("product_id", [""])[0] or "").strip()
         screen_id = (query.get("screen_id", [""])[0] or "").strip()
@@ -211,11 +257,37 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                 latest_reply = assistant_texts[-1] if assistant_texts else ""
                 new_status = _derive_run_status(record.status, session_data, messages)
                 if latest_reply != record.latest_reply or new_status != record.status:
+                    prev_status = record.status
                     record = rstore.update_run(
                         record.run_id,
                         latest_reply=latest_reply,
                         status=new_status,
                     )
+                    if new_status in ("completed", "failed", "interrupted") and prev_status != new_status:
+                        if record.product_id and record.brief_id:
+                            try:
+                                _svc(ctx).reconcile_brief_for_agent_run(
+                                    record.product_id,
+                                    record.brief_id,
+                                    run_id=record.run_id,
+                                    run_status=new_status,
+                                    expected_rev=record.expected_rev,
+                                )
+                            except Exception:
+                                pass
+                        relay = getattr(ctx, "agent_event_relay", None)
+                        if relay is not None:
+                            relay.notify_run_event("agent.run.completed", record)
+                            if record.product_id:
+                                relay.publish(
+                                    "product.updated",
+                                    {
+                                        "product_id": record.product_id,
+                                        "run_id": record.run_id,
+                                        "brief_id": record.brief_id,
+                                        "reason": f"agent_{new_status}",
+                                    },
+                                )
                 live_synced = True
             except OpenCodeError as exc:
                 sync_error = str(exc)
@@ -282,6 +354,9 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             expected_rev=compiled["expected_rev"],
         )
         saved_run = _run_store(ctx).upsert_run(record)
+        relay = getattr(ctx, "agent_event_relay", None)
+        if relay is not None:
+            relay.notify_run_event("agent.run.started", saved_run)
 
         if compiled["brief_id"]:
             try:
@@ -335,6 +410,30 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         directory = _default_directory(ctx, record.directory)
         _client(ctx).interrupt_session(record.opencode_session_id, directory)
         updated = rstore.update_run(run_id, status="interrupted")
+        if updated.product_id and updated.brief_id:
+            try:
+                _svc(ctx).reconcile_brief_for_agent_run(
+                    updated.product_id,
+                    updated.brief_id,
+                    run_id=updated.run_id,
+                    run_status="interrupted",
+                    expected_rev=updated.expected_rev,
+                )
+            except Exception:
+                pass
+        relay = getattr(ctx, "agent_event_relay", None)
+        if relay is not None:
+            relay.notify_run_event("agent.run.completed", updated)
+            if updated.product_id:
+                relay.publish(
+                    "product.updated",
+                    {
+                        "product_id": updated.product_id,
+                        "run_id": updated.run_id,
+                        "brief_id": updated.brief_id,
+                        "reason": "agent_interrupted",
+                    },
+                )
         handler._send_json(updated.to_dict())
         return True
 

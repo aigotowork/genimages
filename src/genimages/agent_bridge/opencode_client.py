@@ -302,3 +302,43 @@ class OpenCodeClient:
             raise ValueError("session_id 不能为空")
         data, _ = self._request("POST", f"/api/session/{sid}/interrupt", directory=directory, body={})
         return data if isinstance(data, dict) else {"result": data}
+
+    def iter_events(
+        self,
+        directory: str = "",
+        *, 
+        stop_event: Any | None = None,
+        read_timeout: float = 35.0,
+    ):
+        """Yield parsed JSON payloads from OpenCode V2 `GET /api/event` SSE stream."""
+        base = self.resolve_url()
+        if not base:
+            return
+        headers = self._build_headers(directory, has_body=False)
+        headers["Accept"] = "text/event-stream"
+        req = urllib.request.Request(f"{base}/api/event", headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=read_timeout) as resp:
+            data_lines: list[str] = []
+            while True:
+                if stop_event is not None and stop_event.is_set():
+                    break
+                raw_line = resp.readline()
+                if not raw_line:
+                    break
+                line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                if not line:
+                    if data_lines:
+                        joined = "\n".join(data_lines).strip()
+                        data_lines.clear()
+                        if joined:
+                            try:
+                                parsed = json.loads(joined)
+                                if isinstance(parsed, dict):
+                                    yield parsed
+                            except json.JSONDecodeError:
+                                pass
+                    continue
+                if line.startswith(":"):
+                    continue
+                if line.startswith("data:"):
+                    data_lines.append(line[5:].lstrip())

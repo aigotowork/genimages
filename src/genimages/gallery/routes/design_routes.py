@@ -126,6 +126,22 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             )
         except KeyError as exc:
             raise FileNotFoundError(str(exc)) from exc
+        linked_pid = design_store.find_linked_product_id(group_name)
+        if linked_pid and hasattr(ctx, "product_service"):
+            try:
+                ctx.product_service._mutate(
+                    linked_pid,
+                    lambda p: p.reconcile_brief_on_artifact(
+                        brief_id=str(body.get("brief_id") or ""),
+                        screen_id=screen_id,
+                        gen_run_id=rev.run_id,
+                        artifact_id=rev.artifact_id,
+                        promoted_to_screen_id=screen_id,
+                        target_status="adopted",
+                    ),
+                )
+            except Exception:
+                pass
         workspace = build_product_workspace(
             bundle, ctx.store, reference_store=getattr(ctx, "reference_store", None)
         )

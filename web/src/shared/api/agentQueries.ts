@@ -13,6 +13,129 @@ import { apiFetch } from '@/shared/api/client';
 import type { ExternalReference } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+
+let globalSseConnected = false;
+const sseListeners = new Set<(connected: boolean) => void>();
+
+function setGlobalSseConnected(next: boolean) {
+  if (globalSseConnected === next) return;
+  globalSseConnected = next;
+  for (const fn of sseListeners) fn(next);
+}
+
+export function useAgentSseConnected(): boolean {
+  const [connected, setConnected] = useState(globalSseConnected);
+  useEffect(() => {
+    setConnected(globalSseConnected);
+    sseListeners.add(setConnected);
+    return () => {
+      sseListeners.delete(setConnected);
+    };
+  }, []);
+  return connected;
+}
+
+/**
+ * Subscribe to Studio's SSE event relay (`/api/agent/events`) backed by OpenCode V2 `/api/event`.
+ * Eliminates short polling and refreshes product canvas / briefs / runs automatically on completion.
+ */
+export function useAgentEventStream(productId?: string) {
+  const qc = useQueryClient();
+  const showToast = useToastStore((s) => s.showToast);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+    const qs = productId ? `?product_id=${encodeURIComponent(productId)}` : '';
+    const es = new EventSource(`/api/agent/events${qs}`);
+    let updateTimer: number | null = null;
+    const pendingRunIds = new Set<string>();
+
+    const flushUpdates = () => {
+      updateTimer = null;
+      void qc.invalidateQueries({ queryKey: ['agent', 'runs'] });
+      for (const rid of pendingRunIds) {
+        void qc.invalidateQueries({ queryKey: agentQueryKeys.runDetail(rid) });
+      }
+      pendingRunIds.clear();
+    };
+
+    const scheduleRunRefresh = (runId?: string) => {
+      if (runId) pendingRunIds.add(runId);
+      if (updateTimer !== null) return;
+      updateTimer = window.setTimeout(flushUpdates, 1_200);
+    };
+
+    const invalidateProductScope = (pid?: string) => {
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      void qc.invalidateQueries({ queryKey: ['design'] });
+      void qc.invalidateQueries({ queryKey: ['overview'] });
+      if (pid) {
+        void qc.invalidateQueries({ queryKey: ['products', pid] });
+        void qc.invalidateQueries({ queryKey: ['products', pid, 'verify'] });
+        void qc.invalidateQueries({ queryKey: agentQueryKeys.productBriefs(pid) });
+      }
+    };
+
+    const parseData = (ev: Event): Record<string, unknown> => {
+      try {
+        return JSON.parse((ev as MessageEvent).data || '{}') as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    };
+
+    es.onopen = () => setGlobalSseConnected(true);
+    es.onerror = () => setGlobalSseConnected(false);
+
+    es.addEventListener('studio.connected', () => {
+      setGlobalSseConnected(true);
+    });
+
+    es.addEventListener('agent.run.started', (ev) => {
+      const d = parseData(ev);
+      scheduleRunRefresh(typeof d.run_id === 'string' ? d.run_id : undefined);
+    });
+
+    es.addEventListener('agent.run.updated', (ev) => {
+      const d = parseData(ev);
+      scheduleRunRefresh(typeof d.run_id === 'string' ? d.run_id : undefined);
+    });
+
+    es.addEventListener('agent.run.completed', (ev) => {
+      const d = parseData(ev);
+      const rid = typeof d.run_id === 'string' ? d.run_id : '';
+      const pid = typeof d.product_id === 'string' ? d.product_id : productId;
+      const agentId = typeof d.agent_id === 'string' ? d.agent_id : 'Agent';
+      const status = typeof d.status === 'string' ? d.status : 'completed';
+      if (updateTimer !== null) {
+        window.clearTimeout(updateTimer);
+        updateTimer = null;
+        pendingRunIds.clear();
+      }
+      void qc.invalidateQueries({ queryKey: ['agent', 'runs'] });
+      if (rid) void qc.invalidateQueries({ queryKey: agentQueryKeys.runDetail(rid) });
+      invalidateProductScope(pid);
+      if (status === 'completed') {
+        showToast(`${agentId} 任务已完成，画布已同步最新产物`);
+      } else if (status === 'failed') {
+        showToast(`${agentId} 任务执行失败，请查看会话详情`);
+      }
+    });
+
+    es.addEventListener('product.updated', (ev) => {
+      const d = parseData(ev);
+      const pid = typeof d.product_id === 'string' ? d.product_id : productId;
+      invalidateProductScope(pid);
+    });
+
+    return () => {
+      if (updateTimer !== null) window.clearTimeout(updateTimer);
+      es.close();
+      setGlobalSseConnected(false);
+    };
+  }, [productId, qc, showToast]);
+}
 
 export const agentQueryKeys = {
   status: ['agent', 'status'] as const,
@@ -64,9 +187,10 @@ export function useAgentRunsQuery(productId?: string, screenId?: string) {
       return Array.isArray(res) ? res : (res.runs ?? []);
     },
     refetchInterval: (query) => {
+      if (globalSseConnected) return false;
       const rows = query.state.data;
       if (rows?.some((r) => r.status === 'running' || r.status === 'queued')) {
-        return 4_000;
+        return 20_000;
       }
       return false;
     },
@@ -84,9 +208,10 @@ export function useAgentRunDetailQuery(runId?: string | null) {
       return unwrapRun(res);
     },
     refetchInterval: (query) => {
+      if (globalSseConnected) return false;
       const status = query.state.data?.status;
       if (status === 'running' || status === 'queued') {
-        return 2_500;
+        return 20_000;
       }
       return false;
     },
