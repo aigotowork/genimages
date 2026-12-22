@@ -263,14 +263,26 @@ class TaskPromptCompiler:
                 bundle = svc.design_store.load_bundle(project.visual_group)
                 ds = bundle.design_system
                 if ds is not None:
-                    world_bits = [b for b in (ds.aesthetic_direction, ds.typography_pairing, ds.surface_material) if b]
+                    world_bits = [
+                        b
+                        for b in (
+                            ds.world_name or ds.world_id,
+                            ds.grammar.palette_material,
+                            ds.grammar.type_composition,
+                        )
+                        if b
+                    ]
                     if world_bits:
                         out.append(f"- **Locked Visual World**: {' · '.join(world_bits[:3])}")
                     tk = ds.tokens.to_dict()
                     color_preview = {k: v for k, v in (tk.get("colors") or {}).items() if v}
+                    font_preview = {k: v for k, v in (tk.get("fonts") or {}).items() if v}
                     if color_preview:
                         pairs = ", ".join(f"{k}={v}" for k, v in list(color_preview.items())[:6])
-                        out.append(f"- **Key Tokens**: {pairs}")
+                        out.append(f"- **Key Tokens (Colors)**: {pairs}")
+                    if font_preview:
+                        fpairs = ", ".join(f"{k}={v}" for k, v in list(font_preview.items())[:4])
+                        out.append(f"- **Key Tokens (Fonts)**: {fpairs}")
             except Exception:
                 pass
 

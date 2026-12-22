@@ -504,12 +504,21 @@ def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> Non
         "anchor-test",
         {"title": "Keep warm paper surface", "rationale_md": "Reject neon dark gradients", "affected_refs": ["screen:home"]},
     )
+    from genimages.contracts.design_system import VisualGrammar
+
     svc.design_store.save_design_system(
         DesignSystemSpec(
             group="Anchor-4K",
-            aesthetic_direction="Editorial warm paper",
-            typography_pairing="Newsreader + Inter",
-            tokens=DesignTokens(colors={"bg": "#f7f3eb", "ink": "#181512"}),
+            world_id="editorial-warm-paper",
+            world_name="Editorial warm paper",
+            grammar=VisualGrammar(
+                palette_material="Warm rag paper with charcoal ink",
+                type_composition="Newsreader display + Inter UI",
+            ),
+            tokens=DesignTokens(
+                colors={"bg": "#f7f3eb", "ink": "#181512"},
+                fonts={"display": "Newsreader", "sans": "Inter"},
+            ),
         ),
     )
 
