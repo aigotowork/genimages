@@ -1,3 +1,10 @@
+import { useAgentUiStore } from '@/features/agent-hub/agentStore';
+import {
+  useCreateProductBriefMutation,
+  usePatchProductBriefMutation,
+  useProductBriefsQuery,
+} from '@/shared/api/agentQueries';
+import type { AgentTaskKind, AssetBriefKind } from '@/shared/api/agentTypes';
 import { usePatchProductConceptMutation } from '@/shared/api/queries';
 import type {
   ExplorationTopic,
@@ -12,8 +19,10 @@ import { SmartImage } from '@/shared/ui/SmartImage';
 import { safeImageUrl } from '@/shared/utils/safeHref';
 import {
   ArrowRight,
+  Bot,
   Box,
   Check,
+  ClipboardList,
   Code2,
   ExternalLink,
   Layers,
@@ -88,6 +97,14 @@ export function SliceDeskCanvas({
   onOpenFullStudio,
 }: SliceDeskCanvasProps) {
   const [showRegions, setShowRegions] = useState(true);
+  const openAgentDrawer = useAgentUiStore((s) => s.openAgentDrawer);
+  const briefsQuery = useProductBriefsQuery(project.id);
+  const createBrief = useCreateProductBriefMutation();
+  const patchBrief = usePatchProductBriefMutation();
+  const [showNewBrief, setShowNewBrief] = useState(false);
+  const [briefTitle, setBriefTitle] = useState('');
+  const [briefKind, setBriefKind] = useState<AssetBriefKind>('comp');
+  const [briefPrompt, setBriefPrompt] = useState('');
   const [hoveredRegion, setHoveredRegion] = useState<{ screenId: string; regionId: string } | null>(null);
   const [slotIndex, setSlotIndex] = useState(0);
   const [protoViewport, setProtoViewport] = useState<'mobile' | 'desktop'>('mobile');
@@ -373,16 +390,16 @@ export function SliceDeskCanvas({
 
             {/* COL 2 · 4K 视觉基准 (Visual Comp) */}
             <section aria-label="4K 视觉基准" className="flex min-w-0 flex-col">
-              <div className="mb-2 flex min-h-7 items-center justify-between gap-2 px-0.5">
+              <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-[10px] font-semibold text-[var(--accent)]">02</span>
                   <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--text-2)] uppercase">
                     4K 视觉基准 COMP
                   </span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {slots.length > 1 && (
-                    <div className="flex items-center rounded-md border border-[var(--border)] bg-[var(--panel)] p-0.5">
+                    <div className="flex flex-wrap items-center rounded-md border border-[var(--border)] bg-[var(--panel)] p-0.5">
                       {slots.map((s, i) => (
                         <button
                           key={s.cell_key}
@@ -511,14 +528,32 @@ export function SliceDeskCanvas({
                         前往视觉工作台采纳或上传本页的 4K 视觉定稿
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onOpenFullStudio(node.screen_id, 'comp')}
-                      className="mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      打开工作台采纳或上传 4K 稿
-                    </button>
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openAgentDrawer({
+                            productId: project.id,
+                            productTitle: project.title,
+                            screenId: node.screen_id,
+                            screenTitle: node.title,
+                            taskKind: 'explore-visuals',
+                          })
+                        }
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        派发 visual-director 出图
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenFullStudio(node.screen_id, 'comp')}
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        采纳或上传 4K 稿
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -711,11 +746,27 @@ export function SliceDeskCanvas({
                     <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
                       <button
                         type="button"
-                        onClick={() => onSelect({ kind: 'prototype', screenId: node.screen_id })}
+                        onClick={() =>
+                          openAgentDrawer({
+                            productId: project.id,
+                            productTitle: project.title,
+                            screenId: node.screen_id,
+                            screenTitle: node.title,
+                            taskKind: 'craft-prototype',
+                          })
+                        }
                         className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
                       >
+                        <Bot className="h-3.5 w-3.5" />
+                        派发 prototype-crafter 生成
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSelect({ kind: 'prototype', screenId: node.screen_id })}
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                      >
                         <Code2 className="h-3.5 w-3.5" />
-                        编写可交互活原型
+                        手工编写 HTML
                       </button>
                       {hasLiveUrl && (
                         <button
@@ -947,6 +998,203 @@ export function SliceDeskCanvas({
               </section>
             )}
           </div>
+
+          {/* 06 · 素材与原型需求单 (Asset Briefs & Provenance) */}
+          <section
+            aria-label="素材与原型需求单"
+            className="flex flex-col gap-2.5 border-t border-dashed border-[var(--border)] pt-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[10px] font-semibold text-[var(--tone-amber-text)]">06</span>
+                <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--text-2)] uppercase">
+                  素材与原型需求单 ASSET BRIEFS (
+                  {
+                    (briefsQuery.data ?? []).filter((b) => !b.screen_id || b.screen_id === node.screen_id)
+                      .length
+                  }
+                  )
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewBrief((v) => !v)}
+                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 font-mono text-[10px] text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <Plus className="h-2.5 w-2.5" />
+                新建需求单
+              </button>
+            </div>
+
+            {showNewBrief && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!briefTitle.trim()) return;
+                  try {
+                    await createBrief.mutateAsync({
+                      productId: project.id,
+                      payload: {
+                        title: briefTitle.trim(),
+                        kind: briefKind,
+                        screen_id: node.screen_id,
+                        prompt: briefPrompt.trim(),
+                        source_refs: sliceMoodboard.map((m) => m.resource_id).filter(Boolean),
+                      },
+                    });
+                    setBriefTitle('');
+                    setBriefPrompt('');
+                    setShowNewBrief(false);
+                    showToast('已创建需求单');
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : '创建需求单失败');
+                  }
+                }}
+                className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--panel)] p-3 sm:grid-cols-[1fr_140px_auto]"
+              >
+                <input
+                  required
+                  aria-label="需求单标题"
+                  value={briefTitle}
+                  onChange={(e) => setBriefTitle(e.target.value)}
+                  placeholder={`例如：为「${node.title}」生成 4K 移动端基准稿`}
+                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+                <select
+                  aria-label="需求类型"
+                  value={briefKind}
+                  onChange={(e) => setBriefKind(e.target.value as AssetBriefKind)}
+                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+                >
+                  <option value="comp">4K 页面基准</option>
+                  <option value="exploration">风格发散</option>
+                  <option value="texture">无缝纹理</option>
+                  <option value="icons">透明图标集</option>
+                  <option value="prototype">活原型 HTML</option>
+                  <option value="component">活体组件</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={createBrief.isPending}
+                  className="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg bg-[var(--accent)] px-3 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+                >
+                  保存需求单
+                </button>
+                <input
+                  aria-label="需求补充说明"
+                  value={briefPrompt}
+                  onChange={(e) => setBriefPrompt(e.target.value)}
+                  placeholder="补充说明：参考哪些切片、目标气质、必含元素或边界态…"
+                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)] sm:col-span-3"
+                />
+              </form>
+            )}
+
+            {(() => {
+              const sliceBriefs = (briefsQuery.data ?? []).filter(
+                (b) => !b.screen_id || b.screen_id === node.screen_id,
+              );
+              const kindToTask = (k: AssetBriefKind): AgentTaskKind => {
+                if (k === 'prototype') return 'craft-prototype';
+                if (k === 'component') return 'craft-component';
+                if (k === 'texture' || k === 'icons') return 'generate-assets';
+                return 'explore-visuals';
+              };
+              if (sliceBriefs.length === 0) {
+                return (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border)] bg-[var(--panel)]/45 px-4 py-3 text-[11.5px] text-[var(--muted)]">
+                    <span className="inline-flex items-center gap-2">
+                      <ClipboardList className="h-3.5 w-3.5 opacity-75" />
+                      暂无挂接本切片的需求单。可新建需求单或直接派发 OpenCode Agent 补齐视觉与原型。
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openAgentDrawer({
+                          productId: project.id,
+                          productTitle: project.title,
+                          screenId: node.screen_id,
+                          screenTitle: node.title,
+                          taskKind: 'design-slice',
+                        })
+                      }
+                      className="inline-flex min-h-7 flex-none cursor-pointer items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[10.5px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white"
+                    >
+                      <Bot className="h-3 w-3" />
+                      派发 Agent
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                  {sliceBriefs.map((brief) => (
+                    <div
+                      key={brief.brief_id}
+                      className="flex flex-col justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[var(--text-2)] uppercase">
+                            {brief.kind}
+                          </span>
+                          <span className="font-mono text-[9.5px] text-[var(--muted)] uppercase">
+                            {brief.status}
+                          </span>
+                        </div>
+                        <div className="text-[12.5px] font-semibold text-[var(--text)]">{brief.title}</div>
+                        {brief.prompt && (
+                          <p className="m-0 line-clamp-2 text-[11px] text-[var(--muted)]">{brief.prompt}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                        <span className="truncate font-mono text-[9.5px] text-[var(--muted)]">
+                          {brief.provenance?.agent_run_id
+                            ? `Agent ${brief.provenance.agent_run_id.slice(0, 8)}`
+                            : `${brief.source_refs.length} 灵感来源`}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {brief.status !== 'adopted' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void patchBrief.mutateAsync({
+                                  productId: project.id,
+                                  briefId: brief.brief_id,
+                                  payload: { status: 'adopted' },
+                                })
+                              }
+                              className="min-h-7 cursor-pointer rounded-md border border-[var(--border)] px-2 font-mono text-[10px] text-[var(--text-2)] hover:border-[var(--success)] hover:text-[var(--success)]"
+                            >
+                              采纳
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openAgentDrawer({
+                                productId: project.id,
+                                productTitle: project.title,
+                                screenId: node.screen_id,
+                                screenTitle: node.title,
+                                taskKind: kindToTask(brief.kind),
+                                briefId: brief.brief_id,
+                                note: brief.prompt || brief.title,
+                              })
+                            }
+                            className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 font-mono text-[10px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white"
+                          >
+                            <Bot className="h-3 w-3" />
+                            派发
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </section>
         </div>
       </div>
 

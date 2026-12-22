@@ -7,6 +7,7 @@ import copy
 from typing import Any
 
 from ..catalog import StyleCatalogStore
+from ..contracts.asset_brief import AssetBrief
 from ..contracts.collab import ActorRef, AgentProposal, CollabThread, DesignDecision
 from ..contracts.design_graph import ChangeSetOp, TypedRef, derive_design_links
 from ..contracts.domain_model import (
@@ -430,6 +431,57 @@ class ProductService:
         saved, _ = self._mutate(
             project_id,
             lambda p: p.delete_component(component_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    # ---- Asset Briefs (T-92 · ADR-025) ----
+
+    def list_briefs(self, project_id: str) -> list[AssetBrief]:
+        proj = self.get_project(project_id)
+        return list(proj.asset_briefs)
+
+    def create_brief(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, AssetBrief]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.upsert_brief(data, expected_rev=None),
+            expected_rev=exp,
+        )
+
+    def patch_brief(
+        self,
+        project_id: str,
+        brief_id: str,
+        data: dict[str, Any],
+        *,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, AssetBrief]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> AssetBrief:
+            if p.get_brief(brief_id) is None:
+                raise FileNotFoundError(f"产品 {p.id} 中未找到简报：{brief_id}")
+            return p.upsert_brief(data, brief_id=brief_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def delete_brief(
+        self,
+        project_id: str,
+        brief_id: str,
+        *,
+        expected_rev: int | None = None,
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_brief(brief_id, expected_rev=None),
             expected_rev=expected_rev,
         )
         return saved

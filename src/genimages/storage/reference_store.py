@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
@@ -17,6 +18,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -139,6 +141,14 @@ def capture_reference_snapshot(
             with contextlib.suppress(OSError):
                 tmp_path.unlink()
     return ""
+
+
+MAX_UPLOAD_IMAGE_BYTES = 15 * 1024 * 1024
+_PILLOW_FORMAT_TO_EXT: dict[str, str] = {
+    "PNG": ".png",
+    "JPEG": ".jpg",
+    "WEBP": ".webp",
+}
 
 
 class ReferenceStore:
@@ -393,6 +403,61 @@ class ReferenceStore:
         if new_ref is not None:
             result["new_reference"] = new_ref.to_dict()
         return result
+
+    def upload_reference_image(
+        self,
+        raw_bytes: bytes,
+        filename: str,
+        *,
+        title: str = "",
+        group: str = "",
+        pattern_type: str = "visual",
+        notes: str = "",
+    ) -> ExternalReference:
+        """Validate PNG/JPEG/WebP bytes (<=15MB), save under `_references/assets/`, and persist ExternalReference."""
+        if not raw_bytes:
+            raise ValueError("上传图片内容不能为空")
+        if len(raw_bytes) > MAX_UPLOAD_IMAGE_BYTES:
+            raise ValueError(f"上传图片超出 15MB 限制（当前 {len(raw_bytes)} 字节）")
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                img.verify()
+            with Image.open(io.BytesIO(raw_bytes)) as img2:
+                fmt = str(img2.format or "").upper()
+        except Exception as exc:
+            raise ValueError(f"无效的图片文件（仅支持 PNG/JPEG/WebP）：{exc}") from exc
+        ext = _PILLOW_FORMAT_TO_EXT.get(fmt)
+        if not ext:
+            raise ValueError(f"不支持的图片格式：{fmt or 'unknown'}（仅支持 PNG/JPEG/WebP）")
+
+        ref_id = f"ref-{uuid.uuid4().hex[:8]}"
+        safe_id = _sanitize_ref_id(ref_id)
+        stored_name = f"{safe_id}{ext}"
+        self.ensure_dirs()
+        dest_path = self.assets_dir / stored_name
+        tmp_path = self.assets_dir / f".tmp-{safe_id}-{os.getpid()}{ext}"
+        try:
+            tmp_path.write_bytes(raw_bytes)
+            os.replace(tmp_path, dest_path)
+        finally:
+            if tmp_path.exists():
+                with contextlib.suppress(OSError):
+                    tmp_path.unlink()
+
+        clean_title = str(title or "").strip() or Path(str(filename or stored_name)).stem or stored_name
+        groups = [group.strip()] if str(group or "").strip() else []
+        ref = ExternalReference(
+            ref_id=ref_id,
+            kind="image",
+            pattern_type=str(pattern_type or "visual").strip().lower() or "visual",
+            title=clean_title,
+            url="",
+            image_url=f"{REFERENCE_ASSET_URL_PREFIX}{stored_name}",
+            notes=str(notes or "").strip(),
+            tags=["upload"],
+            product_groups=groups,
+        )
+        return self.upsert_reference(ref)
 
     def capture_reference_snapshot(self, ref_id: str, url: str, *, timeout: int = 12) -> str:
         """Capture a screenshot for `ref_id` into this store's `_references/assets/` directory."""

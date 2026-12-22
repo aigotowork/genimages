@@ -1,3 +1,4 @@
+import { useAgentUiStore } from '@/features/agent-hub/agentStore';
 import { CollabInboxDrawer } from '@/features/product-workbench/CollabInboxDrawer';
 import { CreateProductModal } from '@/features/product-workbench/CreateProductModal';
 import { FlowCanvasStage } from '@/features/product-workbench/FlowCanvasStage';
@@ -12,6 +13,7 @@ import { SliceDeskCanvas } from '@/features/product-workbench/SliceDeskCanvas';
 import { SliceInspectorRail } from '@/features/product-workbench/SliceInspectorRail';
 import { SliceNavigator } from '@/features/product-workbench/SliceNavigator';
 import type { SelectedDeskObject, StudioMode } from '@/features/product-workbench/sliceTypes';
+import { getBuildPackDownloadUrl } from '@/shared/api/agentQueries';
 import { copyToClipboard } from '@/shared/api/client';
 import {
   useCreateProductIterationMutation,
@@ -33,8 +35,10 @@ import {
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
 import {
+  Bot,
   Check,
   ChevronDown,
+  Download,
   Inbox,
   Layers,
   Link2,
@@ -67,6 +71,7 @@ export function ProductWorkbenchShell({
   onActiveProductChange,
 }: ProductWorkbenchShellProps) {
   const showToast = useToastStore((s) => s.showToast);
+  const openAgentDrawer = useAgentUiStore((s) => s.openAgentDrawer);
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -701,6 +706,41 @@ export function ProductWorkbenchShell({
 
         {/* Right: Compact Lint Score + Collab Inbox + Refresh */}
         <div className="flex flex-none items-center gap-1">
+          {project && (
+            <Button
+              variant="ghost"
+              aria-label="派发 OpenCode 专用 Agent"
+              title="派发 OpenCode 专用 Agent"
+              onClick={() => {
+                const activeNode =
+                  mode.kind === 'slice'
+                    ? project.flow.nodes.find((n) => n.screen_id === mode.screenId)
+                    : undefined;
+                openAgentDrawer({
+                  productId: project.id,
+                  productTitle: project.title,
+                  screenId: activeNode?.screen_id,
+                  screenTitle: activeNode?.title,
+                  taskKind: activeNode ? 'design-slice' : 'shape-product',
+                });
+              }}
+              className="h-7.5 min-h-7 gap-1 px-2 text-xs text-[var(--accent)]"
+            >
+              <Bot className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Agent</span>
+            </Button>
+          )}
+          {project && (
+            <a
+              href={getBuildPackDownloadUrl(project.id, mode.kind === 'slice' ? mode.screenId : undefined)}
+              download
+              aria-label="导出切片工程交付包 (.zip)"
+              title="导出 Slice Build Pack (.zip)"
+              className="inline-flex h-7.5 w-7.5 min-h-7 min-w-7 items-center justify-center rounded-lg text-[var(--text-2)] transition-colors hover:bg-[var(--panel-2)] hover:text-[var(--text)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </a>
+          )}
           {project && (
             <Button
               variant="ghost"

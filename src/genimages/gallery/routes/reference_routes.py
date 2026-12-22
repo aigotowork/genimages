@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import unquote
@@ -40,6 +42,51 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
 
 
 def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool:
+    if path == "/api/references/upload":
+        raw_b64 = str(body.get("image_base64") or "").strip()
+        if not raw_b64:
+            raise ValueError("缺少 image_base64 字段")
+        if "," in raw_b64 and raw_b64.lower().startswith("data:"):
+            raw_b64 = raw_b64.split(",", 1)[1].strip()
+        try:
+            raw_bytes = base64.b64decode(raw_b64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError(f"无效的 base64 图片编码：{exc}") from exc
+        saved = ctx.reference_store.upload_reference_image(
+            raw_bytes,
+            str(body.get("filename") or "upload.png"),
+            title=str(body.get("title") or ""),
+            group=str(body.get("group") or ""),
+            pattern_type=str(body.get("pattern_type") or "visual"),
+            notes=str(body.get("notes") or ""),
+        )
+        payload = saved.to_dict()
+        pin_to_product_id = str(body.get("pin_to_product_id") or "").strip()
+        pin_to_screen_id = str(body.get("pin_to_screen_id") or "").strip()
+        if pin_to_product_id:
+            svc = getattr(ctx, "product_service", None) or ProductService(
+                ctx.product_store,
+                ctx.store,
+                ctx.design_store,
+                ctx.reference_store,
+                ctx.catalog_store,
+            )
+            pin_tags = [f"screen:{pin_to_screen_id}"] if pin_to_screen_id else []
+            svc.pin_moodboard_item(
+                pin_to_product_id,
+                provider="references",
+                resource_id=saved.ref_id,
+                title=saved.title,
+                image_url=saved.image_url,
+                url=saved.url,
+                note=saved.notes,
+                tags=pin_tags,
+            )
+            payload["pinned_product_id"] = pin_to_product_id
+            payload["pinned_screen_id"] = pin_to_screen_id
+        handler._send_json(payload, HTTPStatus.CREATED)
+        return True
+
     if path == "/api/references":
         auto_capture = bool(body.get("auto_capture"))
         ref = ExternalReference.from_dict(body)

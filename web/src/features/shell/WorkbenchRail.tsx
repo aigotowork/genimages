@@ -1,3 +1,5 @@
+import { useAgentUiStore } from '@/features/agent-hub/agentStore';
+import { useAgentStatusQuery } from '@/shared/api/agentQueries';
 import {
   buildLibraryPath,
   buildProductPath,
@@ -6,7 +8,19 @@ import {
 } from '@/shared/routing/routes';
 import { type ThemeMode, usePrefsStore } from '@/shared/store/prefsStore';
 import { type WorkbenchId, useUiStore } from '@/shared/store/uiStore';
-import { Bookmark, Frame, Layers, Monitor, Moon, Palette, Settings, ShieldCheck, Sun } from 'lucide-react';
+import {
+  Bookmark,
+  Bot,
+  Frame,
+  Layers,
+  Monitor,
+  Moon,
+  Palette,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -64,6 +78,10 @@ export function WorkbenchRail({
 }: WorkbenchRailProps) {
   const workbench = useUiStore((s) => s.workbench);
   const openSettings = useUiStore((s) => s.openSettings);
+  const openAgentDrawer = useAgentUiStore((s) => s.openAgentDrawer);
+  const setCommandPaletteOpen = useAgentUiStore((s) => s.setCommandPaletteOpen);
+  const agentStatus = useAgentStatusQuery();
+  const agentConnected = Boolean(agentStatus.data?.connected);
   const theme = usePrefsStore((s) => s.theme);
   const setPref = usePrefsStore((s) => s.setPref);
 
@@ -158,6 +176,35 @@ export function WorkbenchRail({
         <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            title="全局命令面板 (⌘K)"
+            aria-label="打开全局命令面板"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] text-[var(--muted)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              openAgentDrawer({
+                productId: activeProductId || undefined,
+                productTitle: activeProductTitle || undefined,
+              })
+            }
+            title={agentConnected ? 'OpenCode 专用 Agent（已连接）' : 'OpenCode 专用 Agent'}
+            aria-label="打开 OpenCode Agent 任务台"
+            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] text-[var(--muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+          >
+            <Bot className="h-4 w-4" />
+            <span
+              aria-hidden="true"
+              className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-[var(--panel)] ${
+                agentConnected ? 'bg-[var(--success)]' : 'bg-[var(--muted)]/50'
+              }`}
+            />
+          </button>
+          <button
+            type="button"
             onClick={cycleTheme}
             title={`切换外观主题（当前：${theme}）`}
             aria-label="切换外观主题"
@@ -202,6 +249,25 @@ export function WorkbenchRail({
             );
           })}
         </div>
+        <button
+          type="button"
+          onClick={() =>
+            openAgentDrawer({
+              productId: activeProductId || undefined,
+              productTitle: activeProductTitle || undefined,
+            })
+          }
+          aria-label="打开 OpenCode Agent 任务台"
+          className="relative flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-[9px] text-[var(--muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+        >
+          <Bot className="h-4 w-4" />
+          <span
+            aria-hidden="true"
+            className={`absolute top-1 right-1 h-1.5 w-1.5 rounded-full ${
+              agentConnected ? 'bg-[var(--success)]' : 'bg-[var(--muted)]/50'
+            }`}
+          />
+        </button>
         <button
           type="button"
           onClick={() => openSettings()}

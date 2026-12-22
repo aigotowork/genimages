@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from .asset_brief import AssetBrief
 from .collab import (
     VALID_LIFECYCLE_STATUSES,
     ActorRef,
@@ -571,6 +572,7 @@ class ProductProject:
     nodes: list[ScreenNode] = field(default_factory=list)
     edges: list[FlowEdge] = field(default_factory=list)
     components: list[ComponentSpec] = field(default_factory=list)
+    asset_briefs: list[AssetBrief] = field(default_factory=list)
     threads: list[CollabThread] = field(default_factory=list)
     decisions: list[DesignDecision] = field(default_factory=list)
     proposals: list[AgentProposal] = field(default_factory=list)
@@ -609,6 +611,12 @@ class ProductProject:
             seen_ids.add(n.screen_id)
         for e in self.edges:
             e.validate()
+        seen_briefs: set[str] = set()
+        for b in self.asset_briefs:
+            b.validate()
+            if b.brief_id in seen_briefs:
+                raise ValueError(f"重复的 brief_id: {b.brief_id}")
+            seen_briefs.add(b.brief_id)
         for t in self.threads:
             t.validate()
         for d in self.decisions:
@@ -705,6 +713,58 @@ class ProductProject:
             if c.component_id.lower() == target:
                 return c
         return None
+
+    def get_brief(self, brief_id: str) -> AssetBrief | None:
+        target = str(brief_id or "").strip().lower()
+        for b in self.asset_briefs:
+            if b.brief_id.lower() == target:
+                return b
+        return None
+
+    # ---- Asset Briefs (T-92 · ADR-025) ----
+
+    def upsert_brief(
+        self,
+        data: dict[str, Any],
+        *,
+        brief_id: str = "",
+        expected_rev: int | None = None,
+    ) -> AssetBrief:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (brief_id or str(data.get("brief_id") or data.get("id") or "")).strip()
+        existing = self.get_brief(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "brief_id": existing.brief_id, "product_id": self.id}
+            merged.pop("expected_rev", None)
+            if isinstance(data.get("provenance"), dict):
+                merged["provenance"] = {**existing.provenance.to_dict(), **data["provenance"]}
+            updated = AssetBrief.from_dict(merged, lenient=False)
+            updated.created_at = existing.created_at
+            updated.updated_at = _now_iso()
+            idx = self.asset_briefs.index(existing)
+            self.asset_briefs[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            payload.pop("expected_rev", None)
+            payload["product_id"] = self.id
+            if target_id:
+                payload["brief_id"] = target_id
+            result = AssetBrief.from_dict(payload, lenient=False)
+            if self.get_brief(result.brief_id) is not None:
+                raise ValueError(f"重复的 brief_id: {result.brief_id}")
+            self.asset_briefs.insert(0, result)
+        self._bump_rev()
+        return result
+
+    def delete_brief(self, brief_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_brief(brief_id)
+        if existing is None:
+            raise FileNotFoundError(f"产品 {self.id} 中未找到简报：{brief_id}")
+        self.asset_briefs = [b for b in self.asset_briefs if b.brief_id != existing.brief_id]
+        self._bump_rev()
+        return True
 
     # ---- Components ----
 
@@ -1763,6 +1823,7 @@ class ProductProject:
                 "edges": [e.to_dict() for e in self.edges],
             },
             "components": [c.to_dict() for c in self.components],
+            "asset_briefs": [b.to_dict() for b in self.asset_briefs],
             "collab": {
                 "threads": [t.to_dict() for t in self.threads],
                 "decisions": [d.to_dict() for d in self.decisions],
@@ -1823,6 +1884,11 @@ class ProductProject:
             nodes=[ScreenNode.from_dict(n, lenient=lenient) for n in raw_nodes if isinstance(n, dict)],
             edges=[FlowEdge.from_dict(e, lenient=lenient) for e in raw_edges if isinstance(e, dict)],
             components=[ComponentSpec.from_dict(c) for c in (data.get("components") or []) if isinstance(c, dict)],
+            asset_briefs=[
+                AssetBrief.from_dict(b, lenient=lenient)
+                for b in (data.get("asset_briefs") or [])
+                if isinstance(b, dict)
+            ],
             threads=[CollabThread.from_dict(t, lenient=lenient) for t in raw_threads if isinstance(t, dict)],
             decisions=[DesignDecision.from_dict(d, lenient=lenient) for d in raw_decisions if isinstance(d, dict)],
             proposals=[AgentProposal.from_dict(p, lenient=lenient) for p in raw_proposals if isinstance(p, dict)],

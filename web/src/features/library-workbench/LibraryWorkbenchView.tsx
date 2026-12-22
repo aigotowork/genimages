@@ -1,3 +1,4 @@
+import { useUploadReferenceMutation } from '@/shared/api/agentQueries';
 import { apiFetch, copyToClipboard } from '@/shared/api/client';
 import {
   queryKeys,
@@ -47,11 +48,13 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -247,6 +250,9 @@ export function LibraryWorkbenchView({
   const [compPropsTs, setCompPropsTs] = useState('');
   const [savingCompId, setSavingCompId] = useState<string | null>(null);
   const [pinningRefId, setPinningRefId] = useState<string | null>(null);
+  const [dragOverUpload, setDragOverUpload] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadRefMutation = useUploadReferenceMutation();
 
   const { data: designBundles } = useDesignBundlesQuery();
   const { data: productsData } = useProductProjectsQuery();
@@ -424,6 +430,67 @@ export function LibraryWorkbenchView({
       setCapturingIds((prev) => ({ ...prev, [ref.ref_id]: false }));
     }
   };
+
+  const handleUploadImageFile = useCallback(
+    async (file: File) => {
+      if (!file.type.startsWith('image/')) {
+        showToast('仅支持 PNG / JPEG / WebP 图片上传');
+        return;
+      }
+      const reader = new FileReader();
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('读取图片失败'));
+        reader.readAsDataURL(file);
+      });
+      try {
+        const saved = await uploadRefMutation.mutateAsync({
+          image_base64: dataUrl,
+          filename: file.name || `paste-${Date.now()}.png`,
+          title: file.name
+            ? file.name.replace(/\.[^.]+$/, '')
+            : `剪贴板灵感 ${new Date().toLocaleTimeString()}`,
+          group: productVisualGroup || '',
+          pattern_type: patternFilter || 'visual',
+          pin_to_product_id: resolvedProductId || undefined,
+        });
+        if (saved.image_url) {
+          setCaptureBust((prev) => ({ ...prev, [saved.ref_id]: Date.now() }));
+        }
+        showToast(`已上传灵感图：${saved.title}`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '上传灵感图失败');
+      }
+    },
+    [patternFilter, productVisualGroup, resolvedProductId, showToast, uploadRefMutation],
+  );
+
+  useEffect(() => {
+    if (tab !== 'references') return;
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void handleUploadImageFile(file);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [tab, handleUploadImageFile]);
 
   const handleDelete = async (refId: string, refTitle: string) => {
     try {
@@ -917,6 +984,63 @@ export function LibraryWorkbenchView({
                   </div>
                 </form>
               )}
+
+              {/* Clipboard Paste / Drag-and-Drop Local Image Upload */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverUpload(true);
+                }}
+                onDragLeave={() => setDragOverUpload(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverUpload(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) void handleUploadImageFile(file);
+                }}
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-2.5 text-[12px] transition-colors ${
+                  dragOverUpload
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]/60 text-[var(--accent)]'
+                    : 'border-[var(--border-strong)] bg-[var(--panel)]/70 text-[var(--text-2)]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Upload className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>
+                    支持 <strong>Ctrl+V / ⌘V 直接粘贴截图</strong> 或拖拽本地 PNG / JPG / WebP
+                    到此处入库并立即框选裁切
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={uploadInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleUploadImageFile(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    disabled={uploadRefMutation.isPending}
+                    onClick={() => uploadInputRef.current?.click()}
+                    className="min-h-7.5 border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[11.5px]"
+                  >
+                    {uploadRefMutation.isPending ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        上传中…
+                      </>
+                    ) : (
+                      '选择本地图片'
+                    )}
+                  </Button>
+                </div>
+              </div>
 
               <div className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">

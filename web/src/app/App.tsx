@@ -1,3 +1,5 @@
+import { AgentDispatchDrawer } from '@/features/agent-hub/AgentDispatchDrawer';
+import { useAgentUiStore } from '@/features/agent-hub/agentStore';
 import { BoardView } from '@/features/board-view/BoardView';
 import { CanvasStudio } from '@/features/canvas-studio/CanvasStudio';
 import { CompareModal } from '@/features/compare/CompareModal';
@@ -14,6 +16,7 @@ import {
 import { RunDetailModal } from '@/features/run-detail/RunDetailModal';
 import { RunGridView } from '@/features/run-grid/RunGridView';
 import { SettingsModal } from '@/features/settings/SettingsModal';
+import { CommandPalette } from '@/features/shell/CommandPalette';
 import { WorkbenchRail } from '@/features/shell/WorkbenchRail';
 import { Sidebar } from '@/features/sidebar/Sidebar';
 import { StyleAtlasView } from '@/features/style-atlas/StyleAtlasView';
@@ -21,7 +24,12 @@ import { BatchBar } from '@/features/topbar/BatchBar';
 import { Topbar } from '@/features/topbar/Topbar';
 import { WalkthroughWorkbenchView } from '@/features/walkthrough-workbench/WalkthroughWorkbenchView';
 import { apiFetch } from '@/shared/api/client';
-import { queryKeys, useOverviewQuery } from '@/shared/api/queries';
+import {
+  queryKeys,
+  useOverviewQuery,
+  useProductProjectQuery,
+  useProductProjectsQuery,
+} from '@/shared/api/queries';
 import type { OverviewResponse } from '@/shared/api/types';
 import { registerRouterNavigate } from '@/shared/routing/routerBridge';
 import { buildProductPath, resolveLegacyRedirect } from '@/shared/routing/routes';
@@ -89,6 +97,14 @@ export function App() {
   const [activeProduct, setActiveProduct] = useState<ActiveProductContextInfo>(() =>
     loadStoredProductContext(),
   );
+  const agentDrawerOpen = useAgentUiStore((s) => s.drawerOpen);
+  const agentDrawerContext = useAgentUiStore((s) => s.drawerContext);
+  const closeAgentDrawer = useAgentUiStore((s) => s.closeAgentDrawer);
+  const openAgentDrawer = useAgentUiStore((s) => s.openAgentDrawer);
+  const commandPaletteOpen = useAgentUiStore((s) => s.commandPaletteOpen);
+  const setCommandPaletteOpen = useAgentUiStore((s) => s.setCommandPaletteOpen);
+  const productsListQuery = useProductProjectsQuery();
+  const activeProductQuery = useProductProjectQuery(activeProduct.id || null);
 
   // Register navigate function for store-driven navigation
   useEffect(() => {
@@ -273,6 +289,34 @@ export function App() {
       <VisualRoleModal groups={overview?.groups ?? []} />
       <GalleryViewer />
       <ConfirmDialog />
+      <AgentDispatchDrawer
+        open={agentDrawerOpen}
+        onClose={closeAgentDrawer}
+        productId={agentDrawerContext.productId || activeProduct.id || undefined}
+        productTitle={agentDrawerContext.productTitle || activeProduct.title || undefined}
+        screenId={agentDrawerContext.screenId}
+        screenTitle={agentDrawerContext.screenTitle}
+        initialTaskKind={agentDrawerContext.taskKind}
+        initialBriefId={agentDrawerContext.briefId}
+        initialNote={agentDrawerContext.note}
+      />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        products={(productsListQuery.data?.products ?? []).map((p) => ({ id: p.id, title: p.title }))}
+        activeProductId={activeProduct.id || undefined}
+        screens={(activeProductQuery.data?.flow?.nodes ?? []).map((n) => ({
+          screen_id: n.screen_id,
+          title: n.title,
+        }))}
+        onDispatchAgent={(taskKind) =>
+          openAgentDrawer({
+            productId: activeProduct.id || undefined,
+            productTitle: activeProduct.title || undefined,
+            taskKind,
+          })
+        }
+      />
       <ToastViewport />
     </div>
   );

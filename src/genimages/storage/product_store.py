@@ -364,9 +364,15 @@ class ProductProjectStore:
             "collab": full.get("collab") or {"threads": [], "decisions": [], "proposals": []},
         }
 
+        briefs_payload = {
+            "schema_version": "1.0",
+            "briefs": full.get("asset_briefs") or [],
+        }
+
         self._atomic_write_text(pdir / "brief.md", brief_md)
         self._atomic_write(pdir / "graph.json", graph_payload)
         self._atomic_write(pdir / "stream.json", stream_payload)
+        self._atomic_write(pdir / "briefs.json", briefs_payload)
         self._atomic_write(pdir / "meta.json", meta_payload)
 
     def _load_from_directory(self, pdir: Path) -> ProductProject | None:
@@ -422,6 +428,15 @@ class ProductProjectStore:
         if not isinstance(stream, dict):
             stream = {}
 
+        briefs_path = pdir / "briefs.json"
+        raw_briefs: list[Any] = []
+        if briefs_path.is_file():
+            briefs_doc = json.loads(briefs_path.read_text(encoding="utf-8"))
+            if isinstance(briefs_doc, dict) and isinstance(briefs_doc.get("briefs"), list):
+                raw_briefs = briefs_doc["briefs"]
+            elif isinstance(briefs_doc, list):
+                raw_briefs = briefs_doc
+
         combined: dict[str, Any] = {
             "schema_version": meta.get("schema_version", "5.0"),
             "id": meta.get("id") or pdir.name,
@@ -440,6 +455,7 @@ class ProductProjectStore:
                 "edges": graph.get("edges") or [],
             },
             "components": raw_components,
+            "asset_briefs": raw_briefs,
             "feature_space": graph.get("feature_space") or {},
             "architecture": graph.get("architecture") or {},
             "iterations": stream.get("iterations") or [],
@@ -1371,6 +1387,7 @@ def build_hydrated_product_project(
             "edges": [e.to_dict() for e in project.edges],
         },
         "components": [c.to_dict() for c in project.components],
+        "asset_briefs": [b.to_dict() for b in project.asset_briefs],
         "design_system": design_system,
         "assets": legacy_ws.get("assets", []) if legacy_ws else [],
         "baseline_regions": baseline_regions,
@@ -1401,6 +1418,8 @@ def build_hydrated_product_project(
             "topics_exploring": sum(1 for t in project.feature_space.topics if t.status == "exploring"),
             "features_count": len(project.feature_space.features),
             "entities_count": len(project.architecture.entities),
+            "briefs_count": len(project.asset_briefs),
+            "briefs_open": sum(1 for b in project.asset_briefs if b.status in ("open", "in_progress")),
             "lint_score": lint["score"],
             "lint_errors": lint["error_count"],
             "lint_warnings": lint["warning_count"],

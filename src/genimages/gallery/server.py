@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from ..agent_bridge import AgentRunStore, OpenCodeClient
 from ..catalog import StyleCatalogStore
 from ..client import ImageAPIClient
 from ..config import AppConfig, detect_lan_ip, get_config_schema, load_config, update_config
@@ -25,7 +26,15 @@ from ..storage.product_store import ProductProjectStore
 from ..storage.reference_store import ReferenceStore
 from ..storage.workspace import WorkspaceStore
 from ..suite.product_service import ProductService
-from .routes import asset_routes, catalog_routes, design_routes, product_routes, reference_routes, walkthrough_routes
+from .routes import (
+    agent_routes,
+    asset_routes,
+    catalog_routes,
+    design_routes,
+    product_routes,
+    reference_routes,
+    walkthrough_routes,
+)
 from .routes.asset_routes import _run_card_summary, _run_version
 from .tasks import StudioTaskManager
 
@@ -107,6 +116,8 @@ class GalleryServer:
         self.canvas_builder = CanvasGraphBuilder(self.store)
         self.task_manager = StudioTaskManager(self.store, client=self.client, config=self.config)
         self.pipeline = GenerationPipeline(self.client, self.store)
+        self.opencode_client = OpenCodeClient()
+        self.agent_run_store = AgentRunStore(self.store.root_dir)
         self.host = host
         self.port = port
         self.lan_ip = lan_ip.strip() or self.config.gallery.lan_ip.strip() or detect_lan_ip()
@@ -342,6 +353,12 @@ class GalleryServer:
                                     "POST /api/products/<id>/proposals",
                                     "POST /api/products/<id>/proposals/<pid>/apply",
                                     "POST /api/products/<id>/proposals/<pid>/reject",
+                                    "GET /api/products/<id>/export/types",
+                                    "GET /api/products/<id>/export/build-pack.zip?slice=<sid>",
+                                    "GET /api/products/<id>/briefs",
+                                    "POST /api/products/<id>/briefs",
+                                    "PATCH /api/products/<id>/briefs/<brief_id>",
+                                    "DELETE /api/products/<id>/briefs/<brief_id>",
                                     "GET /api/resources/catalog?provider=all&q=",
                                     "GET /api/design",
                                     "GET /api/design/<group>/workspace",
@@ -351,11 +368,19 @@ class GalleryServer:
                                     "POST /api/design/<group>/screens/<screen_id>/adopt",
                                     "GET /api/references?group=&kind=",
                                     "POST /api/references",
+                                    "POST /api/references/upload",
                                     "PATCH /api/references/<ref_id>",
                                     "POST /api/references/<ref_id>/capture",
                                     "POST /api/references/<ref_id>/crop",
                                     "DELETE /api/references/<ref_id>",
                                     "GET /api/walkthrough/overview",
+                                    "GET /api/agent/status",
+                                    "GET /api/agent/agents",
+                                    "GET /api/agent/runs",
+                                    "GET /api/agent/runs/<run_id>",
+                                    "POST /api/agent/dispatch",
+                                    "POST /api/agent/runs/<run_id>/reply",
+                                    "POST /api/agent/runs/<run_id>/interrupt",
                                 ],
                                 "workbenches": {
                                     "products": [
@@ -402,6 +427,12 @@ class GalleryServer:
                                         "PATCH /api/products/<id>/journeys/<journey_id>",
                                         "DELETE /api/products/<id>/journeys/<journey_id>",
                                         "PATCH /api/products/<id>/architecture",
+                                        "GET /api/products/<id>/export/types",
+                                        "GET /api/products/<id>/export/build-pack.zip?slice=<sid>",
+                                        "GET /api/products/<id>/briefs",
+                                        "POST /api/products/<id>/briefs",
+                                        "PATCH /api/products/<id>/briefs/<brief_id>",
+                                        "DELETE /api/products/<id>/briefs/<brief_id>",
                                     ],
                                     "collab": [
                                         "POST /api/products/<id>/threads",
@@ -424,6 +455,7 @@ class GalleryServer:
                                         "GET /api/resources/catalog?provider=all&q=&limit=60&offset=0",
                                         "GET /api/references?group=&kind=",
                                         "POST /api/references",
+                                        "POST /api/references/upload",
                                         "DELETE /api/references/<ref_id>",
                                     ],
                                     "gallery": [
@@ -434,6 +466,15 @@ class GalleryServer:
                                     ],
                                     "walkthrough": [
                                         "GET /api/walkthrough/overview",
+                                    ],
+                                    "agent": [
+                                        "GET /api/agent/status",
+                                        "GET /api/agent/agents",
+                                        "GET /api/agent/runs",
+                                        "GET /api/agent/runs/<run_id>",
+                                        "POST /api/agent/dispatch",
+                                        "POST /api/agent/runs/<run_id>/reply",
+                                        "POST /api/agent/runs/<run_id>/interrupt",
                                     ],
                                 },
                                 "bootstrap": {
@@ -466,7 +507,15 @@ class GalleryServer:
                     if path == "/api/tasks":
                         self._send_json({"tasks": task_manager.list_tasks()})
                         return
-                    for mod in (product_routes, design_routes, catalog_routes, asset_routes, reference_routes, walkthrough_routes):
+                    for mod in (
+                        agent_routes,
+                        product_routes,
+                        design_routes,
+                        catalog_routes,
+                        asset_routes,
+                        reference_routes,
+                        walkthrough_routes,
+                    ):
                         if mod.handle_get(self, server_ref, path, query):
                             return
                     if _is_spa_route_path(path):
@@ -530,7 +579,7 @@ class GalleryServer:
                         task = task_manager.submit(body)
                         self._send_json(task.to_dict(), HTTPStatus.ACCEPTED)
                         return
-                    for mod in (product_routes, design_routes, catalog_routes, asset_routes, reference_routes):
+                    for mod in (agent_routes, product_routes, design_routes, catalog_routes, asset_routes, reference_routes):
                         if mod.handle_post(self, server_ref, path, body):
                             return
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)

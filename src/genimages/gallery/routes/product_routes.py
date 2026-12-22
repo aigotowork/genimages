@@ -6,6 +6,7 @@ from http import HTTPStatus
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from ...suite.build_pack import build_slice_pack_zip_bytes
 from ...suite.product_service import ProductService
 
 
@@ -90,8 +91,18 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
         if len(parts) == 2 and parts[1] == "verify":
             handler._send_json(svc.verify_project(parts[0]))
             return True
+        if len(parts) == 2 and parts[1] == "briefs":
+            briefs = svc.list_briefs(parts[0])
+            handler._send_json({"product_id": parts[0], "total": len(briefs), "briefs": [b.to_dict() for b in briefs]})
+            return True
         if len(parts) == 3 and parts[1] == "export" and parts[2] == "types":
             handler._send_json(svc.export_typescript_types(parts[0]))
+            return True
+        if len(parts) == 3 and parts[1] == "export" and parts[2] == "build-pack.zip":
+            slice_id = (query.get("slice", [""])[0] or "").strip()
+            zip_bytes = build_slice_pack_zip_bytes(svc, parts[0], slice_id=slice_id)
+            fname = f"{parts[0]}-{slice_id}-build-pack.zip" if slice_id else f"{parts[0]}-build-pack.zip"
+            handler._send_bytes(zip_bytes, "application/zip", filename=fname, cache_control="no-store")
             return True
     return False
 
@@ -152,6 +163,15 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
     if action == "components" and len(parts) == 2:
         saved, _ = svc.upsert_component(pid, body, expected_rev=exp_rev)
         handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    # ---- Asset Briefs ----
+    if action == "briefs" and len(parts) == 2:
+        saved, brief = svc.create_brief(pid, body, expected_rev=exp_rev)
+        handler._send_json(
+            {"id": saved.id, "rev": saved.rev, "brief": brief.to_dict(), "product": svc.hydrate(saved)},
+            HTTPStatus.CREATED,
+        )
         return True
 
     # ---- Iterations ----
@@ -318,6 +338,12 @@ def handle_patch(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> boo
         handler._send_json(svc.hydrate(saved))
         return True
 
+    # ---- Asset Briefs ----
+    if action == "briefs" and len(parts) == 3:
+        saved, brief = svc.patch_brief(pid, parts[2], body, expected_rev=exp_rev)
+        handler._send_json({"id": saved.id, "rev": saved.rev, "brief": brief.to_dict(), "product": svc.hydrate(saved)})
+        return True
+
     # ---- Iterations ----
     if action == "iterations" and len(parts) == 3:
         saved, _ = svc.upsert_iteration(
@@ -423,6 +449,10 @@ def handle_delete(handler: Any, ctx: Any, path: str) -> bool:
         if action == "components":
             saved = svc.delete_component(pid, item_id, expected_rev=exp_rev)
             handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "briefs":
+            saved = svc.delete_brief(pid, item_id, expected_rev=exp_rev)
+            handler._send_json({"id": saved.id, "rev": saved.rev, "deleted": item_id, "product": svc.hydrate(saved)})
             return True
         if action == "iterations":
             saved = svc.delete_iteration(pid, item_id, expected_rev=exp_rev)

@@ -16,6 +16,7 @@ from ..storage.product_store import ProductProjectStore
 from ..storage.reference_store import ReferenceStore
 from ..storage.workspace import WorkspaceStore
 from ..suite import build_product_workspace
+from ..suite.build_pack import export_slice_build_pack
 from ..suite.product_service import ProductService
 
 
@@ -151,6 +152,66 @@ def handle_product(args: argparse.Namespace) -> int:
     if action == "verify":
         pid = _resolve_project_id(args)
         _print_json(svc.verify_project(pid))
+        return 0
+
+    if action == "export":
+        pid = _resolve_project_id(args)
+        slice_id = str(getattr(args, "slice_id", "") or "").strip()
+        out_dir = str(getattr(args, "out", "") or "").strip()
+        if not out_dir:
+            raise ValueError("export 必须提供 --out <dir>")
+        manifest = export_slice_build_pack(svc, pid, slice_id=slice_id, out_dir=out_dir)
+        _print_json(manifest)
+        return 0
+
+    if action == "briefs":
+        pid = _resolve_project_id(args)
+        exp_rev = _opt_expected_rev(args)
+        if getattr(args, "delete_id", ""):
+            bid = str(args.delete_id).strip()
+            saved = svc.delete_brief(pid, bid, expected_rev=exp_rev)
+            _print_json({"id": saved.id, "rev": saved.rev, "deleted": bid})
+            return 0
+        if getattr(args, "update_id", ""):
+            bid = str(args.update_id).strip()
+            raw = parse_json_arg(args.payload, "--json") if getattr(args, "payload", None) else {}
+            if getattr(args, "title", ""):
+                raw["title"] = args.title
+            if getattr(args, "kind", ""):
+                raw["kind"] = args.kind
+            if getattr(args, "prompt", None) is not None:
+                raw["prompt"] = args.prompt
+            if getattr(args, "screen_id", ""):
+                raw["screen_id"] = args.screen_id
+            if getattr(args, "status", ""):
+                raw["status"] = args.status
+            if getattr(args, "platform", ""):
+                raw["target_platform"] = args.platform
+            saved, brief = svc.patch_brief(pid, bid, raw, expected_rev=exp_rev)
+            _print_json({"id": saved.id, "rev": saved.rev, "brief": brief.to_dict()})
+            return 0
+        if getattr(args, "add", False) or getattr(args, "payload", None):
+            raw = parse_json_arg(args.payload, "--json") if getattr(args, "payload", None) else {}
+            if getattr(args, "brief_id", ""):
+                raw["brief_id"] = args.brief_id
+            if getattr(args, "title", ""):
+                raw["title"] = args.title
+            if getattr(args, "kind", ""):
+                raw["kind"] = args.kind
+            if getattr(args, "prompt", None) is not None:
+                raw["prompt"] = args.prompt
+            if getattr(args, "screen_id", ""):
+                raw["screen_id"] = args.screen_id
+            if getattr(args, "status", ""):
+                raw["status"] = args.status
+            if getattr(args, "platform", ""):
+                raw["target_platform"] = args.platform
+            saved, brief = svc.create_brief(pid, raw, expected_rev=exp_rev)
+            _print_json({"id": saved.id, "rev": saved.rev, "brief": brief.to_dict()})
+            return 0
+        briefs = svc.list_briefs(pid)
+        proj = svc.get_project(pid)
+        _print_json({"id": proj.id, "rev": proj.rev, "total": len(briefs), "briefs": [b.to_dict() for b in briefs]})
         return 0
 
     if action == "screen":
