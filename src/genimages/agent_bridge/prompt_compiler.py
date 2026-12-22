@@ -376,6 +376,7 @@ class TaskPromptCompiler:
                 sid = focus.split(":", 1)[1].split("#", 1)[0]
             return [
                 f"写入页面活原型（自动推进简报状态；多屏写入时每次递增 rev）：`.venv/bin/genimages product screen {product_id} --update {sid} --prototype-html @prototype.html{brief_flag} --expected-rev {expected_rev}`",
+                f"落盘后立即用 5 引擎双视口探针自检（目标 hard_defect_count=0）：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe http://192.168.10.10:8765/api/products/{product_id}/screens/{sid}/prototype.html --live --stress --viewports 1440x900,390x844 --out output/_products/{product_id}/audits/{sid}-probe.json --json`",
             ]
         if task_kind == "craft-component":
             return [

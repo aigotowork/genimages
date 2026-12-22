@@ -701,3 +701,5 @@ def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> Non
     svc.patch_meta("anchor-test", {"live_base_url": ""})
     proto_review = compiler.compile(svc, "anchor-test", task_kind="review-audit", focus="screen:home")
     assert "/api/products/anchor-test/screens/home/prototype.html" in proto_review["prompt"]
+    proto_craft = compiler.compile(svc, "anchor-test", task_kind="craft-prototype", focus="screen:home")
+    assert "ux.py probe http://192.168.10.10:8765/api/products/anchor-test/screens/home/prototype.html" in proto_craft["prompt"]

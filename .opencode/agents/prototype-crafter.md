@@ -38,7 +38,14 @@ Turn the Product Anchor, approved Shape Up Breadboards, 4K visual baselines, and
    - Enforce **derived-output sync**: if a user edits a generated summary/brief and then changes upstream selections/options, either re-sync cleanly or show an explicit stale banner with a one-click refresh; never silently diverge or allow copying empty state.
    - Component previews and screen prototypes MUST handle `window.addEventListener('message', (e) => { if (e.data?.type === 'set-state') ... })` so Studio's state matrix (`default`, `hover`, `loading`, `empty`, `error`, `long-text`) switches live without reload.
    - Honor `prefers-reduced-motion`, keyboard focus rings, and desktop/mobile responsiveness; reject generic SaaS slop.
+   - **5-Engine Stress & A11y Hygiene (Mandatory)**:
+     - Put `min-width: 0; overflow-wrap: anywhere;` on brand links, headings (`h1`/`h2`), and flex/grid children so long mixed-language text never causes horizontal overflow at `390px` or `1440px`.
+     - Put `flex-wrap: wrap;` (or `overflow-x: auto; max-width: 100%;`) on all horizontal `nav`, chip rows, and step bars so large lists never overflow the viewport.
+     - Ensure every interactive `<a>` / `<button>` meets at least `24×24px` (prefer `min-height: 32px` with padding) and WCAG AA `>= 4.5:1` text contrast.
+     - Keep `<aside>` at top-level landmark (never nest `<aside>` inside `<main>`).
 3. **Persist with Brief Provenance & Multi-Write Rev Discipline**:
    - Write screen prototypes via `.venv/bin/genimages product screen <product_id> --update <sid> --prototype-html @prototype.html --expected-rev <latest_rev>` (append `--brief <brief_id>` when fulfilling an `AssetBrief`). When updating multiple screens in one session, use the `rev` returned by each write for the next write.
-   - Write components via `.venv/bin/genimages product component <product_id> --add|--update <cid> --preview-html @preview.html --expected-rev <rev>` (append `--brief <brief_id>` when fulfilling an `AssetBrief`).
-4. **Verify Before Finishing**: Run `.venv/bin/genimages product verify <product_id>` and report exact updated IDs, interactive states implemented, and any remaining blockers.
+   - Write components via `.venv/bin/genimages product component <product_id> --add|--update <cid> --preview-html @preview.html --expected-rev <latest_rev>` (append `--brief <brief_id>` when fulfilling an `AssetBrief`).
+4. **Self-Probe & Verify Before Finishing**:
+   - After persisting each screen prototype, run `.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe http://192.168.10.10:8765/api/products/<product_id>/screens/<sid>/prototype.html --live --stress --viewports 1440x900,390x844 --out output/_products/<product_id>/audits/<sid>-probe.json --json` and fix any P0/P1 `hard_defect_count > 0` before finishing.
+   - Run `.venv/bin/genimages product verify <product_id>` and report exact updated IDs, probe `hard_defect_count`, interactive states implemented, and any remaining blockers.
