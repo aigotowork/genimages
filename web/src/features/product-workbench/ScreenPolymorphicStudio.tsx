@@ -23,9 +23,11 @@ import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
 import { SmartImage } from '@/shared/ui/SmartImage';
+import { renderSimpleMarkdown } from '@/shared/utils/inlineMarkdown';
 import { safeHref } from '@/shared/utils/safeHref';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ClipboardCopy,
   Columns2,
@@ -74,7 +76,7 @@ export interface ScreenPolymorphicStudioProps {
   project: ProductProjectSnapshot;
   screenId: string;
   initialMode?: PolymorphicMode;
-  onSelectScreen: (screenId: string) => void;
+  onSelectScreen?: (screenId: string) => void;
   onClose: () => void;
 }
 
@@ -108,6 +110,7 @@ export function ScreenPolymorphicStudio({
   const [liveBoxWidth, setLiveBoxWidth] = useState(860);
 
   // Spec editor state
+  const [editingSpecMd, setEditingSpecMd] = useState(false);
   const [specTitle, setSpecTitle] = useState('');
   const [specRoute, setSpecRoute] = useState('/');
   const [specRole, setSpecRole] = useState<ScreenRole>('companion');
@@ -117,6 +120,8 @@ export function ScreenPolymorphicStudio({
   const [specBlocksText, setSpecBlocksText] = useState('');
   const [specStatesText, setSpecStatesText] = useState('');
   const [specLivePath, setSpecLivePath] = useState('');
+  const [specFeatureIds, setSpecFeatureIds] = useState<string[]>([]);
+  const [specEntityIds, setSpecEntityIds] = useState<string[]>([]);
 
   // Wireframe editor state
   const [editingWf, setEditingWf] = useState(false);
@@ -128,6 +133,7 @@ export function ScreenPolymorphicStudio({
       setCompSubMode('view');
       setSlotIdx(0);
       setEditingWf(false);
+      setEditingSpecMd(false);
     }
   }, [screenId, initialMode]);
 
@@ -142,6 +148,8 @@ export function ScreenPolymorphicStudio({
     setSpecBlocksText(node.key_blocks.join('\n'));
     setSpecStatesText(node.states.join(', '));
     setSpecLivePath(node.live_path);
+    setSpecFeatureIds(node.implements_features ?? []);
+    setSpecEntityIds(node.touches_entities ?? []);
     setWfDraft(node.wireframe_blocks ?? []);
   }, [node]);
 
@@ -208,6 +216,11 @@ export function ScreenPolymorphicStudio({
   const customBoundAssets = node.bound_assets ?? [];
   const outgoingEdges = project.flow.edges.filter((e) => e.from_screen === node.screen_id);
   const screenIds = new Set(project.flow.nodes.map((n) => n.screen_id));
+  const allFeatures = project.feature_space?.features ?? [];
+  const allEntities = project.architecture?.entities ?? [];
+  const screenFeedbacks = (project.feedbacks ?? []).filter(
+    (fb) => fb.target_ref === `screen:${node.screen_id}`,
+  );
 
   const screenAudit = node.screen_audit;
   const isAudited = screenAudit?.audited !== false && Boolean(screenAudit);
@@ -237,6 +250,8 @@ export function ScreenPolymorphicStudio({
             .split(/[,，\s]+/)
             .map((s) => s.trim())
             .filter(Boolean),
+          implements_features: specFeatureIds,
+          touches_entities: specEntityIds,
         },
       });
       showToast('已保存页面规约与叙事');
@@ -380,9 +395,10 @@ export function ScreenPolymorphicStudio({
           variant="ghost"
           aria-label="关闭单屏五态聚焦台"
           onClick={onClose}
-          className="h-8.5 w-8.5 border border-[var(--border)] bg-[var(--panel-2)] p-0 text-[var(--text)] hover:bg-[var(--border)]"
+          className="min-h-8.5 border border-[var(--border-strong)] bg-[var(--panel-2)] px-3 text-xs font-medium text-[var(--text)] hover:bg-[var(--border)]"
         >
-          <X className="h-4 w-4" />
+          <X className="h-3.5 w-3.5" />
+          返回画布
         </Button>
       </header>
 
@@ -424,20 +440,48 @@ export function ScreenPolymorphicStudio({
                 </div>
               </div>
 
-              {/* Hybrid Markdown Narrative Editor */}
-              <label className="flex flex-col gap-1.5 text-[11.5px] font-medium text-[var(--text-2)]">
-                页面规约正文（Markdown · 交互规则、微文案、状态切换与边界条件）
-                <textarea
-                  name="spec-md"
-                  rows={6}
-                  value={specMd}
-                  onChange={(e) => setSpecMd(e.target.value)}
-                  placeholder={
-                    '记录这一屏的完整交互叙事、微文案、动效节奏、空态/错态降级策略以及给协作 Agent 的实现说明…'
-                  }
-                  className="resize-none rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-[12.5px] leading-relaxed text-[var(--text)] outline-none focus:border-[var(--accent)]"
-                />
-              </label>
+              {/* Hybrid Markdown Narrative Editor / Editorial Preview */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-medium text-[var(--text-2)]">
+                    页面规约正文（交互规则、微文案、状态切换与边界条件）
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingSpecMd((v) => !v)}
+                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                  >
+                    <Edit3 className="h-3 w-3" />
+                    {editingSpecMd ? '完成预览' : '编辑规约'}
+                  </button>
+                </div>
+                {editingSpecMd ? (
+                  <textarea
+                    aria-label="页面规约正文"
+                    name="spec-md"
+                    rows={7}
+                    value={specMd}
+                    onChange={(e) => setSpecMd(e.target.value)}
+                    placeholder={
+                      '记录这一屏的完整交互叙事、微文案、动效节奏、空态/错态降级策略以及给协作 Agent 的实现说明…'
+                    }
+                    className="resize-none rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-[12.5px] leading-relaxed text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                  />
+                ) : specMd.trim() ? (
+                  <div className="flex flex-col gap-2 rounded-xl border border-[var(--border)]/80 bg-[var(--bg)]/55 p-4">
+                    {renderSimpleMarkdown(specMd)}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditingSpecMd(true)}
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)]/40 px-4 py-3 text-left text-[12px] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)]"
+                  >
+                    <span>尚未撰写页面规约正文，点击「编辑规约」补充交互规则与状态切换…</span>
+                    <Edit3 className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
+                  </button>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-3">
                 <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)] sm:col-span-2">
@@ -518,6 +562,115 @@ export function ScreenPolymorphicStudio({
                   />
                 </label>
               </div>
+
+              {/* V5 Causal Links: features & entities */}
+              {(allFeatures.length > 0 || allEntities.length > 0) && (
+                <div className="grid grid-cols-1 gap-3.5 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11.5px] font-medium text-[var(--text-2)]">承载功能</span>
+                    {allFeatures.length === 0 ? (
+                      <span className="text-[11px] text-[var(--muted)]">尚未定义功能规格</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {allFeatures.map((feat) => {
+                          const active = specFeatureIds.includes(feat.feature_id);
+                          return (
+                            <button
+                              key={feat.feature_id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() =>
+                                setSpecFeatureIds((prev) =>
+                                  active
+                                    ? prev.filter((id) => id !== feat.feature_id)
+                                    : [...prev, feat.feature_id],
+                                )
+                              }
+                              className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
+                                active
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-2)] hover:border-[var(--border-strong)]'
+                              }`}
+                            >
+                              {active ? (
+                                <Check className="h-3 w-3 flex-none" />
+                              ) : (
+                                <Plus className="h-3 w-3 flex-none opacity-65" />
+                              )}
+                              {feat.title}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11.5px] font-medium text-[var(--text-2)]">涉及实体</span>
+                    {allEntities.length === 0 ? (
+                      <span className="text-[11px] text-[var(--muted)]">尚未建模领域实体</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {allEntities.map((ent) => {
+                          const active = specEntityIds.includes(ent.entity_id);
+                          return (
+                            <button
+                              key={ent.entity_id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() =>
+                                setSpecEntityIds((prev) =>
+                                  active
+                                    ? prev.filter((id) => id !== ent.entity_id)
+                                    : [...prev, ent.entity_id],
+                                )
+                              }
+                              className={`inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 font-mono text-[11px] font-medium transition-colors ${
+                                active
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-2)] hover:border-[var(--border-strong)]'
+                              }`}
+                            >
+                              {active ? (
+                                <Check className="h-3 w-3 flex-none" />
+                              ) : (
+                                <Plus className="h-3 w-3 flex-none opacity-65" />
+                              )}
+                              {ent.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Screen-Targeted Feedbacks */}
+              {screenFeedbacks.length > 0 && (
+                <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
+                  <span className="text-[11.5px] font-semibold text-[var(--text-2)]">
+                    本屏关联反馈 ({screenFeedbacks.length})
+                  </span>
+                  <div className="flex flex-col gap-1.5">
+                    {screenFeedbacks.map((fb) => (
+                      <div
+                        key={fb.feedback_id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[11.5px]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--text-2)]">
+                            {fb.severity}
+                          </span>
+                          <span className="truncate font-medium text-[var(--text)]">{fb.title}</span>
+                        </div>
+                        <span className="flex-none rounded-full bg-[var(--panel-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                          {fb.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -900,7 +1053,7 @@ export function ScreenPolymorphicStudio({
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] py-20 text-center text-xs text-[var(--muted)]">
-                  尚未配置产品的运行态地址，可在「04 活体与验证」顶部填入本地服务 URL 后实时预览。
+                  尚未配置产品的运行态地址，可在「05 反馈与验证」顶部填入本地服务 URL 后实时预览。
                 </div>
               )}
             </div>
@@ -1063,16 +1216,17 @@ export function ScreenPolymorphicStudio({
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {outgoingEdges.map((edge) => {
+                  const targetNode = project.flow.nodes.find((n) => n.screen_id === edge.to_screen);
                   const exists = screenIds.has(edge.to_screen);
                   return (
                     <button
                       key={edge.edge_id}
                       type="button"
                       disabled={!exists}
-                      onClick={() => exists && onSelectScreen(edge.to_screen)}
+                      onClick={() => exists && onSelectScreen?.(edge.to_screen)}
                       className="min-h-7.5 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11.5px] text-[var(--text-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
                     >
-                      {edge.trigger || '前往'} → {edge.to_screen}
+                      {edge.trigger || '前往'} → {targetNode?.title ?? edge.to_screen}
                     </button>
                   );
                 })}

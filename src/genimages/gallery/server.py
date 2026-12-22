@@ -16,6 +16,7 @@ from ..catalog import StyleCatalogStore
 from ..client import ImageAPIClient
 from ..config import AppConfig, detect_lan_ip, get_config_schema, load_config, update_config
 from ..contracts.models import DEFAULT_GALLERY_PORT, DEFAULT_LAN_HOST
+from ..contracts.product_project import RevisionConflictError
 from ..pipeline import GenerationPipeline
 from ..storage.asset_index import AssetIndex
 from ..storage.canvas import CanvasGraphBuilder
@@ -23,6 +24,7 @@ from ..storage.design_store import DesignSystemStore
 from ..storage.product_store import ProductProjectStore
 from ..storage.reference_store import ReferenceStore
 from ..storage.workspace import WorkspaceStore
+from ..suite.product_service import ProductService
 from .routes import asset_routes, catalog_routes, design_routes, product_routes, reference_routes, walkthrough_routes
 from .routes.asset_routes import _run_card_summary, _run_version
 from .tasks import StudioTaskManager
@@ -54,6 +56,13 @@ class GalleryServer:
         self.product_store = ProductProjectStore(root_dir)
         self.reference_store = ReferenceStore(root_dir)
         self.catalog_store = StyleCatalogStore(self.store.root_dir / "_catalog")
+        self.product_service = ProductService(
+            self.product_store,
+            self.store,
+            self.design_store,
+            self.reference_store,
+            self.catalog_store,
+        )
         self.asset_index = AssetIndex(self.store.root_dir)
         self.canvas_builder = CanvasGraphBuilder(self.store)
         self.task_manager = StudioTaskManager(self.store, client=self.client, config=self.config)
@@ -245,12 +254,44 @@ class GalleryServer:
                                     "GET /api/boards/<board_id>",
                                     "GET /api/products",
                                     "POST /api/products",
-                                    "GET /api/products/<id>",
+                                    "GET /api/products/<id>?view=full|summary&iteration=<iter_id>&sections=<list>",
+                                    "GET /api/products/<id>/context?focus=<brief|screen:sid|feature:fid|entity:eid>",
+                                    "POST /api/products/<id>/changeset",
+                                    "GET /api/products/<id>/verify",
+                                    "GET /api/products/<id>/lint",
+                                    "GET /api/products/<id>/impact?ref=<type>:<id>",
                                     "PATCH /api/products/<id>/meta",
                                     "PATCH /api/products/<id>/concept",
                                     "PATCH /api/products/<id>/flow",
+                                    "POST /api/products/<id>/screens",
                                     "PATCH /api/products/<id>/screens/<screen_id>",
+                                    "DELETE /api/products/<id>/screens/<screen_id>",
                                     "DELETE /api/products/<id>",
+                                    "POST /api/products/<id>/iterations",
+                                    "PATCH /api/products/<id>/iterations/<iter_id>",
+                                    "DELETE /api/products/<id>/iterations/<iter_id>",
+                                    "POST /api/products/<id>/feedbacks",
+                                    "PATCH /api/products/<id>/feedbacks/<fb_id>",
+                                    "DELETE /api/products/<id>/feedbacks/<fb_id>",
+                                    "POST /api/products/<id>/feedbacks/<fb_id>/promote",
+                                    "POST /api/products/<id>/explorations",
+                                    "PATCH /api/products/<id>/explorations/<topic_id>",
+                                    "DELETE /api/products/<id>/explorations/<topic_id>",
+                                    "POST /api/products/<id>/explorations/<topic_id>/decide",
+                                    "POST /api/products/<id>/features",
+                                    "PATCH /api/products/<id>/features",
+                                    "PATCH /api/products/<id>/features/<feat_id>",
+                                    "DELETE /api/products/<id>/features/<feat_id>",
+                                    "POST /api/products/<id>/entities",
+                                    "PATCH /api/products/<id>/entities/<eid>",
+                                    "DELETE /api/products/<id>/entities/<eid>",
+                                    "POST /api/products/<id>/rules",
+                                    "PATCH /api/products/<id>/rules/<rule_id>",
+                                    "DELETE /api/products/<id>/rules/<rule_id>",
+                                    "POST /api/products/<id>/journeys",
+                                    "PATCH /api/products/<id>/journeys/<journey_id>",
+                                    "DELETE /api/products/<id>/journeys/<journey_id>",
+                                    "PATCH /api/products/<id>/architecture",
                                     "POST /api/products/<id>/threads",
                                     "POST /api/products/<id>/threads/<tid>/messages",
                                     "PATCH /api/products/<id>/threads/<tid>",
@@ -259,7 +300,6 @@ class GalleryServer:
                                     "POST /api/products/<id>/proposals/<pid>/apply",
                                     "POST /api/products/<id>/proposals/<pid>/reject",
                                     "GET /api/resources/catalog?provider=all&q=",
-                                    "GET /api/resources/catalog?provider=all&q=&limit=60&offset=0",
                                     "GET /api/design",
                                     "GET /api/design/<group>/workspace",
                                     "PATCH /api/design/<group>/brief",
@@ -275,12 +315,44 @@ class GalleryServer:
                                     "products": [
                                         "GET /api/products",
                                         "POST /api/products",
-                                        "GET /api/products/<id>",
+                                        "GET /api/products/<id>?view=full|summary&iteration=<iter_id>&sections=<list>",
+                                        "GET /api/products/<id>/context?focus=<brief|screen:sid|feature:fid|entity:eid>",
+                                        "POST /api/products/<id>/changeset",
+                                        "GET /api/products/<id>/verify",
+                                        "GET /api/products/<id>/lint",
+                                        "GET /api/products/<id>/impact?ref=<type>:<id>",
                                         "PATCH /api/products/<id>/meta",
                                         "PATCH /api/products/<id>/concept",
                                         "PATCH /api/products/<id>/flow",
+                                        "POST /api/products/<id>/screens",
                                         "PATCH /api/products/<id>/screens/<screen_id>",
+                                        "DELETE /api/products/<id>/screens/<screen_id>",
                                         "DELETE /api/products/<id>",
+                                        "POST /api/products/<id>/iterations",
+                                        "PATCH /api/products/<id>/iterations/<iter_id>",
+                                        "DELETE /api/products/<id>/iterations/<iter_id>",
+                                        "POST /api/products/<id>/feedbacks",
+                                        "PATCH /api/products/<id>/feedbacks/<fb_id>",
+                                        "DELETE /api/products/<id>/feedbacks/<fb_id>",
+                                        "POST /api/products/<id>/feedbacks/<fb_id>/promote",
+                                        "POST /api/products/<id>/explorations",
+                                        "PATCH /api/products/<id>/explorations/<topic_id>",
+                                        "DELETE /api/products/<id>/explorations/<topic_id>",
+                                        "POST /api/products/<id>/explorations/<topic_id>/decide",
+                                        "POST /api/products/<id>/features",
+                                        "PATCH /api/products/<id>/features",
+                                        "PATCH /api/products/<id>/features/<feat_id>",
+                                        "DELETE /api/products/<id>/features/<feat_id>",
+                                        "POST /api/products/<id>/entities",
+                                        "PATCH /api/products/<id>/entities/<eid>",
+                                        "DELETE /api/products/<id>/entities/<eid>",
+                                        "POST /api/products/<id>/rules",
+                                        "PATCH /api/products/<id>/rules/<rule_id>",
+                                        "DELETE /api/products/<id>/rules/<rule_id>",
+                                        "POST /api/products/<id>/journeys",
+                                        "PATCH /api/products/<id>/journeys/<journey_id>",
+                                        "DELETE /api/products/<id>/journeys/<journey_id>",
+                                        "PATCH /api/products/<id>/architecture",
                                     ],
                                     "collab": [
                                         "POST /api/products/<id>/threads",
@@ -353,6 +425,16 @@ class GalleryServer:
                     self.close_connection = True
                 except FileNotFoundError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                except RevisionConflictError as exc:
+                    self._send_json(
+                        {
+                            "error": str(exc),
+                            "code": "revision_conflict",
+                            "expected_rev": exc.expected_rev,
+                            "current_rev": exc.current_rev,
+                        },
+                        HTTPStatus.CONFLICT,
+                    )
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 except Exception as exc:  # noqa: BLE001
@@ -402,6 +484,16 @@ class GalleryServer:
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 except FileNotFoundError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                except RevisionConflictError as exc:
+                    self._send_json(
+                        {
+                            "error": str(exc),
+                            "code": "revision_conflict",
+                            "expected_rev": exc.expected_rev,
+                            "current_rev": exc.current_rev,
+                        },
+                        HTTPStatus.CONFLICT,
+                    )
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 except Exception as exc:  # noqa: BLE001
@@ -435,6 +527,16 @@ class GalleryServer:
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 except FileNotFoundError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                except RevisionConflictError as exc:
+                    self._send_json(
+                        {
+                            "error": str(exc),
+                            "code": "revision_conflict",
+                            "expected_rev": exc.expected_rev,
+                            "current_rev": exc.current_rev,
+                        },
+                        HTTPStatus.CONFLICT,
+                    )
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 except Exception as exc:  # noqa: BLE001
@@ -449,6 +551,16 @@ class GalleryServer:
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 except FileNotFoundError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+                except RevisionConflictError as exc:
+                    self._send_json(
+                        {
+                            "error": str(exc),
+                            "code": "revision_conflict",
+                            "expected_rev": exc.expected_rev,
+                            "current_rev": exc.current_rev,
+                        },
+                        HTTPStatus.CONFLICT,
+                    )
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 except Exception as exc:  # noqa: BLE001

@@ -1,5 +1,9 @@
 import { ResourcePickerDrawer } from '@/features/product-workbench/ResourcePickerDrawer';
-import { usePatchProductConceptMutation } from '@/shared/api/queries';
+import {
+  useCreateProductIterationMutation,
+  usePatchProductConceptMutation,
+  useUpdateProductIterationMutation,
+} from '@/shared/api/queries';
 import type {
   LifecycleStatus,
   MoodboardItem,
@@ -10,6 +14,7 @@ import type {
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
 import { SmartImage } from '@/shared/ui/SmartImage';
+import { renderSimpleMarkdown } from '@/shared/utils/inlineMarkdown';
 import { formatUrlHost, safeHref, safeImageUrl } from '@/shared/utils/safeHref';
 import {
   Bookmark,
@@ -17,14 +22,18 @@ import {
   Edit3,
   ExternalLink,
   FileText,
+  Layers,
+  Lightbulb,
+  MessageSquareWarning,
   Plus,
   Save,
+  ShieldCheck,
   Sparkles,
   Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface PersonaDraft {
   persona_id: string;
@@ -80,132 +89,73 @@ function parseMultiLineList(raw: string): string[] {
     .filter(Boolean);
 }
 
-function renderInlineMarkdown(text: string): ReactNode[] {
-  const parts: ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-  let last = 0;
-  let idx = 0;
-  for (const match of text.matchAll(re)) {
-    const mIdx = match.index ?? 0;
-    if (mIdx > last) parts.push(text.slice(last, mIdx));
-    const token = match[0];
-    idx += 1;
-    if (token.startsWith('**') && token.endsWith('**')) {
-      parts.push(
-        <strong key={`b-${idx}`} className="font-semibold text-[var(--text)]">
-          {token.slice(2, -2)}
-        </strong>,
-      );
-    } else if (token.startsWith('`') && token.endsWith('`')) {
-      parts.push(
-        <code
-          key={`c-${idx}`}
-          className="rounded bg-[var(--panel-2)] px-1 py-0.5 font-mono text-[11.5px] text-[var(--text)]"
-        >
-          {token.slice(1, -1)}
-        </code>,
-      );
-    }
-    last = mIdx + token.length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return parts.length > 0 ? parts : [text];
-}
-
-function renderSimpleMarkdown(md: string): ReactNode[] {
-  const lines = md.replace(/\r\n/g, '\n').split('\n');
-  const nodes: ReactNode[] = [];
-  let bulletBuf: Array<{ id: string; text: string }> = [];
-  let seq = 0;
-
-  const nextKey = (prefix: string) => {
-    seq += 1;
-    return `${prefix}-${seq}`;
-  };
-
-  const flushBullets = () => {
-    if (bulletBuf.length === 0) return;
-    const items = bulletBuf;
-    bulletBuf = [];
-    nodes.push(
-      <ul
-        key={nextKey('ul')}
-        className="m-0 flex list-none flex-col gap-1.5 pl-0 text-[13px] leading-relaxed text-[var(--text-2)]"
-      >
-        {items.map((item) => (
-          <li key={item.id} className="flex items-start gap-2">
-            <span className="mt-2 h-1.5 w-1.5 flex-none rounded-full bg-[var(--accent)]" />
-            <span>{renderInlineMarkdown(item.text)}</span>
-          </li>
-        ))}
-      </ul>,
-    );
-  };
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) {
-      flushBullets();
-      continue;
-    }
-    if (/^[-*•]\s+/.test(line)) {
-      bulletBuf.push({ id: nextKey('li'), text: line.replace(/^[-*•]\s+/, '') });
-      continue;
-    }
-    flushBullets();
-    if (line.startsWith('### ')) {
-      nodes.push(
-        <h4 key={nextKey('h3')} className="m-0 mt-2 text-[13px] font-semibold text-[var(--text)]">
-          {line.slice(4)}
-        </h4>,
-      );
-    } else if (line.startsWith('## ')) {
-      nodes.push(
-        <h3
-          key={nextKey('h2')}
-          className="m-0 mt-2.5 text-[14px] font-semibold tracking-tight text-[var(--text)]"
-        >
-          {line.slice(3)}
-        </h3>,
-      );
-    } else if (line.startsWith('# ')) {
-      nodes.push(
-        <h2
-          key={nextKey('h1')}
-          className="m-0 mt-2 text-[15.5px] font-semibold tracking-tight text-[var(--text)]"
-        >
-          {line.slice(2)}
-        </h2>,
-      );
-    } else if (line.startsWith('> ')) {
-      nodes.push(
-        <blockquote
-          key={nextKey('q')}
-          className="m-0 border-l-2 border-[var(--accent)] bg-[var(--bg)]/70 py-1.5 pr-3 pl-3 text-[12.5px] italic leading-relaxed text-[var(--text-2)]"
-        >
-          {line.slice(2)}
-        </blockquote>,
-      );
-    } else {
-      nodes.push(
-        <p key={nextKey('p')} className="m-0 text-[13px] leading-relaxed text-[var(--text-2)]">
-          {renderInlineMarkdown(line)}
-        </p>,
-      );
-    }
-  }
-  flushBullets();
-  return nodes;
-}
-
 export interface ConceptMoodboardStageProps {
   project: ProductProjectSnapshot;
+  onNavigateStage?: (stage: 'explore' | 'architecture' | 'system' | 'verify') => void;
+  onOpenLint?: () => void;
 }
 
-export function ConceptMoodboardStage({ project }: ConceptMoodboardStageProps) {
+export function ConceptMoodboardStage({ project, onNavigateStage, onOpenLint }: ConceptMoodboardStageProps) {
   const showToast = useToastStore((s) => s.showToast);
   const saveConcept = usePatchProductConceptMutation();
+  const createIteration = useCreateProductIterationMutation();
+  const updateIteration = useUpdateProductIterationMutation();
   const concept = project.concept;
+  const iterations = project.iterations ?? [];
+  const activeIteration =
+    iterations.find((it) => it.iteration_id === project.active_iteration_id) ?? iterations[0] ?? null;
+
+  const [showNewIter, setShowNewIter] = useState(false);
+  const [newIterTitle, setNewIterTitle] = useState('');
+  const [newIterGoal, setNewIterGoal] = useState('');
+
+  const pendingFeedbackCount = (project.feedbacks ?? []).filter(
+    (f) => f.status === 'new' || f.status === 'triaged',
+  ).length;
+  const openTopicsCount = (project.feature_space?.topics ?? []).filter(
+    (t) => t.status === 'exploring',
+  ).length;
+  const lintIssuesCount = (project.lint?.error_count ?? 0) + (project.lint?.warning_count ?? 0);
+  const isEmptyGraph =
+    project.flow.nodes.length <= 1 &&
+    (project.feature_space?.features.length ?? 0) === 0 &&
+    (project.architecture?.entities.length ?? 0) === 0;
+
+  const handleSwitchIteration = async (iterationId: string) => {
+    try {
+      await updateIteration.mutateAsync({
+        projectId: project.id,
+        iterationId,
+        payload: { set_active: true },
+      });
+      showToast('已切换当前迭代');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '切换迭代失败');
+    }
+  };
+
+  const handleCreateIteration = async () => {
+    if (!newIterTitle.trim()) {
+      showToast('请填写迭代名称');
+      return;
+    }
+    try {
+      await createIteration.mutateAsync({
+        projectId: project.id,
+        payload: {
+          title: newIterTitle.trim(),
+          goal_md: newIterGoal.trim(),
+          set_active: true,
+        },
+      });
+      setNewIterTitle('');
+      setNewIterGoal('');
+      setShowNewIter(false);
+      showToast('已新建并激活迭代');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '新建迭代失败');
+    }
+  };
 
   const [editing, setEditing] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -344,6 +294,122 @@ export function ConceptMoodboardStage({ project }: ConceptMoodboardStageProps) {
 
   return (
     <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-6 px-4 py-6 sm:px-7 lg:grid-cols-12">
+      {/* Iteration Pulse Strip */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] px-4 py-3 shadow-[var(--shadow-sm)] lg:col-span-12">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+              <Layers className="h-3.5 w-3.5 text-[var(--accent)]" />
+              迭代脉络
+            </span>
+            {iterations.length > 0 ? (
+              <select
+                aria-label="切换当前迭代"
+                value={activeIteration?.iteration_id ?? ''}
+                onChange={(e) => void handleSwitchIteration(e.target.value)}
+                className="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs font-semibold text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              >
+                {iterations.map((it) => (
+                  <option key={it.iteration_id} value={it.iteration_id}>
+                    {it.title}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-xs text-[var(--muted)]">尚未创建迭代容器</span>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => setShowNewIter((v) => !v)}
+              className="min-h-7.5 px-2 text-[11.5px]"
+            >
+              <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+              新建迭代
+            </Button>
+            {activeIteration?.goal_md && (
+              <span className="hidden min-w-0 truncate border-l border-[var(--border)] pl-3 text-[12px] text-[var(--text-2)] xl:inline">
+                {activeIteration.goal_md.split('\n')[0]}
+              </span>
+            )}
+          </div>
+
+          {/* 3 Clickable Live Counters */}
+          <div className="flex min-w-0 w-full flex-wrap items-center gap-1.5 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => onNavigateStage?.('verify')}
+              className="inline-flex min-h-7.5 max-w-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] sm:text-[11.5px]"
+            >
+              <MessageSquareWarning className="h-3.5 w-3.5 flex-none text-[var(--tone-amber-text)]" />
+              待处理反馈
+              <span className="font-mono font-semibold text-[var(--text)] tabular-nums">
+                {pendingFeedbackCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateStage?.('explore')}
+              className="inline-flex min-h-7.5 max-w-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] sm:text-[11.5px]"
+            >
+              <Lightbulb className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
+              待拍板探索
+              <span className="font-mono font-semibold text-[var(--text)] tabular-nums">
+                {openTopicsCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLint?.()}
+              className="inline-flex min-h-7.5 max-w-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] sm:text-[11.5px]"
+            >
+              <ShieldCheck
+                className={`h-3.5 w-3.5 flex-none ${
+                  isEmptyGraph
+                    ? 'text-[var(--muted)]'
+                    : lintIssuesCount > 0
+                      ? 'text-[var(--tone-amber-text)]'
+                      : 'text-[var(--tone-emerald-text)]'
+                }`}
+              />
+              一致性体检
+              <span className="font-mono font-semibold text-[var(--text)] tabular-nums">
+                {isEmptyGraph ? '待起步' : lintIssuesCount > 0 ? `${lintIssuesCount} 项待修` : '0 冲突'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {showNewIter && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
+            <input
+              aria-label="新迭代名称"
+              value={newIterTitle}
+              onChange={(e) => setNewIterTitle(e.target.value)}
+              placeholder="迭代名称（如 V1.1 反馈打磨）"
+              className="h-8.5 w-52 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            />
+            <input
+              aria-label="本轮迭代目标"
+              value={newIterGoal}
+              onChange={(e) => setNewIterGoal(e.target.value)}
+              placeholder="本轮核心目标与成功标准"
+              className="h-8.5 min-w-[200px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            />
+            <Button
+              variant="primary"
+              disabled={createIteration.isPending}
+              onClick={() => void handleCreateIteration()}
+              className="min-h-8 px-3 text-xs"
+            >
+              创建并激活
+            </Button>
+            <Button variant="ghost" onClick={() => setShowNewIter(false)} className="min-h-8 px-2 text-xs">
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
+
       {/* Left 7 cols (58%): Hybrid Narrative Markdown + Structured Brief & Personas */}
       <div className="flex flex-col gap-6 lg:col-span-7">
         {/* 1. Narrative Document & Concept Brief */}
@@ -751,25 +817,71 @@ export function ConceptMoodboardStage({ project }: ConceptMoodboardStageProps) {
                     {/* 16:10 Visual Cover or Editorial Typographic Poster */}
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#161513]">
                       {imgSrc ? (
-                        <SmartImage src={imgSrc} alt={item.title} className="h-full w-full object-cover" />
+                        <>
+                          <SmartImage src={imgSrc} alt={item.title} className="h-full w-full object-cover" />
+                          <div className="absolute top-2 right-2 flex items-center gap-1">
+                            {href && (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`打开 ${item.title}`}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#161513]/75 text-white/90 backdrop-blur-sm transition-colors hover:bg-[var(--accent)] hover:text-white"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              aria-label={`移除 ${item.title}`}
+                              onClick={() => void handleRemoveMoodboard(item.item_id)}
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-[#161513]/75 text-white/90 backdrop-blur-sm transition-colors hover:bg-[var(--danger)] hover:text-white"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </>
                       ) : (
                         <div
                           style={{ background: palette.bg, color: palette.fg }}
-                          className="relative flex h-full w-full flex-col justify-between p-3.5"
+                          className="relative flex h-full w-full flex-col justify-between p-3"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              style={{ color: palette.accent }}
-                              className="font-mono text-[9.5px] font-semibold tracking-widest uppercase opacity-90"
-                            >
-                              {host || item.provider}
-                            </span>
-                            <span
-                              style={{ borderColor: `${palette.accent}44`, color: palette.accent }}
-                              className="rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase"
-                            >
-                              {item.provider}
-                            </span>
+                          <div className="relative z-10 flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                style={{ borderColor: `${palette.accent}44`, color: palette.accent }}
+                                className="flex-none rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase"
+                              >
+                                {item.provider === 'references' ? 'REF' : item.provider}
+                              </span>
+                              <span
+                                style={{ color: palette.accent }}
+                                className="truncate font-mono text-[9.5px] font-semibold tracking-wider uppercase opacity-90"
+                              >
+                                {host || item.provider}
+                              </span>
+                            </div>
+                            <div className="flex flex-none items-center gap-1">
+                              {href && (
+                                <a
+                                  href={href}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  aria-label={`打开 ${item.title}`}
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/35 text-white/90 backdrop-blur-sm transition-colors hover:bg-[var(--accent)] hover:text-white"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                aria-label={`移除 ${item.title}`}
+                                onClick={() => void handleRemoveMoodboard(item.item_id)}
+                                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-black/35 text-white/90 backdrop-blur-sm transition-colors hover:bg-[var(--danger)] hover:text-white"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
                           <div className="pointer-events-none absolute right-3 bottom-2 font-serif text-[44px] leading-none font-bold tracking-tighter opacity-12 select-none">
                             {monogram}
@@ -797,29 +909,6 @@ export function ConceptMoodboardStage({ project }: ConceptMoodboardStageProps) {
                           </div>
                         </div>
                       )}
-
-                      {/* Top-right floating quick actions (>=28px hit targets) */}
-                      <div className="absolute top-2 right-2 flex items-center gap-1">
-                        {href && (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`打开 ${item.title}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#161513]/75 text-white/90 backdrop-blur-sm transition-colors hover:bg-[var(--accent)] hover:text-white"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          aria-label={`移除 ${item.title}`}
-                          onClick={() => void handleRemoveMoodboard(item.item_id)}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-[#161513]/75 text-white/90 backdrop-blur-sm transition-colors hover:bg-[var(--danger)] hover:text-white"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
                     </div>
 
                     {/* Compact Caption & Note Footer */}

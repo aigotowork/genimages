@@ -1,0 +1,1111 @@
+"""Unified transactional Application Service for V5 ProductProject (consumed by BOTH REST and CLI)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+import copy
+from typing import Any
+
+from ..catalog import StyleCatalogStore
+from ..contracts.collab import ActorRef, AgentProposal, CollabThread, DesignDecision
+from ..contracts.design_graph import ChangeSetOp, TypedRef, derive_design_links
+from ..contracts.domain_model import BusinessRule, DomainArchitecture, DomainEntity, UserJourney
+from ..contracts.feature_space import ExplorationTopic, FeatureSpace, FeatureSpec
+from ..contracts.feedback import FeedbackItem
+from ..contracts.iteration import Iteration
+from ..contracts.product_project import ConceptSpace, ProductProject, ScreenNode
+from ..storage.design_store import DesignSystemStore
+from ..storage.product_store import (
+    ProductProjectStore,
+    build_hydrated_product_project,
+    build_resource_catalog,
+    sync_project_to_design_store,
+)
+from ..storage.reference_store import ReferenceStore
+from ..storage.workspace import WorkspaceStore
+from .product_lint import analyze_product_impact, lint_product_project
+
+
+class ProductService:
+    """Single transactional Application Service encapsulating all ProductProject mutations and queries."""
+
+    def __init__(
+        self,
+        product_store: ProductProjectStore,
+        wstore: WorkspaceStore,
+        design_store: DesignSystemStore,
+        reference_store: ReferenceStore,
+        catalog_store: StyleCatalogStore | None = None,
+    ) -> None:
+        self.product_store = product_store
+        self.wstore = wstore
+        self.design_store = design_store
+        self.reference_store = reference_store
+        self.catalog_store = catalog_store
+
+    def _mutate(
+        self,
+        project_id: str,
+        fn: Callable[[ProductProject], Any],
+        *,
+        expected_rev: int | None = None,
+        sync_design: bool = False,
+    ) -> tuple[ProductProject, Any]:
+        saved, result = self.product_store.mutate(
+            project_id,
+            fn,
+            expected_rev=expected_rev,
+            design_store=self.design_store,
+            reference_store=self.reference_store,
+        )
+        if sync_design and saved.visual_group:
+            sync_project_to_design_store(saved, self.design_store)
+        return saved, result
+
+    # ---- Queries ----
+
+    def list_projects(self) -> list[ProductProject]:
+        return self.product_store.list_projects(
+            design_store=self.design_store,
+            reference_store=self.reference_store,
+        )
+
+    def get_project(self, project_id: str) -> ProductProject:
+        proj = self.product_store.get_project(
+            project_id,
+            design_store=self.design_store,
+            reference_store=self.reference_store,
+        )
+        if proj is None:
+            raise FileNotFoundError(f"未找到产品项目：{project_id}")
+        return proj
+
+    def hydrate(
+        self,
+        project: ProductProject,
+        *,
+        view: str = "full",
+        iteration: str = "",
+        sections: str | list[str] | set[str] | None = None,
+    ) -> dict[str, Any]:
+        return build_hydrated_product_project(
+            project,
+            wstore=self.wstore,
+            design_store=self.design_store,
+            reference_store=self.reference_store,
+            catalog_store=self.catalog_store,
+            view=view,
+            iteration=iteration,
+            sections=sections,
+        )
+
+    def show(
+        self,
+        project_id: str,
+        *,
+        view: str = "full",
+        iteration: str = "",
+        sections: str | list[str] | set[str] | None = None,
+    ) -> dict[str, Any]:
+        proj = self.get_project(project_id)
+        return self.hydrate(proj, view=view, iteration=iteration, sections=sections)
+
+    def lint(self, project_id: str) -> dict[str, Any]:
+        return lint_product_project(self.get_project(project_id))
+
+    def impact(self, project_id: str, ref: str) -> dict[str, Any]:
+        return analyze_product_impact(self.get_project(project_id), ref)
+
+    def resource_catalog(
+        self,
+        *,
+        provider: str = "all",
+        q: str = "",
+        limit: int = 60,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        if self.catalog_store is None:
+            raise RuntimeError("catalog_store 未初始化")
+        return build_resource_catalog(
+            wstore=self.wstore,
+            reference_store=self.reference_store,
+            catalog_store=self.catalog_store,
+            provider=provider,
+            q=q,
+            limit=limit,
+            offset=offset,
+        )
+
+    # ---- Project lifecycle ----
+
+    def create_project(
+        self,
+        *,
+        title: str,
+        tagline: str = "",
+        concept_md: str = "",
+        project_id: str = "",
+        visual_group: str = "",
+        live_base_url: str = "",
+    ) -> ProductProject:
+        proj = self.product_store.create_project(
+            title=title,
+            tagline=tagline,
+            concept_md=concept_md,
+            project_id=project_id,
+            visual_group=visual_group,
+            live_base_url=live_base_url,
+        )
+        if proj.visual_group:
+            sync_project_to_design_store(proj, self.design_store)
+        return proj
+
+    def delete_project(self, project_id: str) -> bool:
+        removed = self.product_store.delete(project_id)
+        if not removed:
+            raise FileNotFoundError(f"未找到产品项目：{project_id}")
+        return True
+
+    # ---- Meta, Concept, Flow, Screens ----
+
+    def patch_meta(
+        self, project_id: str, body: dict[str, Any], *, expected_rev: int | None = None
+    ) -> ProductProject:
+        exp = expected_rev if expected_rev is not None else body.get("expected_rev")
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.apply_meta_patch(body, expected_rev=None),
+            expected_rev=exp,
+            sync_design=True,
+        )
+        return saved
+
+    def patch_concept(
+        self,
+        project_id: str,
+        body: dict[str, Any],
+        *,
+        merge: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, ConceptSpace]:
+        exp = expected_rev if expected_rev is not None else body.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.apply_concept_patch(body, merge=merge, expected_rev=None),
+            expected_rev=exp,
+            sync_design=True,
+        )
+
+    def patch_flow(
+        self, project_id: str, body: dict[str, Any], *, expected_rev: int | None = None
+    ) -> ProductProject:
+        exp = expected_rev if expected_rev is not None else body.get("expected_rev")
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.apply_flow_patch(body, expected_rev=None),
+            expected_rev=exp,
+            sync_design=True,
+        )
+        return saved
+
+    def upsert_screen(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        screen_id: str = "",
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, ScreenNode]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.upsert_screen(data, screen_id=screen_id, expected_rev=None),
+            expected_rev=exp,
+            sync_design=True,
+        )
+
+    def patch_screen(
+        self,
+        project_id: str,
+        screen_id: str,
+        body: dict[str, Any],
+        *,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, ScreenNode]:
+        exp = expected_rev if expected_rev is not None else body.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.apply_screen_patch(screen_id, body, expected_rev=None),
+            expected_rev=exp,
+            sync_design=True,
+        )
+
+    def delete_screen(
+        self, project_id: str, screen_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_screen(screen_id, expected_rev=None),
+            expected_rev=expected_rev,
+            sync_design=True,
+        )
+        return saved
+
+    # ---- Iterations ----
+
+    def upsert_iteration(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        iteration_id: str = "",
+        set_active: bool = False,
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, Iteration]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> Iteration:
+            if require_existing and p.get_iteration(iteration_id) is None:
+                raise FileNotFoundError(f"未找到迭代：{iteration_id}")
+            return p.upsert_iteration(data, iteration_id=iteration_id, set_active=set_active, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def set_active_iteration(
+        self, project_id: str, iteration_id: str, *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, Iteration]:
+        return self._mutate(
+            project_id,
+            lambda p: p.set_active_iteration(iteration_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+
+    def delete_iteration(
+        self, project_id: str, iteration_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_iteration(iteration_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    # ---- Feedbacks ----
+
+    def upsert_feedback(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        feedback_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, FeedbackItem]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> FeedbackItem:
+            if require_existing and p.get_feedback(feedback_id) is None:
+                raise FileNotFoundError(f"未找到反馈：{feedback_id}")
+            return p.upsert_feedback(data, feedback_id=feedback_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def delete_feedback(
+        self, project_id: str, feedback_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_feedback(feedback_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    def promote_feedback(
+        self,
+        project_id: str,
+        feedback_id: str,
+        *,
+        target: str = "topic",
+        title: str = "",
+        scope: str = "mvp",
+        iteration_id: str = "",
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, str]:
+        return self._mutate(
+            project_id,
+            lambda p: p.promote_feedback(
+                feedback_id,
+                target=target,
+                title=title,
+                scope=scope,
+                iteration_id=iteration_id,
+                expected_rev=None,
+            ),
+            expected_rev=expected_rev,
+        )
+
+    # ---- Explorations & Features ----
+
+    def upsert_exploration(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        topic_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, ExplorationTopic]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> ExplorationTopic:
+            if require_existing and p.get_exploration(topic_id) is None:
+                raise FileNotFoundError(f"未找到探索议题：{topic_id}")
+            return p.upsert_exploration(data, topic_id=topic_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def delete_exploration(
+        self, project_id: str, topic_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_exploration(topic_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    def decide_exploration(
+        self,
+        project_id: str,
+        topic_id: str,
+        option_id: str,
+        *,
+        rationale_md: str = "",
+        actor_name: str = "Product Lead",
+        actor_kind: str = "human",
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, DesignDecision]:
+        return self._mutate(
+            project_id,
+            lambda p: p.decide_exploration(
+                topic_id,
+                option_id,
+                rationale_md=rationale_md,
+                actor_name=actor_name,
+                actor_kind=actor_kind,
+                expected_rev=None,
+            ),
+            expected_rev=expected_rev,
+        )
+
+    def upsert_feature(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        feature_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, FeatureSpec]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> FeatureSpec:
+            if require_existing and p.get_feature(feature_id) is None:
+                raise FileNotFoundError(f"未找到功能规格：{feature_id}")
+            return p.upsert_feature(data, feature_id=feature_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def delete_feature(
+        self, project_id: str, feature_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_feature(feature_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    def patch_features(
+        self, project_id: str, body: dict[str, Any], *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, FeatureSpace]:
+        exp = expected_rev if expected_rev is not None else body.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.apply_features_patch(body, expected_rev=None),
+            expected_rev=exp,
+        )
+
+    # ---- Architecture (Entities, Rules, Journeys) ----
+
+    def upsert_entity(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        entity_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, DomainEntity]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> DomainEntity:
+            if require_existing and p.get_entity(entity_id) is None:
+                raise FileNotFoundError(f"未找到领域实体：{entity_id}")
+            return p.upsert_entity(data, entity_id=entity_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp, sync_design=True)
+
+    def delete_entity(
+        self, project_id: str, entity_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_entity(entity_id, expected_rev=None),
+            expected_rev=expected_rev,
+            sync_design=True,
+        )
+        return saved
+
+    def upsert_rule(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        rule_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, BusinessRule]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> BusinessRule:
+            if require_existing and p.get_rule(rule_id) is None:
+                raise FileNotFoundError(f"未找到业务规则：{rule_id}")
+            return p.upsert_rule(data, rule_id=rule_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp)
+
+    def delete_rule(
+        self, project_id: str, rule_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_rule(rule_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return saved
+
+    def upsert_journey(
+        self,
+        project_id: str,
+        data: dict[str, Any],
+        *,
+        journey_id: str = "",
+        require_existing: bool = False,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, UserJourney]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+
+        def _op(p: ProductProject) -> UserJourney:
+            if require_existing and p.get_journey(journey_id) is None:
+                raise FileNotFoundError(f"未找到用户旅程：{journey_id}")
+            return p.upsert_journey(data, journey_id=journey_id, expected_rev=None)
+
+        return self._mutate(project_id, _op, expected_rev=exp, sync_design=True)
+
+    def delete_journey(
+        self, project_id: str, journey_id: str, *, expected_rev: int | None = None
+    ) -> ProductProject:
+        saved, _ = self._mutate(
+            project_id,
+            lambda p: p.delete_journey(journey_id, expected_rev=None),
+            expected_rev=expected_rev,
+            sync_design=True,
+        )
+        return saved
+
+    def patch_architecture(
+        self, project_id: str, body: dict[str, Any], *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, DomainArchitecture]:
+        exp = expected_rev if expected_rev is not None else body.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.apply_architecture_patch(body, expected_rev=None),
+            expected_rev=exp,
+            sync_design=True,
+        )
+
+    # ---- Collaboration ----
+
+    def add_thread(
+        self, project_id: str, data: dict[str, Any], *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, CollabThread]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.add_thread(data, expected_rev=None),
+            expected_rev=exp,
+        )
+
+    def reply_thread(
+        self,
+        project_id: str,
+        thread_id: str,
+        *,
+        author: ActorRef | dict[str, Any] | str,
+        body_md: str,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, CollabThread]:
+        return self._mutate(
+            project_id,
+            lambda p: p.reply_thread(thread_id, author=author, body_md=body_md, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+
+    def toggle_thread(
+        self,
+        project_id: str,
+        thread_id: str,
+        *,
+        status: str | None = None,
+        title: str | None = None,
+        expected_rev: int | None = None,
+    ) -> tuple[ProductProject, CollabThread]:
+        return self._mutate(
+            project_id,
+            lambda p: p.toggle_thread(thread_id, status=status, title=title, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+
+    def add_decision(
+        self, project_id: str, data: dict[str, Any], *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, DesignDecision]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.add_decision(data, expected_rev=None),
+            expected_rev=exp,
+        )
+
+    def add_proposal(
+        self, project_id: str, data: dict[str, Any], *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, AgentProposal]:
+        exp = expected_rev if expected_rev is not None else data.get("expected_rev")
+        return self._mutate(
+            project_id,
+            lambda p: p.add_proposal(data, expected_rev=None),
+            expected_rev=exp,
+        )
+
+    def apply_proposal(
+        self, project_id: str, proposal_id: str, *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, AgentProposal]:
+        return self._mutate(
+            project_id,
+            lambda p: p.apply_proposal(proposal_id, expected_rev=None),
+            expected_rev=expected_rev,
+            sync_design=True,
+        )
+
+    def reject_proposal(
+        self, project_id: str, proposal_id: str, *, expected_rev: int | None = None
+    ) -> tuple[ProductProject, AgentProposal]:
+        return self._mutate(
+            project_id,
+            lambda p: p.reject_proposal(proposal_id, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+
+    # ---- Intent-Level Agent Primitives (ADR-018 Wave A) ----
+
+    @staticmethod
+    def _truncate_md(text: str, limit: int) -> str:
+        raw = str(text or "").strip()
+        if len(raw) <= limit:
+            return raw
+        cut = raw[:limit]
+        if "\n" in cut and cut.rfind("\n") > limit // 2:
+            cut = cut[: cut.rfind("\n")]
+        elif " " in cut and cut.rfind(" ") > limit // 2:
+            cut = cut[: cut.rfind(" ")]
+        return cut.rstrip(" \t\r\n-*#`") + "…"
+
+    def get_focused_context(self, project_id: str, focus: str = "") -> dict[str, Any]:
+        """Return a compact (<8 KB) focus-sliced context packet for external Agents."""
+        project = self.get_project(project_id)
+        hydrated = self.hydrate(project, view="full")
+        lint = hydrated["lint"]
+        all_links = [lnk.to_dict() for lnk in derive_design_links(project)]
+
+        active_iter_obj = project.get_iteration(project.active_iteration_id) if project.active_iteration_id else None
+        active_iteration = (
+            {
+                "iteration_id": active_iter_obj.iteration_id,
+                "title": active_iter_obj.title,
+                "status": active_iter_obj.status,
+                "goal_md": self._truncate_md(active_iter_obj.goal_md, 240),
+            }
+            if active_iter_obj is not None
+            else None
+        )
+
+        locked_decisions = [
+            {
+                "decision_id": d.decision_id,
+                "title": d.title,
+                "rationale_md": self._truncate_md(d.rationale_md, 200),
+                "affected_refs": list(d.affected_refs),
+            }
+            for d in project.decisions
+            if d.status == "accepted"
+        ][:10]
+
+        lint_summary = {
+            "valid": bool(lint.get("valid", True)),
+            "score": int(lint.get("score", 100)),
+            "error_count": int(lint.get("error_count", 0)),
+            "warning_count": int(lint.get("warning_count", 0)),
+        }
+
+        blockers: list[dict[str, str]] = [
+            {
+                "source": "lint",
+                "code": str(it.get("rule_id") or ""),
+                "target_ref": str(it.get("target_ref") or ""),
+                "message": str(it.get("message") or ""),
+            }
+            for it in (lint.get("issues") or [])
+            if it.get("severity") == "error"
+        ]
+        for act in hydrated.get("next_actions") or []:
+            if act.get("priority") == "p0" and act.get("id") != "lint-errors":
+                blockers.append(
+                    {
+                        "source": "action",
+                        "code": str(act.get("id") or ""),
+                        "target_ref": str(act.get("stage") or ""),
+                        "message": str(act.get("title") or ""),
+                    }
+                )
+
+        top_actions = [
+            {
+                "id": a.get("id", ""),
+                "priority": a.get("priority", "p1"),
+                "stage": a.get("stage", ""),
+                "title": a.get("title", ""),
+                "owner": a.get("owner", "agent"),
+                "cli_command": a.get("cli_command", ""),
+            }
+            for a in (hydrated.get("next_actions") or [])[:5]
+        ]
+
+        raw_focus = str(focus or "").strip()
+        focus_data: dict[str, Any]
+        scoped_links: list[dict[str, str]]
+
+        if not raw_focus:
+            focus_data = {
+                "kind": "overview",
+                "screens": [
+                    {
+                        "screen_id": n.screen_id,
+                        "title": n.title,
+                        "route": n.route,
+                        "role": n.role,
+                        "status": n.status,
+                    }
+                    for n in project.nodes
+                ],
+                "counts": {
+                    "screens": len(project.nodes),
+                    "edges": len(project.edges),
+                    "features": len(project.feature_space.features),
+                    "entities": len(project.architecture.entities),
+                    "topics_exploring": sum(1 for t in project.feature_space.topics if t.status == "exploring"),
+                    "feedbacks_open": sum(
+                        1 for fb in project.feedbacks if fb.status not in ("resolved", "verified", "wontfix")
+                    ),
+                    "pending_proposals": sum(1 for p in project.proposals if p.status == "pending"),
+                },
+            }
+            scoped_links = [
+                {"from_ref": l["from_ref"], "to_ref": l["to_ref"], "relation": l["relation"]}
+                for l in all_links[:40]
+            ]
+        else:
+            ref = TypedRef.parse(raw_focus)
+            if ref.kind == "brief":
+                open_explorations = [
+                    {
+                        "topic_id": t.topic_id,
+                        "title": t.title,
+                        "status": t.status,
+                        "options_count": len(t.options),
+                    }
+                    for t in project.feature_space.topics
+                    if t.status == "exploring"
+                ]
+                open_feedbacks = [
+                    {
+                        "feedback_id": fb.feedback_id,
+                        "title": fb.title,
+                        "severity": fb.severity,
+                        "status": fb.status,
+                        "target_ref": fb.target_ref,
+                    }
+                    for fb in project.feedbacks
+                    if fb.status not in ("resolved", "verified", "wontfix")
+                ]
+                focus_data = {
+                    "kind": "brief",
+                    "body_md": project.concept.body_md,
+                    "vision": project.concept.vision,
+                    "value_proposition": project.concept.value_proposition,
+                    "audience": project.concept.audience,
+                    "experience_principles": list(project.concept.experience_principles),
+                    "anti_goals": list(project.concept.anti_goals),
+                    "status": project.concept.status,
+                    "open_explorations": open_explorations,
+                    "open_feedbacks": open_feedbacks,
+                }
+                scoped_links = [
+                    l
+                    for l in all_links
+                    if l["from_ref"].startswith(("feedback:", "topic:", "decision:"))
+                    or l["to_ref"] == "concept"
+                ][:40]
+            elif ref.kind == "screen":
+                node = project.get_node(ref.id)
+                if node is None:
+                    raise FileNotFoundError(f"产品 {project.id} 中未找到页面：{ref.id}")
+                h_node = next(
+                    (hn for hn in (hydrated.get("flow") or {}).get("nodes") or [] if hn.get("screen_id") == node.screen_id),
+                    {},
+                )
+                features_by_id = {f.feature_id: f for f in project.feature_space.features}
+                entities_by_id = {e.entity_id: e for e in project.architecture.entities}
+                resolved_features = [
+                    {
+                        "feature_id": fid,
+                        "title": features_by_id[fid].title if fid in features_by_id else fid,
+                        "scope": features_by_id[fid].scope if fid in features_by_id else "",
+                        "priority": features_by_id[fid].priority if fid in features_by_id else "",
+                        "acceptance_criteria": list(features_by_id[fid].acceptance_criteria)
+                        if fid in features_by_id
+                        else [],
+                    }
+                    for fid in node.implements_features
+                ]
+                resolved_entities = [
+                    {
+                        "entity_id": eid,
+                        "name": entities_by_id[eid].name if eid in entities_by_id else eid,
+                        "summary": self._truncate_md(entities_by_id[eid].summary, 140) if eid in entities_by_id else "",
+                        "state_machine": {
+                            "initial": entities_by_id[eid].state_machine.initial,
+                            "states": list(entities_by_id[eid].state_machine.states),
+                            "transitions_count": len(entities_by_id[eid].state_machine.transitions),
+                        }
+                        if eid in entities_by_id and entities_by_id[eid].state_machine is not None
+                        else None,
+                    }
+                    for eid in node.touches_entities
+                ]
+                incoming_edges = [
+                    {"from_screen": e.from_screen, "trigger": e.trigger, "kind": e.kind}
+                    for e in project.edges
+                    if e.to_screen == node.screen_id
+                ]
+                outgoing_edges = [
+                    {"to_screen": e.to_screen, "trigger": e.trigger, "kind": e.kind}
+                    for e in project.edges
+                    if e.from_screen == node.screen_id
+                ]
+                target_prefix = f"screen:{node.screen_id}"
+                screen_feedbacks = [
+                    {
+                        "feedback_id": fb.feedback_id,
+                        "title": fb.title,
+                        "severity": fb.severity,
+                        "status": fb.status,
+                        "target_ref": fb.target_ref,
+                    }
+                    for fb in project.feedbacks
+                    if fb.target_ref == target_prefix or fb.target_ref.startswith(f"{target_prefix}#")
+                ]
+                sa = dict(h_node.get("screen_audit") or {})
+                sa_summary = {
+                    "audited": bool(sa.get("audited", False)),
+                    "hard_defects": int(sa.get("hard_defects", 0) or 0),
+                    "advisory_count": int(sa.get("advisory_count", 0) or 0),
+                    "target": str(sa.get("target") or ""),
+                }
+                wf_blocks, _ = node.effective_wireframe()
+                focus_data = {
+                    "kind": "screen",
+                    "screen_id": node.screen_id,
+                    "title": node.title,
+                    "route": node.route,
+                    "role": node.role,
+                    "status": node.status,
+                    "summary": node.summary,
+                    "user_goal": node.user_goal,
+                    "spec_md": self._truncate_md(node.spec_md, 1000),
+                    "wireframe": [{"label": wb.label, "kind": wb.kind, "span": wb.span} for wb in wf_blocks[:12]],
+                    "implements_features": resolved_features,
+                    "touches_entities": resolved_entities,
+                    "incoming_edges": incoming_edges,
+                    "outgoing_edges": outgoing_edges,
+                    "feedbacks": screen_feedbacks,
+                    "screen_audit": sa_summary,
+                }
+                scoped_links = [
+                    {"from_ref": l["from_ref"], "to_ref": l["to_ref"], "relation": l["relation"]}
+                    for l in all_links
+                    if l["from_ref"] == target_prefix
+                    or l["to_ref"] == target_prefix
+                    or l["to_ref"].startswith(f"{target_prefix}#")
+                ][:20]
+            elif ref.kind == "feature":
+                feat = project.get_feature(ref.id)
+                if feat is None:
+                    raise FileNotFoundError(f"产品 {project.id} 中未找到功能规格：{ref.id}")
+                target_ref = f"feature:{feat.feature_id}"
+                impact = analyze_product_impact(project, target_ref)
+                linked_screens = [
+                    {"screen_id": n.screen_id, "title": n.title, "route": n.route, "status": n.status}
+                    for n in project.nodes
+                    if feat.feature_id in n.implements_features
+                ]
+                focus_data = {
+                    "kind": "feature",
+                    "feature": feat.to_dict(),
+                    "impact": impact,
+                    "linked_screens": linked_screens,
+                }
+                scoped_links = [l for l in all_links if l["from_ref"] == target_ref or l["to_ref"] == target_ref]
+            elif ref.kind == "entity":
+                ent = project.get_entity(ref.id)
+                if ent is None:
+                    raise FileNotFoundError(f"产品 {project.id} 中未找到领域实体：{ref.id}")
+                target_ref = f"entity:{ent.entity_id}"
+                impact = analyze_product_impact(project, target_ref)
+                linked_screens = [
+                    {"screen_id": n.screen_id, "title": n.title, "route": n.route, "status": n.status}
+                    for n in project.nodes
+                    if ent.entity_id in n.touches_entities
+                ]
+                focus_data = {
+                    "kind": "entity",
+                    "entity": ent.to_dict(),
+                    "impact": impact,
+                    "linked_screens": linked_screens,
+                }
+                scoped_links = [l for l in all_links if l["from_ref"] == target_ref or l["to_ref"] == target_ref]
+            else:
+                raise ValueError(
+                    f"不支持的 focus 类型：{raw_focus}（可选：brief、screen:<sid>、feature:<fid>、entity:<eid>）"
+                )
+
+        return {
+            "id": project.id,
+            "title": project.title,
+            "tagline": project.tagline,
+            "rev": project.rev,
+            "active_iteration": active_iteration,
+            "locked_decisions": locked_decisions,
+            "focus": raw_focus or "overview",
+            "focus_data": focus_data,
+            "links": scoped_links,
+            "lint_summary": lint_summary,
+            "blockers": blockers,
+            "next_actions": top_actions,
+        }
+
+    def propose_changeset(
+        self,
+        project_id: str,
+        title: str,
+        rationale_md: str,
+        ops: list[Any],
+        *,
+        apply: bool = False,
+        author_name: str = "Agent",
+        author_kind: str = "agent",
+        expected_rev: int | None = None,
+    ) -> dict[str, Any]:
+        """Validate/preflight a multi-layer ChangeSet and either apply it atomically or enqueue as an AgentProposal."""
+        clean_title = str(title or "").strip()
+        if not clean_title:
+            raise ValueError("ChangeSet title 不能为空")
+        if not isinstance(ops, list) or not ops:
+            raise ValueError("ChangeSet ops 必须是非空数组")
+        normalized_ops = [ChangeSetOp.from_dict(item).to_dict() for item in ops]
+
+        current = self.get_project(project_id)
+        if expected_rev is not None:
+            current.check_rev(expected_rev)
+        lint_before = lint_product_project(current)
+        preview = copy.deepcopy(current)
+        ops_summary = preview.apply_changeset(normalized_ops, expected_rev=None)
+        lint_after = lint_product_project(preview)
+
+        if apply:
+            saved, exec_summary = self._mutate(
+                project_id,
+                lambda p: p.apply_changeset(normalized_ops, expected_rev=None),
+                expected_rev=expected_rev,
+                sync_design=True,
+            )
+            return {
+                "applied": True,
+                "rev": saved.rev,
+                "ops_count": len(normalized_ops),
+                "ops_summary": exec_summary,
+                "lint_before": lint_before,
+                "lint_after": lint_after,
+                "product": self.hydrate(saved),
+            }
+
+        proposal_data = {
+            "title": clean_title,
+            "rationale_md": str(rationale_md or ""),
+            "author": {"kind": str(author_kind or "agent").strip().lower(), "name": str(author_name or "Agent").strip()},
+            "target_stage": "flow",
+            "patch_type": "changeset",
+            "patch_payload": {"ops": normalized_ops},
+        }
+        saved, prop = self._mutate(
+            project_id,
+            lambda p: p.add_proposal(proposal_data, expected_rev=None),
+            expected_rev=expected_rev,
+        )
+        return {
+            "applied": False,
+            "rev": saved.rev,
+            "ops_count": len(normalized_ops),
+            "ops_summary": ops_summary,
+            "proposal": prop.to_dict(),
+            "lint_before": lint_before,
+            "lint_after": lint_after,
+        }
+
+    def verify_project(self, project_id: str) -> dict[str, Any]:
+        """Unified deterministic verification gate combining structural lint, visual slot readiness, and runtime probes."""
+        project = self.get_project(project_id)
+        hydrated = self.hydrate(project, view="full")
+        lint = hydrated["lint"]
+        readiness = hydrated.get("readiness") or {}
+        todos = hydrated.get("todos") or {}
+        nodes = (hydrated.get("flow") or {}).get("nodes") or []
+
+        blockers: list[dict[str, str]] = []
+        warnings: list[dict[str, str]] = []
+
+        for issue in lint.get("issues") or []:
+            entry = {
+                "layer": "structural",
+                "code": str(issue.get("rule_id") or ""),
+                "target_ref": str(issue.get("target_ref") or ""),
+                "message": str(issue.get("message") or ""),
+            }
+            if issue.get("severity") == "error":
+                blockers.append(entry)
+            else:
+                warnings.append(entry)
+
+        total_slots = int(readiness.get("total_slots", 0) or 0)
+        adopted_slots = int(readiness.get("adopted_slots", 0) or 0)
+        stale_slots = list(todos.get("stale_slots") or [])
+        missing_slots = list(todos.get("missing_slots") or [])
+        readiness_pct = int(readiness.get("readiness_pct", 0) or 0)
+        if total_slots > 0 and readiness_pct == 0 and adopted_slots > 0:
+            readiness_pct = int(round(adopted_slots * 100 / total_slots))
+
+        for slot in stale_slots:
+            warnings.append(
+                {
+                    "layer": "visual",
+                    "code": "VISUAL_STALE",
+                    "target_ref": f"screen:{slot.get('screen_id', '')}",
+                    "message": f"视觉画板已过期：{slot.get('screen_id', '')} ({slot.get('cell_key', '')})",
+                }
+            )
+        for slot in missing_slots:
+            warnings.append(
+                {
+                    "layer": "visual",
+                    "code": "VISUAL_MISSING",
+                    "target_ref": f"screen:{slot.get('screen_id', '')}",
+                    "message": f"视觉画板缺失：{slot.get('screen_id', '')} ({slot.get('cell_key', '')})",
+                }
+            )
+
+        audited_screens = 0
+        hard_defect_count = 0
+        advisory_count = 0
+        for n in nodes:
+            sa = n.get("screen_audit") or {}
+            if sa.get("audited"):
+                audited_screens += 1
+                hd = int(sa.get("hard_defects", 0) or 0)
+                adv = int(sa.get("advisory_count", 0) or 0)
+                hard_defect_count += hd
+                advisory_count += adv
+                if hd > 0:
+                    blockers.append(
+                        {
+                            "layer": "runtime",
+                            "code": "RUNTIME_HARD_DEFECT",
+                            "target_ref": f"screen:{n.get('screen_id', '')}",
+                            "message": f"路由 {n.get('route', '')} 存在 {hd} 项实机探针硬缺陷",
+                        }
+                    )
+                if adv > 0:
+                    warnings.append(
+                        {
+                            "layer": "runtime",
+                            "code": "RUNTIME_ADVISORY",
+                            "target_ref": f"screen:{n.get('screen_id', '')}",
+                            "message": f"路由 {n.get('route', '')} 存在 {adv} 项探针建议",
+                        }
+                    )
+
+        passed = len(blockers) == 0
+        if blockers:
+            gate_status = "blocked"
+        elif warnings:
+            gate_status = "needs_attention"
+        else:
+            gate_status = "ready"
+
+        return {
+            "project_id": project.id,
+            "rev": project.rev,
+            "passed": passed,
+            "gate_status": gate_status,
+            "structural": {
+                "valid": bool(lint.get("valid", True)),
+                "score": int(lint.get("score", 100)),
+                "error_count": int(lint.get("error_count", 0)),
+                "warning_count": int(lint.get("warning_count", 0)),
+            },
+            "visual": {
+                "total_slots": total_slots,
+                "adopted_slots": adopted_slots,
+                "stale_slots": len(stale_slots),
+                "missing_slots": len(missing_slots),
+                "readiness_pct": readiness_pct,
+            },
+            "runtime": {
+                "total_screens": len(nodes),
+                "audited_screens": audited_screens,
+                "hard_defect_count": hard_defect_count,
+                "advisory_count": advisory_count,
+                "live_base_url": project.live_base_url,
+            },
+            "blockers": blockers,
+            "warnings": warnings,
+        }

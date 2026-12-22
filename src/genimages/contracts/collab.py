@@ -44,11 +44,11 @@ VALID_ACTOR_KINDS = frozenset({"human", "agent"})
 VALID_THREAD_KINDS = frozenset({"question", "issue", "note"})
 VALID_THREAD_STATUSES = frozenset({"open", "resolved"})
 VALID_DECISION_STATUSES = frozenset({"proposed", "accepted", "superseded"})
-VALID_PROPOSAL_STAGES = frozenset({"concept", "flow", "system", "verify"})
-VALID_PROPOSAL_PATCH_TYPES = frozenset({"concept", "flow", "screen", "meta"})
+VALID_PROPOSAL_STAGES = frozenset({"concept", "features", "architecture", "flow", "system", "verify"})
+VALID_PROPOSAL_PATCH_TYPES = frozenset({"concept", "features", "architecture", "flow", "screen", "meta", "changeset"})
 VALID_PROPOSAL_STATUSES = frozenset({"pending", "applied", "rejected"})
 VALID_NEXT_ACTION_PRIORITIES = frozenset({"p0", "p1", "p2"})
-VALID_NEXT_ACTION_STAGES = frozenset({"concept", "flow", "system", "verify", "collab"})
+VALID_NEXT_ACTION_STAGES = frozenset({"concept", "features", "architecture", "flow", "system", "verify", "collab"})
 
 
 @dataclass

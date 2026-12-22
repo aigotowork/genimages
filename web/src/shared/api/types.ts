@@ -1476,8 +1476,15 @@ export interface DesignDecision {
   created_at: string;
 }
 
-export type AgentProposalStage = 'concept' | 'flow' | 'system' | 'verify';
-export type AgentProposalPatchType = 'concept' | 'flow' | 'screen' | 'meta';
+export type AgentProposalStage = 'concept' | 'features' | 'architecture' | 'flow' | 'system' | 'verify';
+export type AgentProposalPatchType =
+  | 'concept'
+  | 'features'
+  | 'architecture'
+  | 'flow'
+  | 'screen'
+  | 'meta'
+  | 'changeset';
 export type AgentProposalStatus = 'pending' | 'applied' | 'rejected';
 
 export interface AgentProposal {
@@ -1592,6 +1599,8 @@ export interface ScreenNode {
   bound_assets: ResourceRef[];
   bound_components: ResourceRef[];
   required_assets?: string[];
+  implements_features?: string[];
+  touches_entities?: string[];
   slots: WorkspaceSlot[];
   screen_audit?: {
     audited?: boolean;
@@ -1632,6 +1641,300 @@ export interface ProductCollabState {
   proposals: AgentProposal[];
 }
 
+export type IterationStatus = 'planned' | 'active' | 'shipped' | 'archived';
+
+export interface Iteration {
+  iteration_id: string;
+  title: string;
+  status: IterationStatus;
+  goal_md: string;
+  scope_notes_md: string;
+  rev?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FeedbackSource =
+  | 'human-review'
+  | 'user-interview'
+  | 'ux-probe'
+  | 'visual-diff'
+  | 'analytics'
+  | 'agent';
+export type FeedbackSeverity = 'p0' | 'p1' | 'p2' | 'insight';
+export type FeedbackStatus =
+  | 'new'
+  | 'triaged'
+  | 'exploring'
+  | 'planned'
+  | 'resolved'
+  | 'verified'
+  | 'wontfix';
+
+export interface FeedbackItem {
+  feedback_id: string;
+  title: string;
+  body_md: string;
+  source: FeedbackSource | string;
+  severity: FeedbackSeverity;
+  status: FeedbackStatus;
+  target_ref: string;
+  iteration_id: string;
+  evidence_refs: ResourceRef[];
+  promoted_to: string[];
+  rev?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type ExplorationTopicStatus = 'exploring' | 'decided' | 'parked';
+export type FeatureScope = 'mvp' | 'v2' | 'later' | 'out';
+export type FeaturePriority = 'p0' | 'p1' | 'p2';
+
+export interface ExplorationOption {
+  option_id: string;
+  title: string;
+  summary: string;
+  pros: string[];
+  cons: string[];
+  rationale_md: string;
+  attachments: ResourceRef[];
+}
+
+export interface ExplorationTopic {
+  topic_id: string;
+  title: string;
+  problem_md: string;
+  status: ExplorationTopicStatus;
+  iteration_id: string;
+  source_feedback_ids: string[];
+  options: ExplorationOption[];
+  chosen_option_id: string;
+  decision_id: string;
+  rev?: number;
+  updated_at?: string;
+}
+
+export interface FeatureSpec {
+  feature_id: string;
+  title: string;
+  category: string;
+  scope: FeatureScope;
+  priority: FeaturePriority;
+  status: LifecycleStatus;
+  iteration_id: string;
+  summary: string;
+  description_md: string;
+  persona_ids: string[];
+  topic_id: string;
+  source_feedback_ids: string[];
+  acceptance_criteria: string[];
+  rev?: number;
+  content_hash?: string;
+}
+
+export interface FeatureSpace {
+  overview_md: string;
+  topics: ExplorationTopic[];
+  features: FeatureSpec[];
+}
+
+export type EntityRelationKind = '1:1' | '1:N' | 'N:M' | 'owns' | 'references';
+export type BusinessRuleSeverity = 'must' | 'should';
+
+export interface EntityAttribute {
+  name: string;
+  type: string;
+  required: boolean;
+  note: string;
+}
+
+export interface EntityRelation {
+  target_entity: string;
+  kind: EntityRelationKind | string;
+  label: string;
+}
+
+export interface StateTransition {
+  from_state: string;
+  to_state: string;
+  trigger: string;
+  guard: string;
+}
+
+export interface EntityStateMachine {
+  initial: string;
+  states: string[];
+  transitions: StateTransition[];
+}
+
+export interface DomainEntity {
+  entity_id: string;
+  name: string;
+  summary: string;
+  notes_md: string;
+  attributes: EntityAttribute[];
+  invariants: string[];
+  relations: EntityRelation[];
+  state_machine: EntityStateMachine | null;
+  rev?: number;
+}
+
+export interface BusinessRule {
+  rule_id: string;
+  title: string;
+  scope: string;
+  severity: BusinessRuleSeverity;
+  rule_md: string;
+  linked_refs: string[];
+}
+
+export interface JourneyStep {
+  screen_id: string;
+  action: string;
+  outcome: string;
+  edge_case: string;
+}
+
+export interface UserJourney {
+  journey_id: string;
+  title: string;
+  persona_id: string;
+  goal: string;
+  narrative_md: string;
+  linked_feature_ids: string[];
+  steps: JourneyStep[];
+}
+
+export interface DomainArchitecture {
+  overview_md: string;
+  entities: DomainEntity[];
+  rules: BusinessRule[];
+  journeys: UserJourney[];
+}
+
+export interface LintIssue {
+  rule_id: string;
+  severity: 'error' | 'warning';
+  target_ref: string;
+  message: string;
+  hint: string;
+}
+
+export interface ProductLintReport {
+  valid: boolean;
+  score: number;
+  error_count: number;
+  warning_count: number;
+  issues: LintIssue[];
+}
+
+export interface ImpactNode {
+  ref: string;
+  label: string;
+  relation: string;
+}
+
+export interface ImpactAnalysis {
+  ref: string;
+  kind: string;
+  exists: boolean;
+  upstream: ImpactNode[];
+  downstream: ImpactNode[];
+  summary: string;
+}
+
+export interface DesignLink {
+  from_ref: string;
+  to_ref: string;
+  relation: string;
+  label?: string;
+}
+
+export interface ChangeSetOp {
+  op: string;
+  [k: string]: unknown;
+}
+
+export type VerifyGateStatus = 'ready' | 'needs_attention' | 'blocked';
+
+export interface VerifyFinding {
+  layer: 'structural' | 'visual' | 'runtime' | string;
+  code: string;
+  target_ref: string;
+  message: string;
+}
+
+export interface ProductVerifyReport {
+  project_id: string;
+  rev: number;
+  passed: boolean;
+  gate_status: VerifyGateStatus;
+  structural: {
+    valid: boolean;
+    score: number;
+    error_count: number;
+    warning_count: number;
+  };
+  visual: {
+    total_slots: number;
+    adopted_slots: number;
+    stale_slots: number;
+    missing_slots: number;
+    readiness_pct: number;
+  };
+  runtime: {
+    total_screens: number;
+    audited_screens: number;
+    hard_defect_count: number;
+    advisory_count: number;
+    live_base_url: string;
+  };
+  blockers: VerifyFinding[];
+  warnings: VerifyFinding[];
+}
+
+export interface FocusedContextPayload {
+  project_id?: string;
+  rev?: number;
+  focus?: string;
+  active_iteration?: {
+    iteration_id: string;
+    title: string;
+    status: string;
+    goal_md: string;
+  } | null;
+  locked_decisions?: Array<{
+    decision_id: string;
+    title: string;
+    rationale_md: string;
+    affected_refs: string[];
+  }>;
+  lint?: {
+    valid: boolean;
+    score: number;
+    error_count: number;
+    warning_count: number;
+  };
+  blockers?: Array<{
+    source: string;
+    code: string;
+    target_ref: string;
+    message: string;
+  }>;
+  top_actions?: Array<{
+    id: string;
+    priority: string;
+    stage: string;
+    title: string;
+    owner: string;
+    cli_command?: string;
+  }>;
+  focus_data?: Record<string, unknown>;
+  links?: DesignLink[];
+  [k: string]: unknown;
+}
+
 export interface ProductProjectSnapshot {
   id: string;
   title: string;
@@ -1639,6 +1942,14 @@ export interface ProductProjectSnapshot {
   visual_group: string;
   live_base_url: string;
   ux_scene_graph_path: string;
+  rev?: number;
+  active_iteration_id?: string;
+  iterations?: Iteration[];
+  feedbacks?: FeedbackItem[];
+  feature_space?: FeatureSpace;
+  architecture?: DomainArchitecture;
+  links?: DesignLink[];
+  lint?: ProductLintReport;
   concept: ConceptSpace;
   entities?: PrdEntity[];
   journeys?: PrdJourney[];
@@ -1655,6 +1966,9 @@ export interface ProductProjectSnapshot {
   collab?: ProductCollabState;
   stage_progress: {
     concept: boolean;
+    explore?: boolean;
+    features?: boolean;
+    architecture?: boolean;
     flow: boolean;
     system: boolean;
     verify: boolean;
@@ -1696,6 +2010,7 @@ export interface FlowPatchPayload {
   remove_node_id?: string;
   add_edge?: Partial<FlowEdge> & { from_screen: string; to_screen: string };
   remove_edge_id?: string;
+  expected_rev?: number;
 }
 
 export interface ScreenNodePatchPayload {
@@ -1712,6 +2027,164 @@ export interface ScreenNodePatchPayload {
   wireframe?: WireframeBlock[];
   bound_assets?: ResourceRef[];
   bound_components?: ResourceRef[];
+  implements_features?: string[];
+  touches_entities?: string[];
+  expected_rev?: number;
+}
+
+export interface CreateIterationPayload {
+  iteration_id?: string;
+  title: string;
+  status?: IterationStatus;
+  goal_md?: string;
+  scope_notes_md?: string;
+  set_active?: boolean;
+  expected_rev?: number;
+}
+
+export interface UpdateIterationPayload {
+  title?: string;
+  status?: IterationStatus;
+  goal_md?: string;
+  scope_notes_md?: string;
+  set_active?: boolean;
+  expected_rev?: number;
+}
+
+export interface CreateFeedbackPayload {
+  feedback_id?: string;
+  title: string;
+  body_md?: string;
+  source?: FeedbackSource | string;
+  severity?: FeedbackSeverity;
+  status?: FeedbackStatus;
+  target_ref?: string;
+  iteration_id?: string;
+  evidence_refs?: ResourceRef[];
+  expected_rev?: number;
+}
+
+export interface UpdateFeedbackPayload {
+  title?: string;
+  body_md?: string;
+  source?: FeedbackSource | string;
+  severity?: FeedbackSeverity;
+  status?: FeedbackStatus;
+  target_ref?: string;
+  iteration_id?: string;
+  evidence_refs?: ResourceRef[];
+  expected_rev?: number;
+}
+
+export interface PromoteFeedbackPayload {
+  target: 'topic' | 'feature';
+  title?: string;
+  scope?: FeatureScope;
+  iteration_id?: string;
+  expected_rev?: number;
+}
+
+export interface PromoteFeedbackResponse {
+  product: ProductProjectSnapshot;
+  created_ref: string;
+}
+
+export interface CreateExplorationPayload {
+  topic_id?: string;
+  title: string;
+  problem_md?: string;
+  status?: ExplorationTopicStatus;
+  iteration_id?: string;
+  source_feedback_ids?: string[];
+  options?: Array<Partial<ExplorationOption> & { title: string }>;
+  expected_rev?: number;
+}
+
+export interface UpdateExplorationPayload {
+  title?: string;
+  problem_md?: string;
+  status?: ExplorationTopicStatus;
+  iteration_id?: string;
+  source_feedback_ids?: string[];
+  options?: ExplorationOption[];
+  chosen_option_id?: string;
+  expected_rev?: number;
+}
+
+export interface DecideExplorationPayload {
+  option_id: string;
+  rationale_md?: string;
+  actor_name?: string;
+  expected_rev?: number;
+}
+
+export interface DecideExplorationResponse {
+  product: ProductProjectSnapshot;
+  decision: DesignDecision;
+}
+
+export interface CreateFeaturePayload {
+  feature_id?: string;
+  title: string;
+  category?: string;
+  scope?: FeatureScope;
+  priority?: FeaturePriority;
+  status?: LifecycleStatus;
+  iteration_id?: string;
+  summary?: string;
+  description_md?: string;
+  persona_ids?: string[];
+  topic_id?: string;
+  source_feedback_ids?: string[];
+  acceptance_criteria?: string[];
+  expected_rev?: number;
+}
+
+export interface UpdateFeaturePayload {
+  title?: string;
+  category?: string;
+  scope?: FeatureScope;
+  priority?: FeaturePriority;
+  status?: LifecycleStatus;
+  iteration_id?: string;
+  summary?: string;
+  description_md?: string;
+  persona_ids?: string[];
+  topic_id?: string;
+  source_feedback_ids?: string[];
+  acceptance_criteria?: string[];
+  expected_rev?: number;
+}
+
+export interface CreateEntityPayload {
+  entity_id?: string;
+  name: string;
+  summary?: string;
+  notes_md?: string;
+  attributes?: EntityAttribute[];
+  invariants?: string[];
+  relations?: EntityRelation[];
+  state_machine?: EntityStateMachine | null;
+  expected_rev?: number;
+}
+
+export interface UpdateEntityPayload {
+  name?: string;
+  summary?: string;
+  notes_md?: string;
+  attributes?: EntityAttribute[];
+  invariants?: string[];
+  relations?: EntityRelation[];
+  state_machine?: EntityStateMachine | null;
+  expected_rev?: number;
+}
+
+export interface UpdateArchitecturePayload {
+  overview_md?: string;
+  entities?: DomainEntity[];
+  rules?: BusinessRule[];
+  journeys?: UserJourney[];
+  expected_rev?: number;
 }
 
 export interface CreateProductThreadPayload {
@@ -1720,15 +2193,18 @@ export interface CreateProductThreadPayload {
   title: string;
   body_md?: string;
   author?: ActorRef;
+  expected_rev?: number;
 }
 
 export interface ReplyProductThreadPayload {
   body_md: string;
   author?: ActorRef;
+  expected_rev?: number;
 }
 
 export interface ToggleProductThreadPayload {
   status: CollabThreadStatus;
+  expected_rev?: number;
 }
 
 export interface CreateProductDecisionPayload {
@@ -1737,6 +2213,7 @@ export interface CreateProductDecisionPayload {
   rationale_md: string;
   affected_refs?: string[];
   created_by?: ActorRef;
+  expected_rev?: number;
 }
 
 export interface CreateProductProposalPayload {
@@ -1746,4 +2223,5 @@ export interface CreateProductProposalPayload {
   patch_type: AgentProposalPatchType;
   patch_payload: Record<string, unknown>;
   author?: ActorRef;
+  expected_rev?: number;
 }

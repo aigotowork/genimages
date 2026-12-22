@@ -1,3 +1,4 @@
+import { WireframePreview } from '@/features/product-workbench/WireframePreview';
 import { copyToClipboard } from '@/shared/api/client';
 import {
   useApplyProductProposalMutation,
@@ -7,10 +8,18 @@ import {
   useReplyProductThreadMutation,
   useToggleProductThreadMutation,
 } from '@/shared/api/queries';
-import type { CollabThreadKind, NextAction, ProductProjectSnapshot } from '@/shared/api/types';
+import type {
+  ChangeSetOp,
+  CollabThreadKind,
+  NextAction,
+  ProductProjectSnapshot,
+  WireframeBlock,
+} from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { Button } from '@/shared/ui/Button';
+import { renderInlineMarkdown } from '@/shared/utils/inlineMarkdown';
 import {
+  ArrowUpRight,
   Bot,
   Check,
   CheckCircle2,
@@ -29,11 +38,89 @@ import { useEffect, useMemo, useState } from 'react';
 type CollabTab = 'actions' | 'proposals' | 'threads' | 'decisions';
 
 const STAGE_LABELS: Record<string, string> = {
-  concept: '01 概念',
-  flow: '02 流程',
-  system: '03 视觉',
-  verify: '04 验证',
+  brief: '01 活文档与决策',
+  map: '02 产品画布',
+  stream: '03 演进与验闭',
+  concept: '01 活文档与决策',
+  explore: '03 演进与验闭',
+  features: '02 产品画布 · 功能',
+  architecture: '02 产品画布 · 架构',
+  flow: '02 产品画布',
+  system: '02 产品画布 · 规范',
+  verify: '03 演进与验闭',
 };
+
+const CHANGESET_OP_LABELS: Record<string, string> = {
+  set_brief: '更新产品概念',
+  upsert_iteration: '更新迭代',
+  upsert_feedback: '记录反馈',
+  upsert_exploration: '更新探索议题',
+  upsert_feature: '更新功能',
+  upsert_entity: '更新领域实体',
+  upsert_rule: '更新业务规则',
+  upsert_journey: '更新用户旅程',
+  upsert_thread: '新增协作讨论',
+  upsert_screen: '更新页面',
+  upsert_edge: '更新流转连线',
+  link_screen: '关联页面因果',
+  add_feature: '新增功能',
+  update_feature: '更新功能',
+  delete_feature: '删除功能',
+  add_screen: '新增页面',
+  add_node: '新增页面',
+  update_screen: '更新页面',
+  delete_screen: '删除页面',
+  remove_screen: '删除页面',
+  add_edge: '新增流转',
+  remove_edge: '移除流转',
+  update_concept: '更新概念',
+  set_concept: '更新概念',
+  add_entity: '新增实体',
+  update_entity: '更新实体',
+  delete_entity: '删除实体',
+  add_rule: '新增规则',
+  add_topic: '发起探索',
+  add_exploration: '发起探索',
+  decide_topic: '拍板探索',
+  add_feedback: '记录反馈',
+  add_decision: '锁定决策',
+  add_link: '关联因果',
+  link: '关联因果',
+  update_meta: '更新元信息',
+};
+
+export function formatChangeSetOp(raw: ChangeSetOp): { badge: string; detail: string } {
+  const opKey = String(raw.op ?? 'update').trim();
+  const badge = CHANGESET_OP_LABELS[opKey] ?? opKey;
+  const data =
+    raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
+      ? (raw.data as Record<string, unknown>)
+      : (raw as Record<string, unknown>);
+  const target =
+    (typeof data.title === 'string' && data.title.trim()) ||
+    (typeof data.name === 'string' && data.name.trim()) ||
+    (typeof data.screen_id === 'string' && data.screen_id.trim()) ||
+    (typeof data.feature_id === 'string' && data.feature_id.trim()) ||
+    (typeof data.entity_id === 'string' && data.entity_id.trim()) ||
+    (typeof data.rule_id === 'string' && data.rule_id.trim()) ||
+    (typeof data.journey_id === 'string' && data.journey_id.trim()) ||
+    (typeof data.topic_id === 'string' && data.topic_id.trim()) ||
+    (typeof data.from_ref === 'string' && typeof data.to_ref === 'string'
+      ? `${data.from_ref} → ${data.to_ref}`
+      : '') ||
+    (typeof data.from_screen === 'string' && typeof data.to_screen === 'string'
+      ? `${data.from_screen} → ${data.to_screen}`
+      : '') ||
+    (typeof data.target_ref === 'string' && data.target_ref.trim()) ||
+    '';
+  const extra =
+    (typeof data.route === 'string' && data.route.trim() ? data.route.trim() : '') ||
+    (typeof data.scope === 'string' && data.scope.trim() ? data.scope.trim().toUpperCase() : '') ||
+    (typeof data.relation === 'string' && data.relation.trim() ? data.relation.trim() : '') ||
+    (typeof raw.trigger === 'string' && raw.trigger.trim() ? raw.trigger.trim() : '');
+  const detail = [target, extra].filter(Boolean).join(' · ') || '结构变更';
+  return { badge, detail };
+}
 
 const THREAD_KIND_LABELS: Record<CollabThreadKind, string> = {
   question: '疑问',
@@ -80,11 +167,27 @@ function buildAgentContextMarkdown(p: ProductProjectSnapshot, actions: NextActio
 export interface CollabInboxDrawerProps {
   open: boolean;
   project: ProductProjectSnapshot;
-  activeStage?: 'concept' | 'flow' | 'system' | 'verify';
+  activeStage?:
+    | 'brief'
+    | 'map'
+    | 'stream'
+    | 'concept'
+    | 'explore'
+    | 'architecture'
+    | 'flow'
+    | 'system'
+    | 'verify';
+  onJumpToTarget?: (ref: string, stage?: string) => void;
   onClose: () => void;
 }
 
-export function CollabInboxDrawer({ open, project, activeStage, onClose }: CollabInboxDrawerProps) {
+export function CollabInboxDrawer({
+  open,
+  project,
+  activeStage,
+  onJumpToTarget,
+  onClose,
+}: CollabInboxDrawerProps) {
   const showToast = useToastStore((s) => s.showToast);
   const createThread = useCreateProductThreadMutation();
   const replyThread = useReplyProductThreadMutation();
@@ -132,8 +235,10 @@ export function CollabInboxDrawer({ open, project, activeStage, onClose }: Colla
 
   const targetRefOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string }> = [
-      { value: 'concept', label: '01 产品概念 (concept)' },
-      { value: 'system', label: '03 视觉系统与组件 (system)' },
+      { value: 'concept', label: '01 概念与脉络 (concept)' },
+      { value: 'features', label: '02 探索与范围 (features)' },
+      { value: 'architecture', label: '03 架构与画布 (architecture)' },
+      { value: 'system', label: '04 视觉与组件 (system)' },
     ];
     for (const node of project.flow.nodes) {
       opts.push({ value: `screen:${node.screen_id}#spec`, label: `页面规约 · ${node.title}` });
@@ -346,7 +451,7 @@ export function CollabInboxDrawer({ open, project, activeStage, onClose }: Colla
             <div className="flex flex-col gap-3.5">
               {sortedActions.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--border)] py-10 text-center text-xs text-[var(--muted)]">
-                  当前没有待处理缺口，四阶段进度已齐备。
+                  当前没有待处理缺口，五视角进度已齐备。
                 </div>
               ) : (
                 sortedActions.map((act) => {
@@ -387,32 +492,71 @@ export function CollabInboxDrawer({ open, project, activeStage, onClose }: Colla
                         <div className="text-[13px] font-semibold text-[var(--text)]">{act.title}</div>
                         {act.reason && (
                           <p className="m-0 mt-1 text-[12px] leading-relaxed text-[var(--text-2)]">
-                            {act.reason}
+                            {renderInlineMarkdown(act.reason)}
                           </p>
                         )}
                       </div>
 
-                      {cmdText && (
-                        <div className="flex flex-col gap-1.5">
-                          <pre className="m-0 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-2 font-mono text-[11px] leading-relaxed text-[var(--text)] select-all">
-                            {cmdText}
-                          </pre>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10.5px] text-[var(--muted)]">
-                              支持直接点击上方指令手动全选复制
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() => void copyToClipboard(cmdText, '已复制指令')}
-                              className="min-h-7.5 px-2.5 text-[11px]"
-                            >
-                              <ClipboardCopy className="h-3 w-3" />
-                              复制指令
-                            </Button>
-                          </div>
+                      {act.owner === 'human' && onJumpToTarget && (
+                        <div className="flex items-center justify-between gap-2">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            onClick={() => {
+                              onJumpToTarget(act.stage, act.stage);
+                              onClose();
+                            }}
+                            className="min-h-8 px-3 text-xs"
+                          >
+                            前往处理
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       )}
+
+                      {cmdText &&
+                        (act.owner === 'human' ? (
+                          <details className="rounded-lg border border-[var(--border)] bg-[var(--panel)]/60">
+                            <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-[11px] font-medium text-[var(--muted)] select-none hover:text-[var(--text)]">
+                              <span>Agent CLI 指令</span>
+                              <span className="font-mono text-[10px]">展开</span>
+                            </summary>
+                            <div className="flex flex-col gap-1.5 border-t border-[var(--border)] px-3 py-2">
+                              <pre className="m-0 overflow-x-auto rounded-md bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-[var(--text)] select-all">
+                                {cmdText}
+                              </pre>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => void copyToClipboard(cmdText, '已复制指令')}
+                                className="min-h-7 self-end px-2 text-[11px]"
+                              >
+                                <ClipboardCopy className="h-3 w-3" />
+                                复制指令
+                              </Button>
+                            </div>
+                          </details>
+                        ) : (
+                          <div className="flex flex-col gap-1.5">
+                            <pre className="m-0 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-2 font-mono text-[11px] leading-relaxed text-[var(--text)] select-all">
+                              {cmdText}
+                            </pre>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10.5px] text-[var(--muted)]">
+                                支持直接点击上方指令手动全选复制
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => void copyToClipboard(cmdText, '已复制指令')}
+                                className="min-h-7.5 px-2.5 text-[11px]"
+                              >
+                                <ClipboardCopy className="h-3 w-3" />
+                                复制指令
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
                     </div>
                   );
                 })
@@ -502,14 +646,77 @@ export function CollabInboxDrawer({ open, project, activeStage, onClose }: Colla
                         <div className="text-[13.5px] font-semibold text-[var(--text)]">{prop.title}</div>
                         {prop.rationale_md && (
                           <p className="m-0 text-[12px] leading-relaxed text-[var(--text-2)]">
-                            {prop.rationale_md}
+                            {renderInlineMarkdown(prop.rationale_md)}
                           </p>
                         )}
 
                         {patchKeys.length > 0 && (
-                          <pre className="m-0 max-h-36 overflow-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] p-2.5 font-mono text-[10.5px] text-[var(--text-2)]">
-                            {JSON.stringify(prop.patch_payload, null, 2)}
-                          </pre>
+                          <div className="flex flex-col gap-2">
+                            {prop.patch_type === 'changeset' && Array.isArray(prop.patch_payload?.ops) ? (
+                              <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5">
+                                <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
+                                  <span>事务性变更包（ChangeSet）</span>
+                                  <span className="font-mono">
+                                    {(prop.patch_payload.ops as ChangeSetOp[]).length} 步原子操作
+                                  </span>
+                                </div>
+                                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                                  {(prop.patch_payload.ops as ChangeSetOp[]).map((opItem, opIdx) => {
+                                    const { badge, detail } = formatChangeSetOp(opItem);
+                                    return (
+                                      <li
+                                        key={`${prop.proposal_id}-op-${opIdx}`}
+                                        className="flex items-center gap-2 text-[11.5px]"
+                                      >
+                                        <span className="flex-none rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)]">
+                                          {badge}
+                                        </span>
+                                        <span className="min-w-0 truncate text-[var(--text-2)]">
+                                          {detail}
+                                        </span>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              </div>
+                            ) : Array.isArray(prop.patch_payload?.wireframe) ? (
+                              <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5">
+                                <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
+                                  <span>结构线框变更预览</span>
+                                  <span className="font-mono">
+                                    {(prop.patch_payload.wireframe as WireframeBlock[]).length} 个区块
+                                  </span>
+                                </div>
+                                <WireframePreview
+                                  blocks={prop.patch_payload.wireframe as WireframeBlock[]}
+                                  compact
+                                />
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5 text-[11.5px]">
+                                {Object.entries(prop.patch_payload ?? {}).map(([k, v]) => (
+                                  <div key={k} className="flex items-baseline justify-between gap-2">
+                                    <span className="font-mono text-[10.5px] text-[var(--muted)]">{k}</span>
+                                    <span className="truncate text-right text-[var(--text-2)]">
+                                      {Array.isArray(v)
+                                        ? `${v.length} 项`
+                                        : typeof v === 'object' && v !== null
+                                          ? `${Object.keys(v as Record<string, unknown>).length} 字段`
+                                          : String(v ?? '—')}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <details className="rounded-lg border border-[var(--border)]/70 bg-[var(--panel)]/50">
+                              <summary className="cursor-pointer list-none px-2.5 py-1.5 text-[10.5px] font-medium text-[var(--muted)] select-none hover:text-[var(--text)]">
+                                查看原始 JSON
+                              </summary>
+                              <pre className="m-0 max-h-36 overflow-auto border-t border-[var(--border)] p-2.5 font-mono text-[10.5px] text-[var(--text-2)]">
+                                {JSON.stringify(prop.patch_payload, null, 2)}
+                              </pre>
+                            </details>
+                          </div>
                         )}
 
                         {isPending && (
@@ -683,7 +890,7 @@ export function CollabInboxDrawer({ open, project, activeStage, onClose }: Colla
                               </span>
                             </div>
                             <p className="m-0 text-[12px] leading-relaxed whitespace-pre-wrap text-[var(--text-2)]">
-                              {m.body_md}
+                              {renderInlineMarkdown(m.body_md)}
                             </p>
                           </div>
                         ))}
@@ -806,7 +1013,7 @@ export function CollabInboxDrawer({ open, project, activeStage, onClose }: Colla
                       </span>
                     </div>
                     <p className="m-0 text-[12px] leading-relaxed whitespace-pre-wrap text-[var(--text-2)]">
-                      {d.rationale_md}
+                      {renderInlineMarkdown(d.rationale_md)}
                     </p>
                     {d.affected_refs.length > 0 && (
                       <div className="flex flex-wrap gap-1">

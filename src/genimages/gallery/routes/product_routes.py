@@ -1,63 +1,44 @@
-"""Product-centric V4 REST routes (`/api/products/*` & `/api/resources/catalog`)."""
+"""Product-centric V5 Iterative Design Graph REST routes (`/api/products/*` & `/api/resources/catalog`)."""
 
 from __future__ import annotations
 
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
-from ...contracts.collab import ActorRef, AgentProposal, CollabThread, DesignDecision
-from ...storage.product_store import (
-    build_hydrated_product_project,
-    build_resource_catalog,
-    sync_project_to_design_store,
-)
+from ...suite.product_service import ProductService
 
 
-def _hydrate(ctx: Any, project: Any) -> dict[str, Any]:
-    return build_hydrated_product_project(
-        project,
-        wstore=ctx.store,
-        design_store=ctx.design_store,
-        reference_store=ctx.reference_store,
-        catalog_store=ctx.catalog_store,
+def _svc(ctx: Any) -> ProductService:
+    svc = getattr(ctx, "product_service", None)
+    if svc is not None:
+        return svc
+    return ProductService(
+        ctx.product_store,
+        ctx.store,
+        ctx.design_store,
+        ctx.reference_store,
+        ctx.catalog_store,
     )
 
 
-def _require_project(ctx: Any, project_id: str) -> Any:
-    proj = ctx.product_store.get_project(
-        project_id,
-        design_store=ctx.design_store,
-        reference_store=ctx.reference_store,
-    )
-    if proj is None:
-        raise FileNotFoundError(f"未找到产品项目：{project_id}")
-    return proj
+def _query_expected_rev(handler: Any) -> int | None:
+    raw = parse_qs(urlparse(handler.path).query).get("expected_rev", [""])[0].strip()
+    return int(raw) if raw else None
 
 
 def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -> bool:
+    svc = _svc(ctx)
     if path == "/api/resources/catalog":
         provider = (query.get("provider", ["all"])[0] or "all").strip()
         q = (query.get("q", [""])[0] or "").strip()
         limit = int((query.get("limit", ["60"])[0] or "60").strip())
         offset = int((query.get("offset", ["0"])[0] or "0").strip())
-        payload = build_resource_catalog(
-            wstore=ctx.store,
-            reference_store=ctx.reference_store,
-            catalog_store=ctx.catalog_store,
-            provider=provider,
-            q=q,
-            limit=limit,
-            offset=offset,
-        )
-        handler._send_json(payload)
+        handler._send_json(svc.resource_catalog(provider=provider, q=q, limit=limit, offset=offset))
         return True
 
     if path == "/api/products":
-        projects = ctx.product_store.list_projects(
-            design_store=ctx.design_store,
-            reference_store=ctx.reference_store,
-        )
+        projects = svc.list_projects()
         items = []
         for p in projects:
             items.append(
@@ -67,9 +48,14 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                     "tagline": p.tagline,
                     "visual_group": p.visual_group,
                     "live_base_url": p.live_base_url,
+                    "rev": p.rev,
+                    "active_iteration_id": p.active_iteration_id,
                     "screens_count": len(p.nodes),
                     "edges_count": len(p.edges),
                     "moodboard_count": len(p.concept.moodboard),
+                    "features_count": len(p.feature_space.features),
+                    "entities_count": len(p.architecture.entities),
+                    "feedbacks_count": len(p.feedbacks),
                     "open_threads": sum(1 for t in p.threads if t.status == "open"),
                     "pending_proposals": sum(1 for prop in p.proposals if prop.status == "pending"),
                     "updated_at": p.updated_at,
@@ -80,20 +66,40 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
 
     if path.startswith("/api/products/"):
         rest = path[len("/api/products/") :].strip("/")
-        if "/" not in rest and rest:
-            pid = unquote(rest)
-            proj = _require_project(ctx, pid)
-            handler._send_json(_hydrate(ctx, proj))
+        parts = [unquote(p) for p in rest.split("/") if p]
+        if len(parts) == 1:
+            pid = parts[0]
+            view = (query.get("view", ["full"])[0] or "full").strip().lower()
+            iteration = (query.get("iteration", [""])[0] or "").strip()
+            sections = (query.get("sections", [""])[0] or "").strip()
+            handler._send_json(svc.show(pid, view=view, iteration=iteration, sections=sections or None))
+            return True
+        if len(parts) == 2 and parts[1] == "lint":
+            handler._send_json(svc.lint(parts[0]))
+            return True
+        if len(parts) == 2 and parts[1] == "impact":
+            ref = (query.get("ref", [""])[0] or "").strip()
+            if not ref:
+                raise ValueError("缺少查询参数 ref（例如 feature:<id>、entity:<id>、screen:<id>）")
+            handler._send_json(svc.impact(parts[0], ref))
+            return True
+        if len(parts) == 2 and parts[1] == "context":
+            focus = (query.get("focus", [""])[0] or "").strip()
+            handler._send_json(svc.get_focused_context(parts[0], focus=focus))
+            return True
+        if len(parts) == 2 and parts[1] == "verify":
+            handler._send_json(svc.verify_project(parts[0]))
             return True
     return False
 
 
 def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool:
+    svc = _svc(ctx)
     if path == "/api/products":
         title = str(body.get("title") or "").strip()
         if not title:
             raise ValueError("产品名称 title 不能为空")
-        proj = ctx.product_store.create_project(
+        proj = svc.create_project(
             title=title,
             tagline=str(body.get("tagline") or "").strip(),
             concept_md=str(body.get("concept_md") or ""),
@@ -101,7 +107,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             visual_group=str(body.get("visual_group") or "").strip(),
             live_base_url=str(body.get("live_base_url") or "").strip(),
         )
-        handler._send_json(_hydrate(ctx, proj), HTTPStatus.CREATED)
+        handler._send_json(svc.hydrate(proj), HTTPStatus.CREATED)
         return True
 
     if not path.startswith("/api/products/"):
@@ -112,67 +118,144 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         return False
     pid = parts[0]
     action = parts[1]
-    proj = _require_project(ctx, pid)
+    exp_rev = body.get("expected_rev")
 
-    # POST /api/products/<id>/threads
-    if action == "threads" and len(parts) == 2:
-        thread = CollabThread.from_dict(body, lenient=False)
-        proj.threads.append(thread)
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved), HTTPStatus.CREATED)
+    # ---- Transactional ChangeSet (Intent-Level Agent Primitive) ----
+    if action == "changeset" and len(parts) == 2:
+        ops = body.get("ops")
+        if not isinstance(ops, list) or not ops:
+            raise ValueError("changeset 必须提供非空 ops 数组")
+        result = svc.propose_changeset(
+            pid,
+            title=str(body.get("title") or "Agent ChangeSet"),
+            rationale_md=str(body.get("rationale_md") or body.get("rationale") or ""),
+            ops=ops,
+            apply=bool(body.get("apply", False)),
+            author_name=str(body.get("author_name") or "Agent"),
+            author_kind=str(body.get("author_kind") or "agent"),
+            expected_rev=exp_rev,
+        )
+        status = HTTPStatus.OK if result.get("applied") else HTTPStatus.CREATED
+        handler._send_json(result, status)
         return True
 
-    # POST /api/products/<id>/threads/<tid>/messages
+    # ---- Screens ----
+    if action == "screens" and len(parts) == 2:
+        saved, _ = svc.upsert_screen(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    # ---- Iterations ----
+    if action == "iterations" and len(parts) == 2:
+        saved, _ = svc.upsert_iteration(
+            pid, body, set_active=bool(body.get("set_active")), expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    # ---- Feedbacks ----
+    if action == "feedbacks" and len(parts) == 2:
+        saved, _ = svc.upsert_feedback(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    if action == "feedbacks" and len(parts) == 4 and parts[3] == "promote":
+        fb_id = parts[2]
+        saved, created_ref = svc.promote_feedback(
+            pid,
+            fb_id,
+            target=str(body.get("target") or "topic"),
+            title=str(body.get("title") or ""),
+            scope=str(body.get("scope") or "mvp"),
+            iteration_id=str(body.get("iteration_id") or ""),
+            expected_rev=exp_rev,
+        )
+        handler._send_json({"product": svc.hydrate(saved), "created_ref": created_ref}, HTTPStatus.CREATED)
+        return True
+
+    # ---- Explorations ----
+    if action == "explorations" and len(parts) == 2:
+        saved, _ = svc.upsert_exploration(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    if action == "explorations" and len(parts) == 4 and parts[3] == "decide":
+        topic_id = parts[2]
+        option_id = str(body.get("option_id") or "").strip()
+        if not option_id:
+            raise ValueError("decide 必须提供 option_id")
+        saved, decision = svc.decide_exploration(
+            pid,
+            topic_id,
+            option_id,
+            rationale_md=str(body.get("rationale_md") or body.get("rationale") or ""),
+            actor_name=str(body.get("actor_name") or "Product Lead"),
+            actor_kind=str(body.get("actor_kind") or "human"),
+            expected_rev=exp_rev,
+        )
+        handler._send_json({"product": svc.hydrate(saved), "decision": decision.to_dict()})
+        return True
+
+    # ---- Features ----
+    if action == "features" and len(parts) == 2:
+        saved, _ = svc.upsert_feature(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    # ---- Entities, Rules, Journeys ----
+    if action == "entities" and len(parts) == 2:
+        saved, _ = svc.upsert_entity(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    if action == "rules" and len(parts) == 2:
+        saved, _ = svc.upsert_rule(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    if action == "journeys" and len(parts) == 2:
+        saved, _ = svc.upsert_journey(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
+    # ---- Collab (Threads, Decisions, Proposals) ----
+    if action == "threads" and len(parts) == 2:
+        saved, _ = svc.add_thread(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
+        return True
+
     if action == "threads" and len(parts) == 4 and parts[3] == "messages":
         tid = parts[2]
-        thread = proj.get_thread(tid)
-        if thread is None:
-            raise FileNotFoundError(f"未找到讨论线程：{tid}")
-        author = ActorRef.from_dict(body.get("author"), lenient=False)
         body_md = str(body.get("body_md") or body.get("body") or "")
-        thread.add_message(author, body_md)
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved), HTTPStatus.CREATED)
+        saved, _ = svc.reply_thread(pid, tid, author=body.get("author"), body_md=body_md, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
         return True
 
-    # POST /api/products/<id>/decisions
     if action == "decisions" and len(parts) == 2:
-        decision = DesignDecision.from_dict(body, lenient=False)
-        proj.decisions.append(decision)
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved), HTTPStatus.CREATED)
+        saved, _ = svc.add_decision(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
         return True
 
-    # POST /api/products/<id>/proposals
     if action == "proposals" and len(parts) == 2:
-        proposal = AgentProposal.from_dict(body, lenient=False)
-        proj.proposals.append(proposal)
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved), HTTPStatus.CREATED)
+        saved, _ = svc.add_proposal(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved), HTTPStatus.CREATED)
         return True
 
-    # POST /api/products/<id>/proposals/<pid>/apply
     if action == "proposals" and len(parts) == 4 and parts[3] == "apply":
-        prop_id = parts[2]
-        proj.apply_proposal(prop_id)
-        saved = ctx.product_store.save(proj)
-        if saved.visual_group:
-            sync_project_to_design_store(saved, ctx.design_store)
-        handler._send_json(_hydrate(ctx, saved))
+        saved, _ = svc.apply_proposal(pid, parts[2], expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
         return True
 
-    # POST /api/products/<id>/proposals/<pid>/reject
     if action == "proposals" and len(parts) == 4 and parts[3] == "reject":
-        prop_id = parts[2]
-        proj.reject_proposal(prop_id)
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved))
+        saved, _ = svc.reject_proposal(pid, parts[2], expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
         return True
 
     return False
 
 
 def handle_patch(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool:
+    svc = _svc(ctx)
     if not path.startswith("/api/products/"):
         return False
     rest = path[len("/api/products/") :].strip("/")
@@ -181,66 +264,157 @@ def handle_patch(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> boo
         return False
     pid = parts[0]
     action = parts[1]
-    proj = _require_project(ctx, pid)
+    exp_rev = body.get("expected_rev")
 
     if action == "meta" and len(parts) == 2:
-        proj.apply_meta_patch(body)
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved))
+        saved = svc.patch_meta(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
         return True
 
     if action == "concept" and len(parts) == 2:
-        proj.apply_concept_patch(body, merge=False)
-        saved = ctx.product_store.save(proj)
-        if saved.visual_group:
-            sync_project_to_design_store(saved, ctx.design_store)
-        handler._send_json(_hydrate(ctx, saved))
+        saved, _ = svc.patch_concept(pid, body, merge=False, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
         return True
 
     if action == "flow" and len(parts) == 2:
-        proj.apply_flow_patch(body)
-        saved = ctx.product_store.save(proj)
-        if saved.visual_group:
-            sync_project_to_design_store(saved, ctx.design_store)
-        handler._send_json(_hydrate(ctx, saved))
+        saved = svc.patch_flow(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
         return True
 
     if action == "screens" and len(parts) == 3:
         screen_id = parts[2].strip().lower()
-        proj.apply_screen_patch(screen_id, body)
-        saved = ctx.product_store.save(proj)
-        if saved.visual_group:
-            sync_project_to_design_store(saved, ctx.design_store)
-        handler._send_json(_hydrate(ctx, saved))
+        saved, _ = svc.patch_screen(pid, screen_id, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
         return True
 
+    # ---- Iterations ----
+    if action == "iterations" and len(parts) == 3:
+        saved, _ = svc.upsert_iteration(
+            pid,
+            body,
+            iteration_id=parts[2],
+            set_active=bool(body.get("set_active")),
+            require_existing=True,
+            expected_rev=exp_rev,
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    # ---- Feedbacks ----
+    if action == "feedbacks" and len(parts) == 3:
+        saved, _ = svc.upsert_feedback(
+            pid, body, feedback_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    # ---- Explorations ----
+    if action == "explorations" and len(parts) == 3:
+        saved, _ = svc.upsert_exploration(
+            pid, body, topic_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    # ---- Features (bulk & single) ----
+    if action == "features" and len(parts) == 2:
+        saved, _ = svc.patch_features(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    if action == "features" and len(parts) == 3:
+        saved, _ = svc.upsert_feature(
+            pid, body, feature_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    # ---- Entities, Rules, Journeys & Architecture ----
+    if action == "entities" and len(parts) == 3:
+        saved, _ = svc.upsert_entity(
+            pid, body, entity_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    if action == "rules" and len(parts) == 3:
+        saved, _ = svc.upsert_rule(
+            pid, body, rule_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    if action == "journeys" and len(parts) == 3:
+        saved, _ = svc.upsert_journey(
+            pid, body, journey_id=parts[2], require_existing=True, expected_rev=exp_rev
+        )
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    if action == "architecture" and len(parts) == 2:
+        saved, _ = svc.patch_architecture(pid, body, expected_rev=exp_rev)
+        handler._send_json(svc.hydrate(saved))
+        return True
+
+    # ---- Threads ----
     if action == "threads" and len(parts) == 3:
-        tid = parts[2]
-        thread = proj.get_thread(tid)
-        if thread is None:
-            raise FileNotFoundError(f"未找到讨论线程：{tid}")
-        if "status" in body:
-            thread.set_status(str(body.get("status") or ""))
-        if "title" in body:
-            t = str(body.get("title") or "").strip()
-            if not t:
-                raise ValueError("CollabThread.title 不能为空")
-            thread.title = t
-        saved = ctx.product_store.save(proj)
-        handler._send_json(_hydrate(ctx, saved))
+        saved, _ = svc.toggle_thread(
+            pid,
+            parts[2],
+            status=body.get("status") if "status" in body else None,
+            title=body.get("title") if "title" in body else None,
+            expected_rev=exp_rev,
+        )
+        handler._send_json(svc.hydrate(saved))
         return True
 
     return False
 
 
 def handle_delete(handler: Any, ctx: Any, path: str) -> bool:
-    if path.startswith("/api/products/"):
-        rest = path[len("/api/products/") :].strip("/")
-        if "/" not in rest and rest:
-            pid = unquote(rest)
-            removed = ctx.product_store.delete(pid)
-            if not removed:
-                raise FileNotFoundError(f"未找到产品项目：{pid}")
-            handler._send_json({"deleted": pid})
+    svc = _svc(ctx)
+    if not path.startswith("/api/products/"):
+        return False
+    rest = path[len("/api/products/") :].strip("/")
+    parts = [unquote(p) for p in rest.split("/") if p]
+    if len(parts) == 1:
+        pid = parts[0]
+        svc.delete_project(pid)
+        handler._send_json({"deleted": pid})
+        return True
+    if len(parts) == 3:
+        pid, action, item_id = parts[0], parts[1], parts[2]
+        exp_rev = _query_expected_rev(handler)
+        if action == "screens":
+            saved = svc.delete_screen(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "iterations":
+            saved = svc.delete_iteration(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "feedbacks":
+            saved = svc.delete_feedback(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "explorations":
+            saved = svc.delete_exploration(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "features":
+            saved = svc.delete_feature(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "entities":
+            saved = svc.delete_entity(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "rules":
+            saved = svc.delete_rule(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
+            return True
+        if action == "journeys":
+            saved = svc.delete_journey(pid, item_id, expected_rev=exp_rev)
+            handler._send_json(svc.hydrate(saved))
             return True
     return False

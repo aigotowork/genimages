@@ -132,7 +132,7 @@ export function SystemComponentsStage({ project, onOpenScreen }: SystemComponent
                         >
                           <div
                             style={{ backgroundColor: hex }}
-                            className="relative h-12 w-full ring-1 ring-inset ring-black/10"
+                            className="relative h-12 w-full ring-1 ring-inset ring-black/15"
                           >
                             {copied && (
                               <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] text-white">

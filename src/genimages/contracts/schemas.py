@@ -484,7 +484,7 @@ COLLAB_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "CollabPrimitives",
     "type": "object",
-    "description": "V4 一等人机协作原语契约（CollabThread / DesignDecision / AgentProposal / NextAction）。",
+    "description": "V5 一等人机协作原语契约（CollabThread / DesignDecision / AgentProposal / NextAction）。",
     "properties": {
         "threads": {
             "type": "array",
@@ -495,7 +495,7 @@ COLLAB_SCHEMA: dict[str, Any] = {
                     "thread_id": {"type": "string"},
                     "target_ref": {
                         "type": "string",
-                        "description": "锚定目标：concept | screen:<id>#spec | screen:<id>#wireframe | edge:<id> | slot:<screen>:<plat>:<state> | system",
+                        "description": "锚定目标：concept | feature:<id> | topic:<id> | entity:<id> | rule:<id> | journey:<id> | feedback:<id> | screen:<id>#spec | screen:<id>#wireframe | edge:<id> | slot:<screen>:<plat>:<state> | system",
                     },
                     "kind": {"type": "string", "enum": ["question", "issue", "note"], "default": "question"},
                     "status": {"type": "string", "enum": ["open", "resolved"], "default": "open"},
@@ -562,8 +562,8 @@ COLLAB_SCHEMA: dict[str, Any] = {
                             "name": {"type": "string"},
                         },
                     },
-                    "target_stage": {"type": "string", "enum": ["concept", "flow", "system", "verify"]},
-                    "patch_type": {"type": "string", "enum": ["concept", "flow", "screen", "meta"]},
+                    "target_stage": {"type": "string", "enum": ["concept", "features", "architecture", "flow", "system", "verify"]},
+                    "patch_type": {"type": "string", "enum": ["concept", "features", "architecture", "flow", "screen", "meta"]},
                     "patch_payload": {"type": "object"},
                     "status": {"type": "string", "enum": ["pending", "applied", "rejected"], "default": "pending"},
                     "created_at": {"type": "string"},
@@ -578,7 +578,7 @@ COLLAB_SCHEMA: dict[str, Any] = {
                 "required": ["id", "stage", "title"],
                 "properties": {
                     "id": {"type": "string"},
-                    "stage": {"type": "string", "enum": ["concept", "flow", "system", "verify", "collab"]},
+                    "stage": {"type": "string", "enum": ["concept", "features", "architecture", "flow", "system", "verify", "collab"]},
                     "priority": {"type": "string", "enum": ["p0", "p1", "p2"]},
                     "title": {"type": "string"},
                     "reason": {"type": "string"},
@@ -627,20 +627,257 @@ DESIGN_SYSTEM_SCHEMA: dict[str, Any] = {
     },
 }
 
+ITERATION_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Iteration",
+    "type": "object",
+    "description": "V5 迭代容器契约（POST/PATCH /api/products/<id>/iterations 或 genimages product iteration）。",
+    "required": ["title"],
+    "properties": {
+        "iteration_id": {"type": "string"},
+        "title": {"type": "string"},
+        "status": {"type": "string", "enum": ["planned", "active", "shipped", "archived"], "default": "active"},
+        "goal_md": {"type": "string"},
+        "scope_notes_md": {"type": "string"},
+        "rev": {"type": "integer", "minimum": 1, "default": 1},
+        "created_at": {"type": "string"},
+        "updated_at": {"type": "string"},
+    },
+}
+
+FEEDBACK_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "FeedbackItem",
+    "type": "object",
+    "description": "V5 反馈与证据闭环契约（/api/products/<id>/feedbacks 与 /promote）。",
+    "required": ["title"],
+    "properties": {
+        "feedback_id": {"type": "string"},
+        "title": {"type": "string"},
+        "body_md": {"type": "string"},
+        "source": {
+            "type": "string",
+            "enum": ["human-review", "user-interview", "ux-probe", "visual-diff", "analytics", "agent"],
+            "default": "human-review",
+        },
+        "severity": {"type": "string", "enum": ["p0", "p1", "p2", "insight"], "default": "p1"},
+        "status": {
+            "type": "string",
+            "enum": ["new", "triaged", "exploring", "planned", "resolved", "verified", "wontfix"],
+            "default": "new",
+        },
+        "target_ref": {"type": "string"},
+        "iteration_id": {"type": "string"},
+        "evidence_refs": {"type": "array", "items": {"type": "object"}},
+        "promoted_to": {"type": "array", "items": {"type": "string"}},
+        "rev": {"type": "integer", "minimum": 1, "default": 1},
+        "created_at": {"type": "string"},
+        "updated_at": {"type": "string"},
+    },
+}
+
+FEATURE_SPACE_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "FeatureSpace",
+    "type": "object",
+    "description": "V5 探索议题与功能范围矩阵契约（/api/products/<id>/explorations、/features）。",
+    "properties": {
+        "overview_md": {"type": "string"},
+        "topics": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "topic_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "problem_md": {"type": "string"},
+                    "status": {"type": "string", "enum": ["exploring", "decided", "parked"], "default": "exploring"},
+                    "iteration_id": {"type": "string"},
+                    "source_feedback_ids": {"type": "array", "items": {"type": "string"}},
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["title"],
+                            "properties": {
+                                "option_id": {"type": "string"},
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "pros": {"type": "array", "items": {"type": "string"}},
+                                "cons": {"type": "array", "items": {"type": "string"}},
+                                "rationale_md": {"type": "string"},
+                                "attachments": {"type": "array", "items": {"type": "object"}},
+                            },
+                        },
+                    },
+                    "chosen_option_id": {"type": "string"},
+                    "decision_id": {"type": "string"},
+                    "rev": {"type": "integer", "minimum": 1, "default": 1},
+                    "updated_at": {"type": "string"},
+                },
+            },
+        },
+        "features": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "feature_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "category": {"type": "string", "default": "Core"},
+                    "scope": {"type": "string", "enum": ["mvp", "v2", "later", "out"], "default": "mvp"},
+                    "priority": {"type": "string", "enum": ["p0", "p1", "p2"], "default": "p1"},
+                    "status": {"type": "string", "enum": ["draft", "proposed", "approved", "archived"], "default": "draft"},
+                    "iteration_id": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "description_md": {"type": "string"},
+                    "persona_ids": {"type": "array", "items": {"type": "string"}},
+                    "topic_id": {"type": "string"},
+                    "source_feedback_ids": {"type": "array", "items": {"type": "string"}},
+                    "acceptance_criteria": {"type": "array", "items": {"type": "string"}},
+                    "rev": {"type": "integer", "minimum": 1, "default": 1},
+                    "content_hash": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
+DOMAIN_ARCHITECTURE_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "DomainArchitecture",
+    "type": "object",
+    "description": "V5 领域实体、状态机、业务规则与用户旅程契约（/api/products/<id>/entities 与 /architecture）。",
+    "properties": {
+        "overview_md": {"type": "string"},
+        "entities": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                    "entity_id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "notes_md": {"type": "string"},
+                    "attributes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["name"],
+                            "properties": {
+                                "name": {"type": "string"},
+                                "type": {"type": "string", "default": "string"},
+                                "required": {"type": "boolean", "default": True},
+                                "note": {"type": "string"},
+                            },
+                        },
+                    },
+                    "invariants": {"type": "array", "items": {"type": "string"}},
+                    "relations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["target_entity"],
+                            "properties": {
+                                "target_entity": {"type": "string"},
+                                "kind": {"type": "string", "enum": ["1:1", "1:N", "N:M", "owns", "references"]},
+                                "label": {"type": "string"},
+                            },
+                        },
+                    },
+                    "state_machine": {
+                        "type": ["object", "null"],
+                        "properties": {
+                            "initial": {"type": "string"},
+                            "states": {"type": "array", "items": {"type": "string"}},
+                            "transitions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["from_state", "to_state", "trigger"],
+                                    "properties": {
+                                        "from_state": {"type": "string"},
+                                        "to_state": {"type": "string"},
+                                        "trigger": {"type": "string"},
+                                        "guard": {"type": "string"},
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    "rev": {"type": "integer", "minimum": 1, "default": 1},
+                },
+            },
+        },
+        "rules": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "rule_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "scope": {"type": "string", "default": "global"},
+                    "severity": {"type": "string", "enum": ["must", "should"], "default": "must"},
+                    "rule_md": {"type": "string"},
+                    "linked_refs": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+        "journeys": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "journey_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "persona_id": {"type": "string"},
+                    "goal": {"type": "string"},
+                    "narrative_md": {"type": "string"},
+                    "linked_feature_ids": {"type": "array", "items": {"type": "string"}},
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["screen_id", "action"],
+                            "properties": {
+                                "screen_id": {"type": "string"},
+                                "action": {"type": "string"},
+                                "outcome": {"type": "string"},
+                                "edge_case": {"type": "string"},
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}
+
 PRODUCT_PROJECT_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "ProductProject",
     "type": "object",
-    "description": "V4 统一产品设计聚合根契约（/api/products/* 与 genimages product create/list/show/set-concept/set-flow/thread/decision/proposal）。",
+    "description": "V5 演进式产品设计图谱聚合根契约（/api/products/* 与 genimages product *）。",
     "required": ["title"],
     "properties": {
-        "schema_version": {"type": "string", "default": "4.0"},
+        "schema_version": {"type": "string", "default": "5.0"},
         "id": {"type": "string"},
         "title": {"type": "string"},
         "tagline": {"type": "string"},
         "visual_group": {"type": "string"},
         "live_base_url": {"type": "string", "format": "uri"},
         "ux_scene_graph_path": {"type": "string"},
+        "rev": {"type": "integer", "minimum": 1, "default": 1},
+        "active_iteration_id": {"type": "string"},
+        "iterations": {"type": "array", "items": ITERATION_SCHEMA},
+        "feedbacks": {"type": "array", "items": FEEDBACK_SCHEMA},
+        "feature_space": FEATURE_SPACE_SCHEMA,
+        "architecture": DOMAIN_ARCHITECTURE_SCHEMA,
         "concept": {
             "type": "object",
             "properties": {
@@ -701,6 +938,8 @@ PRODUCT_PROJECT_SCHEMA: dict[str, Any] = {
                             "key_blocks": {"type": "array", "items": {"type": "string"}},
                             "wireframe": WIREFRAME_SCHEMA["properties"]["blocks"],
                             "live_path": {"type": "string"},
+                            "implements_features": {"type": "array", "items": {"type": "string"}},
+                            "touches_entities": {"type": "array", "items": {"type": "string"}},
                             "bound_assets": {"type": "array", "items": {"type": "object"}},
                             "bound_components": {"type": "array", "items": {"type": "object"}},
                         },
@@ -748,6 +987,50 @@ PRODUCT_PROJECT_SCHEMA: dict[str, Any] = {
     },
 }
 
+CHANGESET_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "genimages Product ChangeSet (V6 Intent Primitive)",
+    "type": "object",
+    "required": ["ops"],
+    "properties": {
+        "title": {"type": "string", "description": "变更包标题（未填时自动派生）"},
+        "rationale_md": {"type": "string", "description": "变更理由 Markdown"},
+        "apply": {"type": "boolean", "default": False, "description": "是否直接原子落地（默认进入提案队列）"},
+        "expected_rev": {"type": "integer", "minimum": 1, "description": "乐观并发期望版本号"},
+        "ops": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "required": ["op"],
+                "properties": {
+                    "op": {
+                        "type": "string",
+                        "enum": [
+                            "set_brief",
+                            "upsert_iteration",
+                            "upsert_feedback",
+                            "upsert_exploration",
+                            "upsert_feature",
+                            "upsert_entity",
+                            "upsert_rule",
+                            "upsert_journey",
+                            "upsert_thread",
+                            "upsert_screen",
+                            "upsert_edge",
+                            "delete_screen",
+                            "delete_feature",
+                            "delete_entity",
+                            "link_screen",
+                        ],
+                    },
+                    "data": {"type": "object", "description": "该原子操作的字段载荷（也可直接平铺于同级）"},
+                },
+            },
+        },
+    },
+}
+
 SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "app-proto": APP_PROTO_SCHEMA,
     "spirits-assets": SPIRITS_ASSETS_SCHEMA,
@@ -763,6 +1046,11 @@ SCHEMA_CATALOG: dict[str, dict[str, Any]] = {
     "recipe": RECIPE_SCHEMA,
     "product": PRODUCT_SCHEMA,
     "product-project": PRODUCT_PROJECT_SCHEMA,
+    "changeset": CHANGESET_SCHEMA,
+    "iteration": ITERATION_SCHEMA,
+    "feedback": FEEDBACK_SCHEMA,
+    "feature-space": FEATURE_SPACE_SCHEMA,
+    "domain-architecture": DOMAIN_ARCHITECTURE_SCHEMA,
     "collab": COLLAB_SCHEMA,
     "asset": ASSET_KIT_SCHEMA,
     "brief": BRIEF_SCHEMA,
@@ -800,7 +1088,7 @@ def get_schema_document(mode: str | None = None) -> dict[str, Any]:
             "review": "人类评审打分、局部定点批注、一键复制给 Agent 反馈包（review set / review feedback / review list）与胜率反哺",
             "prd": "管理 Group 结构化 ProductPRD（prd set / prd show / prd lint）并与 ux-scene-graph.yaml 双向校验",
             "suite": "多屏 4K 套件编排（suite plan / suite run）与跨页色板/极性一致性体检（suite audit）",
-            "product": "V4 统一产品设计工作台与人机协作（product list / create / show / set-concept / set-flow / thread / decision / proposal / status / set-brief / set-wireframe / add-revision / adopt）",
+            "product": "V6 演进式产品设计图谱工作台（主原语：product context / propose / verify；全量：list / create / show / lint / impact / iteration / feedback / explore / feature / entity / rule / journey / screen / thread / decision / proposal / delete）",
             "references": "外部参考资料库（references list / add / remove）：管理可复用的外部参考网站、灵感图片与交互片段",
             "hook": "为目标前端项目一键安装、查看或卸载 UI 探针编辑期/提交前 Hook（hook install / status / uninstall）",
             "asset": "原子视觉素材生产管线（asset texture / icons / states / check-seam）：强绑定 Group DesignSystemSpec，支持无缝修缝、SVG 矢量化候选与自动回写 VisualContract",

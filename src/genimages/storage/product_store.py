@@ -6,8 +6,9 @@ import contextlib
 import fcntl
 import json
 import os
+import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -15,8 +16,10 @@ from urllib.parse import urlparse
 
 from ..catalog import StyleCatalogStore
 from ..contracts.collab import NextAction
+from ..contracts.design_graph import derive_design_links
 from ..contracts.design_system import GroupDesignBundle
-from ..contracts.prd import VALID_PLATFORMS, VALID_STATES, PrdScreenSpec, ProductPRD, ScreenRole
+from ..contracts.domain_model import DomainArchitecture, DomainEntity, EntityAttribute, UserJourney
+from ..contracts.prd import VALID_PLATFORMS, VALID_STATES, PrdEntity, PrdScreenSpec, ProductPRD, ScreenRole
 from ..contracts.product_project import (
     ConceptSpace,
     FlowEdge,
@@ -25,7 +28,8 @@ from ..contracts.product_project import (
     ScreenNode,
     slugify_product_id,
 )
-from ..contracts.product_workbench import RepresentationKind
+from ..suite.product_lint import lint_product_project
+from ..suite.resource_providers import build_default_resource_registry
 from ..suite.walkthrough import summarize_project_walkthrough
 from ..suite.workspace_graph import build_product_workspace
 from .design_store import DesignSystemStore
@@ -141,12 +145,29 @@ def sync_project_to_design_store(
             )
         )
 
+    if project.architecture.entities:
+        prd_entities = [
+            PrdEntity(
+                name=e.name,
+                fields=[a.name for a in e.attributes],
+                invariants=list(e.invariants),
+            )
+            for e in project.architecture.entities
+        ]
+    else:
+        prd_entities = list(bundle.prd.entities) if bundle.prd is not None else []
+
+    if project.architecture.journeys:
+        prd_journeys = [j.title for j in project.architecture.journeys if j.title.strip()]
+    else:
+        prd_journeys = list(bundle.prd.journeys) if bundle.prd is not None else []
+
     prd = ProductPRD(
         group=group,
         version=bundle.prd.version if bundle.prd is not None else "1.0",
         summary=project.concept.vision or project.tagline or (bundle.prd.summary if bundle.prd is not None else ""),
-        entities=list(bundle.prd.entities) if bundle.prd is not None else [],
-        journeys=list(bundle.prd.journeys) if bundle.prd is not None else [],
+        entities=prd_entities,
+        journeys=prd_journeys,
         screens=prd_screens,
         ux_scene_graph_path=(
             project.ux_scene_graph_path
@@ -158,7 +179,7 @@ def sync_project_to_design_store(
 
 
 class ProductProjectStore:
-    """Manages independent `ProductProject` aggregates under `<root>/_products/<id>.json`."""
+    """Manages independent `ProductProject` aggregates under `<root>/_products/<id>/`."""
 
     def __init__(self, root_dir: str | Path) -> None:
         self.root_dir = Path(root_dir).expanduser().resolve()
@@ -167,13 +188,19 @@ class ProductProjectStore:
     def ensure_dirs(self) -> None:
         self.products_dir.mkdir(parents=True, exist_ok=True)
 
-    def _project_path(self, project_id: str) -> Path:
-        return self.products_dir / f"{slugify_product_id(project_id)}.json"
+    def _project_dir(self, project_id: str) -> Path:
+        return self.products_dir / slugify_product_id(project_id)
+
+    def _exists_on_disk(self, project_id: str) -> bool:
+        return (self._project_dir(project_id) / "meta.json").is_file()
+
+    def _lock_path(self, project_id: str) -> Path:
+        return self.products_dir / f".{slugify_product_id(project_id)}.lock"
 
     @contextlib.contextmanager
     def _lock(self, project_id: str) -> Iterator[None]:
         self.ensure_dirs()
-        lock_path = self.products_dir / f".{slugify_product_id(project_id)}.lock"
+        lock_path = self._lock_path(project_id)
         with lock_path.open("a+", encoding="utf-8") as fh:
             fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
             try:
@@ -181,34 +208,197 @@ class ProductProjectStore:
             finally:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
-    def _atomic_write(self, path: Path, payload: dict[str, Any]) -> None:
-        self.ensure_dirs()
-        fd, tmp_name = tempfile.mkstemp(dir=str(self.products_dir), suffix=".tmp")
+    def _atomic_write_text(self, path: Path, text: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, indent=2)
+                f.write(text)
             os.replace(tmp_name, path)
         except Exception:
             if os.path.exists(tmp_name):
                 os.unlink(tmp_name)
             raise
 
-    def save(self, project: ProductProject) -> ProductProject:
+    def _atomic_write(self, path: Path, payload: dict[str, Any]) -> None:
+        self._atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
+
+    def _write_directory_aggregate(self, project: ProductProject) -> None:
+        """Persist a ProductProject as a Git-native directory aggregate."""
+        pdir = self._project_dir(project.id)
+        screens_dir = pdir / "screens"
+        pdir.mkdir(parents=True, exist_ok=True)
+        screens_dir.mkdir(parents=True, exist_ok=True)
+
+        full = project.to_dict()
+        concept_meta = dict(full.get("concept") or {})
+        brief_md = str(concept_meta.pop("body_md", "") or "")
+
+        meta_payload = {
+            "schema_version": full.get("schema_version", "5.0"),
+            "id": full["id"],
+            "title": full["title"],
+            "tagline": full["tagline"],
+            "visual_group": full["visual_group"],
+            "live_base_url": full["live_base_url"],
+            "ux_scene_graph_path": full["ux_scene_graph_path"],
+            "rev": full["rev"],
+            "active_iteration_id": full["active_iteration_id"],
+            "created_at": full["created_at"],
+            "updated_at": full["updated_at"],
+            "concept": concept_meta,
+        }
+
+        stripped_nodes: list[dict[str, Any]] = []
+        active_md_files: set[str] = set()
+        for raw_node in (full.get("flow") or {}).get("nodes") or []:
+            node_copy = dict(raw_node)
+            spec_md = str(node_copy.pop("spec_md", "") or "")
+            sid = str(node_copy.get("screen_id") or "").strip()
+            stripped_nodes.append(node_copy)
+            if sid and spec_md.strip():
+                md_name = f"{sid}.md"
+                active_md_files.add(md_name)
+                self._atomic_write_text(screens_dir / md_name, spec_md)
+
+        # Remove stale screen markdown files for deleted screens or emptied specs
+        for existing_md in screens_dir.glob("*.md"):
+            if existing_md.name not in active_md_files:
+                try:
+                    existing_md.unlink()
+                except OSError:
+                    pass
+
+        graph_payload = {
+            "nodes": stripped_nodes,
+            "edges": (full.get("flow") or {}).get("edges") or [],
+            "components": full.get("components") or [],
+            "feature_space": full.get("feature_space") or {},
+            "architecture": full.get("architecture") or {},
+            "links": [lnk.to_dict() for lnk in derive_design_links(project)],
+        }
+
+        stream_payload = {
+            "iterations": full.get("iterations") or [],
+            "feedbacks": full.get("feedbacks") or [],
+            "collab": full.get("collab") or {"threads": [], "decisions": [], "proposals": []},
+        }
+
+        self._atomic_write_text(pdir / "brief.md", brief_md)
+        self._atomic_write(pdir / "graph.json", graph_payload)
+        self._atomic_write(pdir / "stream.json", stream_payload)
+        self._atomic_write(pdir / "meta.json", meta_payload)
+
+    def _load_from_directory(self, pdir: Path) -> ProductProject | None:
+        meta_path = pdir / "meta.json"
+        if not meta_path.is_file():
+            return None
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            return None
+
+        brief_path = pdir / "brief.md"
+        brief_md = brief_path.read_text(encoding="utf-8") if brief_path.is_file() else ""
+        concept_data = dict(meta.get("concept") or {}) if isinstance(meta.get("concept"), dict) else {}
+        if "body_md" not in concept_data or brief_path.is_file():
+            concept_data["body_md"] = brief_md
+
+        graph_path = pdir / "graph.json"
+        graph = json.loads(graph_path.read_text(encoding="utf-8")) if graph_path.is_file() else {}
+        if not isinstance(graph, dict):
+            graph = {}
+
+        screens_dir = pdir / "screens"
+        raw_nodes: list[dict[str, Any]] = []
+        for n in graph.get("nodes") or []:
+            if not isinstance(n, dict):
+                continue
+            ncopy = dict(n)
+            sid = str(ncopy.get("screen_id") or "").strip()
+            if sid:
+                md_file = screens_dir / f"{sid}.md"
+                if md_file.is_file():
+                    ncopy["spec_md"] = md_file.read_text(encoding="utf-8")
+            raw_nodes.append(ncopy)
+
+        stream_path = pdir / "stream.json"
+        stream = json.loads(stream_path.read_text(encoding="utf-8")) if stream_path.is_file() else {}
+        if not isinstance(stream, dict):
+            stream = {}
+
+        combined: dict[str, Any] = {
+            "schema_version": meta.get("schema_version", "5.0"),
+            "id": meta.get("id") or pdir.name,
+            "title": meta.get("title") or meta.get("id") or pdir.name,
+            "tagline": meta.get("tagline") or "",
+            "visual_group": meta.get("visual_group") or "",
+            "live_base_url": meta.get("live_base_url") or "",
+            "ux_scene_graph_path": meta.get("ux_scene_graph_path") or "",
+            "rev": meta.get("rev", 1),
+            "active_iteration_id": meta.get("active_iteration_id") or "",
+            "created_at": meta.get("created_at") or "",
+            "updated_at": meta.get("updated_at") or "",
+            "concept": concept_data,
+            "flow": {
+                "nodes": raw_nodes,
+                "edges": graph.get("edges") or [],
+            },
+            "components": graph.get("components") or [],
+            "feature_space": graph.get("feature_space") or {},
+            "architecture": graph.get("architecture") or {},
+            "iterations": stream.get("iterations") or [],
+            "feedbacks": stream.get("feedbacks") or [],
+            "collab": stream.get("collab") or {"threads": [], "decisions": [], "proposals": []},
+        }
+        return ProductProject.from_dict(combined, lenient=True)
+
+    def _prepare_for_save(self, project: ProductProject) -> None:
         project.updated_at = _now_iso()
         project.concept.content_hash = project.concept.compute_hash()
         for node in project.nodes:
             node.content_hash = node.compute_hash()
+        for feat in project.feature_space.features:
+            feat.content_hash = feat.compute_hash()
         project.validate()
+
+    def save(self, project: ProductProject) -> ProductProject:
+        self._prepare_for_save(project)
         with self._lock(project.id):
-            self._atomic_write(self._project_path(project.id), project.to_dict())
+            self._write_directory_aggregate(project)
         return project
 
+    def mutate(
+        self,
+        project_id: str,
+        fn: Callable[[ProductProject], Any],
+        *,
+        expected_rev: int | None = None,
+        design_store: DesignSystemStore | None = None,
+        reference_store: ReferenceStore | None = None,
+    ) -> tuple[ProductProject, Any]:
+        """Transactional Unit-of-Work: holds flock across load -> check_rev -> fn -> validate -> hash -> atomic_write."""
+        with self._lock(project_id):
+            project = self.load_raw(project_id)
+            if project is None and design_store is not None:
+                project = self.get_project(
+                    project_id,
+                    design_store=design_store,
+                    reference_store=reference_store,
+                )
+            if project is None:
+                raise FileNotFoundError(f"未找到产品项目：{project_id}")
+            if expected_rev is not None:
+                project.check_rev(expected_rev)
+            result = fn(project)
+            self._prepare_for_save(project)
+            self._write_directory_aggregate(project)
+            return project, result
+
     def load_raw(self, project_id: str) -> ProductProject | None:
-        path = self._project_path(project_id)
-        if not path.is_file():
+        pdir = self._project_dir(project_id)
+        if not (pdir / "meta.json").is_file():
             return None
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return ProductProject.from_dict(data, lenient=True)
+        return self._load_from_directory(pdir)
 
     def get_project(
         self,
@@ -230,14 +420,17 @@ class ProductProjectStore:
         return None
 
     def delete(self, project_id: str) -> bool:
-        path = self._project_path(project_id)
-        if not path.is_file():
+        pdir = self._project_dir(project_id)
+        if not pdir.is_dir():
             return False
+        removed = False
         with self._lock(project_id):
-            if path.is_file():
-                path.unlink()
-                return True
-        return False
+            if pdir.is_dir():
+                shutil.rmtree(pdir)
+                removed = True
+        if removed:
+            self._lock_path(project_id).unlink(missing_ok=True)
+        return removed
 
     def list_projects(
         self,
@@ -245,16 +438,19 @@ class ProductProjectStore:
         design_store: DesignSystemStore | None = None,
         reference_store: ReferenceStore | None = None,
     ) -> list[ProductProject]:
-        """List persisted projects plus read-only in-memory projections for legacy PRD bundles (no write-on-GET)."""
+        """List persisted directory-backed projects plus read-only in-memory projections for legacy PRD bundles (no write-on-GET)."""
         by_id: dict[str, ProductProject] = {}
         linked_groups: set[str] = set()
         if self.products_dir.is_dir():
-            for path in sorted(self.products_dir.glob("*.json")):
+            for entry in sorted(self.products_dir.iterdir()):
+                if not entry.is_dir() or entry.name.startswith("."):
+                    continue
+                if not (entry / "meta.json").is_file():
+                    continue
                 try:
-                    data = json.loads(path.read_text(encoding="utf-8"))
-                    if not isinstance(data, dict):
+                    proj = self._load_from_directory(entry)
+                    if proj is None:
                         continue
-                    proj = ProductProject.from_dict(data, lenient=True)
                     by_id[proj.id] = proj
                     if proj.visual_group:
                         linked_groups.add(proj.visual_group)
@@ -349,6 +545,27 @@ class ProductProjectStore:
                         )
                     )
 
+        arch_entities: list[DomainEntity] = []
+        arch_journeys: list[UserJourney] = []
+        if bundle.prd is not None:
+            for pe in bundle.prd.entities:
+                arch_entities.append(
+                    DomainEntity(
+                        entity_id=slugify_product_id(pe.name),
+                        name=pe.name,
+                        attributes=[EntityAttribute(name=f) for f in pe.fields],
+                        invariants=list(pe.invariants),
+                    )
+                )
+            for idx_j, jtext in enumerate(bundle.prd.journeys):
+                if str(jtext or "").strip():
+                    arch_journeys.append(
+                        UserJourney(
+                            journey_id=f"jrn-{idx_j + 1:02d}",
+                            title=str(jtext).strip(),
+                        )
+                    )
+
         proj = ProductProject(
             id=pid,
             title=bundle.product.title or bundle.group,
@@ -356,6 +573,7 @@ class ProductProjectStore:
             visual_group=bundle.group,
             live_base_url=live_base_url,
             ux_scene_graph_path=bundle.prd.ux_scene_graph_path if bundle.prd else "",
+            architecture=DomainArchitecture(entities=arch_entities, journeys=arch_journeys),
             concept=concept,
             nodes=nodes,
             edges=edges,
@@ -373,7 +591,7 @@ class ProductProjectStore:
         live_base_url: str = "",
     ) -> ProductProject:
         pid = slugify_product_id(project_id or title)
-        if self._project_path(pid).is_file():
+        if self._exists_on_disk(pid):
             raise ValueError(f"产品项目已存在：{pid}")
         concept = ConceptSpace(vision=tagline.strip(), body_md=str(concept_md or ""))
         concept.content_hash = concept.compute_hash()
@@ -405,8 +623,74 @@ def _compute_next_actions(
     *,
     hydrated_nodes: list[dict[str, Any]],
     todos: dict[str, Any],
+    lint: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     actions: list[NextAction] = []
+
+    # 0. Lint errors (P0) & warnings (P1)
+    if lint:
+        err_cnt = int(lint.get("error_count", 0) or 0)
+        warn_cnt = int(lint.get("warning_count", 0) or 0)
+        if err_cnt > 0:
+            first_err = next((i for i in (lint.get("issues") or []) if i.get("severity") == "error"), None)
+            actions.append(
+                NextAction(
+                    id="lint-errors",
+                    stage="architecture",
+                    priority="p0",
+                    title=f"修复 {err_cnt} 项设计图谱一致性错误（Lint）",
+                    reason=str(first_err.get("message") or "存在跨层悬空引用或状态机定义错误") if first_err else "存在一致性错误",
+                    owner="agent",
+                    cli_command=f"genimages product lint {project.id}",
+                    prompt_hint="运行 genimages product lint 并修复所有 severity=error 的跨层不一致项。",
+                )
+            )
+        if warn_cnt > 0:
+            first_warn = next((i for i in (lint.get("issues") or []) if i.get("severity") == "warning"), None)
+            actions.append(
+                NextAction(
+                    id="lint-warnings",
+                    stage="features",
+                    priority="p1",
+                    title=f"收敛 {warn_cnt} 项设计图谱告警（Lint）",
+                    reason=str(first_warn.get("message") or "存在未落屏 MVP、孤立实体或未分诊高优反馈") if first_warn else "存在一致性告警",
+                    owner="agent",
+                    cli_command=f"genimages product lint {project.id}",
+                    prompt_hint="检查 genimages product lint 输出的 warning 项，补齐功能-页面-实体闭环。",
+                )
+            )
+
+    # 0b. Untriaged P0/P1 feedbacks
+    for fb in project.feedbacks:
+        if fb.status == "new" and fb.severity in ("p0", "p1"):
+            actions.append(
+                NextAction(
+                    id=f"feedback-{fb.feedback_id}",
+                    stage="verify",
+                    priority=fb.severity,
+                    title=f"分诊反馈：{fb.title}",
+                    reason=f"来源 {fb.source} · 目标 {fb.target_ref or '全局'} 尚未分诊或转化",
+                    owner="human",
+                    cli_command=f"genimages product feedback {project.id} --promote {fb.feedback_id} --target topic",
+                    prompt_hint=f"评估反馈 {fb.feedback_id}，决定转为探索议题、迭代功能或更新状态。",
+                )
+            )
+
+    # 0c. Exploring topics awaiting decision
+    for topic in project.feature_space.topics:
+        if topic.status == "exploring":
+            actions.append(
+                NextAction(
+                    id=f"topic-{topic.topic_id}",
+                    stage="features",
+                    priority="p1",
+                    title=f"拍板探索议题：{topic.title}",
+                    reason=f"当前有 {len(topic.options)} 个候选方案待决策",
+                    owner="human",
+                    cli_command=f"genimages product explore {project.id} --decide {topic.topic_id} --option <option_id>",
+                    prompt_hint=f"对比探索议题 {topic.topic_id} 的候选方案优缺点并拍板采纳。",
+                )
+            )
 
     # 1. Pending proposals (human review P0)
     for prop in project.proposals:
@@ -578,6 +862,179 @@ def _compute_next_actions(
     return [a.to_dict() for a in actions]
 
 
+VALID_HYDRATE_SECTIONS = frozenset(
+    {"concept", "features", "architecture", "flow", "system", "verify", "collab"}
+)
+
+
+def _parse_sections(sections: str | list[str] | set[str] | None) -> list[str]:
+    if not sections:
+        return []
+    if isinstance(sections, str):
+        raw_items = [s.strip().lower() for s in sections.split(",") if s.strip()]
+    else:
+        raw_items = [str(s).strip().lower() for s in sections if str(s).strip()]
+    invalid = [s for s in raw_items if s not in VALID_HYDRATE_SECTIONS]
+    if invalid:
+        raise ValueError(
+            f"无效的 sections: {', '.join(invalid)}（可选：{', '.join(sorted(VALID_HYDRATE_SECTIONS))}）"
+        )
+    return list(dict.fromkeys(raw_items))
+
+
+def _apply_sections_filter(payload: dict[str, Any], sections: list[str]) -> dict[str, Any]:
+    if not sections:
+        return payload
+    requested = set(sections)
+    envelope_keys = (
+        "schema_version",
+        "view",
+        "id",
+        "title",
+        "tagline",
+        "visual_group",
+        "live_base_url",
+        "ux_scene_graph_path",
+        "rev",
+        "active_iteration_id",
+        "iterations",
+        "stage_progress",
+        "stats",
+        "lint",
+        "next_actions",
+        "updated_at",
+        "iteration_filter",
+    )
+    out: dict[str, Any] = {k: payload[k] for k in envelope_keys if k in payload}
+    out["sections"] = list(sections)
+    section_keys: dict[str, tuple[str, ...]] = {
+        "concept": ("concept",),
+        "features": ("feature_space",),
+        "architecture": ("architecture", "entities", "journeys"),
+        "flow": ("flow",),
+        "system": (
+            "components",
+            "design_system",
+            "assets",
+            "assets_count",
+            "baseline_regions",
+            "baseline_regions_count",
+            "recipes",
+            "todos",
+            "readiness",
+        ),
+        "verify": ("feedbacks", "audit_summary"),
+        "collab": ("collab",),
+    }
+    for sec in sections:
+        if sec not in requested:
+            continue
+        for k in section_keys[sec]:
+            if k in payload:
+                out[k] = payload[k]
+    return out
+
+
+def _strip_summary_fields(payload: dict[str, Any]) -> dict[str, Any]:
+    """Produce a genuinely slim (<15 KB) low-token summary view."""
+    out = dict(payload)
+    out["view"] = "summary"
+    out.pop("entities", None)
+    out.pop("journeys", None)
+
+    concept = dict(out.get("concept") or {})
+    concept.pop("body_md", None)
+    out["concept"] = concept
+
+    out["iterations"] = [
+        {k: v for k, v in it.items() if k not in ("goal_md", "scope_notes_md")}
+        for it in (out.get("iterations") or [])
+    ]
+    out["feedbacks"] = [
+        {k: v for k, v in fb.items() if k != "body_md"}
+        for fb in (out.get("feedbacks") or [])
+    ]
+
+    fs = dict(out.get("feature_space") or {})
+    fs.pop("overview_md", None)
+    fs["topics"] = [
+        {
+            **{k: v for k, v in t.items() if k != "problem_md"},
+            "options": [{k: v for k, v in o.items() if k != "rationale_md"} for o in (t.get("options") or [])],
+        }
+        for t in (fs.get("topics") or [])
+    ]
+    fs["features"] = [
+        {k: v for k, v in f.items() if k != "description_md"}
+        for f in (fs.get("features") or [])
+    ]
+    out["feature_space"] = fs
+
+    arch = dict(out.get("architecture") or {})
+    arch.pop("overview_md", None)
+    arch["entities"] = [
+        {k: v for k, v in e.items() if k != "notes_md"}
+        for e in (arch.get("entities") or [])
+    ]
+    arch["rules"] = [
+        {k: v for k, v in r.items() if k != "rule_md"}
+        for r in (arch.get("rules") or [])
+    ]
+    arch["journeys"] = [
+        {k: v for k, v in j.items() if k != "narrative_md"}
+        for j in (arch.get("journeys") or [])
+    ]
+    out["architecture"] = arch
+
+    flow = dict(out.get("flow") or {})
+    compact_nodes: list[dict[str, Any]] = []
+    for n in flow.get("nodes") or []:
+        cn = {k: v for k, v in n.items() if k not in ("spec_md", "wireframe", "wireframe_blocks", "slots")}
+        cn["slots_count"] = len(n.get("slots") or [])
+        if isinstance(cn.get("screen_audit"), dict):
+            sa = dict(cn["screen_audit"])
+            sa.pop("findings", None)
+            cn["screen_audit"] = sa
+        compact_nodes.append(cn)
+    flow["nodes"] = compact_nodes
+    out["flow"] = flow
+
+    raw_links = out.pop("links", None) or []
+    out["links_count"] = len(raw_links)
+
+    raw_assets = out.pop("assets", None) or []
+    out["assets_count"] = len(raw_assets)
+    raw_regions = out.pop("baseline_regions", None) or []
+    out["baseline_regions_count"] = len(raw_regions)
+    out["recipes"] = [
+        {
+            "id": str(r.get("id") or ""),
+            "title": str(r.get("title") or ""),
+            "world_id": str(r.get("world_id") or ""),
+        }
+        for r in (out.get("recipes") or [])
+        if isinstance(r, dict)
+    ]
+
+    if isinstance(out.get("audit_summary"), dict):
+        audit_copy = dict(out["audit_summary"])
+        if isinstance(audit_copy.get("latest_probe"), dict):
+            lp = dict(audit_copy["latest_probe"])
+            lp.pop("top_advisories", None)
+            audit_copy["latest_probe"] = lp
+        if isinstance(audit_copy.get("probes"), list):
+            compact_probes = []
+            for p in audit_copy["probes"]:
+                if isinstance(p, dict):
+                    pc = dict(p)
+                    pc.pop("top_advisories", None)
+                    compact_probes.append(pc)
+            audit_copy["probes"] = compact_probes
+        out["audit_summary"] = audit_copy
+
+    return out
+
+
 def build_hydrated_product_project(
     project: ProductProject,
     *,
@@ -585,8 +1042,11 @@ def build_hydrated_product_project(
     design_store: DesignSystemStore,
     reference_store: ReferenceStore,
     catalog_store: StyleCatalogStore | None = None,
+    view: str = "full",
+    iteration: str = "",
+    sections: str | list[str] | set[str] | None = None,
 ) -> dict[str, Any]:
-    """Hydrate a `ProductProject` with cross-workbench visual comps, tokens, filtered recipes, and route-scoped audit evidence."""
+    """Hydrate a `ProductProject` with cross-workbench visual comps, tokens, lint, and route-scoped audit evidence."""
     _auto_layout_nodes(project.nodes)
 
     legacy_ws: dict[str, Any] | None = None
@@ -708,8 +1168,21 @@ def build_hydrated_product_project(
 
     # P0 fix: Full context parity (entities, journeys, baseline_regions, todos, readiness)
     prd_dict = (legacy_ws.get("prd") or {}) if legacy_ws else {}
-    entities = list(prd_dict.get("entities") or [])
-    journeys = list(prd_dict.get("journeys") or [])
+    if project.architecture.entities:
+        entities = [
+            {
+                "name": e.name,
+                "fields": [a.name for a in e.attributes],
+                "invariants": list(e.invariants),
+            }
+            for e in project.architecture.entities
+        ]
+    else:
+        entities = list(prd_dict.get("entities") or [])
+    if project.architecture.journeys:
+        journeys = [j.title for j in project.architecture.journeys if j.title.strip()]
+    else:
+        journeys = list(prd_dict.get("journeys") or [])
     baseline_regions = list(legacy_ws.get("baseline_regions") or []) if legacy_ws else []
     todos = (
         legacy_ws.get("todos")
@@ -733,9 +1206,11 @@ def build_hydrated_product_project(
         }
     )
 
-    next_actions = _compute_next_actions(project, hydrated_nodes=hydrated_nodes, todos=todos)
+    lint = lint_product_project(project)
+    links = [lnk.to_dict() for lnk in derive_design_links(project)]
+    next_actions = _compute_next_actions(project, hydrated_nodes=hydrated_nodes, todos=todos, lint=lint)
 
-    # Stage completion indicators for the 4-stage progression bar
+    # Stage completion indicators for the 5-stage progression bar
     stage_progress = {
         "concept": bool(
             project.concept.body_md.strip()
@@ -743,19 +1218,35 @@ def build_hydrated_product_project(
             or project.concept.personas
             or project.concept.moodboard
         ),
+        "features": bool(project.feature_space.topics or project.feature_space.features),
+        "architecture": bool(
+            project.architecture.entities
+            or project.architecture.rules
+            or project.architecture.journeys
+            or project.nodes
+        ),
         "flow": len(project.nodes) > 0,
         "system": bool(legacy_ws and (legacy_ws.get("design_system") or legacy_ws.get("assets"))) or len(project.components) > 0,
-        "verify": bool(project.live_base_url or (audit_summary and audit_summary.get("latest_probe"))),
+        "verify": bool(project.live_base_url or (audit_summary and audit_summary.get("latest_probe")) or project.feedbacks),
     }
 
-    return {
-        "schema_version": "4.0",
+    payload: dict[str, Any] = {
+        "schema_version": "5.0",
+        "view": "full",
         "id": project.id,
         "title": project.title,
         "tagline": project.tagline,
         "visual_group": project.visual_group,
         "live_base_url": project.live_base_url,
         "ux_scene_graph_path": project.ux_scene_graph_path,
+        "rev": project.rev,
+        "active_iteration_id": project.active_iteration_id,
+        "iterations": [it.to_dict() for it in project.iterations],
+        "feedbacks": [fb.to_dict() for fb in project.feedbacks],
+        "feature_space": project.feature_space.to_dict(),
+        "architecture": project.architecture.to_dict(),
+        "links": links,
+        "lint": lint,
         "concept": project.concept.to_dict(),
         "entities": entities,
         "journeys": journeys,
@@ -787,10 +1278,45 @@ def build_hydrated_product_project(
             "open_threads": sum(1 for t in project.threads if t.status == "open"),
             "pending_proposals": sum(1 for p in project.proposals if p.status == "pending"),
             "decisions_count": len(project.decisions),
+            "iterations_count": len(project.iterations),
+            "feedbacks_count": len(project.feedbacks),
+            "feedbacks_open": sum(1 for fb in project.feedbacks if fb.status not in ("resolved", "verified", "wontfix")),
+            "topics_count": len(project.feature_space.topics),
+            "topics_exploring": sum(1 for t in project.feature_space.topics if t.status == "exploring"),
+            "features_count": len(project.feature_space.features),
+            "entities_count": len(project.architecture.entities),
+            "lint_score": lint["score"],
+            "lint_errors": lint["error_count"],
+            "lint_warnings": lint["warning_count"],
         },
         "next_actions": next_actions,
         "updated_at": project.updated_at,
     }
+
+    requested_sections = _parse_sections(sections)
+
+    iter_filter = str(iteration or "").strip()
+    if iter_filter:
+        filtered_fbs = [fb for fb in payload["feedbacks"] if fb.get("iteration_id") == iter_filter]
+        fs_dict = dict(payload["feature_space"])
+        filtered_topics = [t for t in (fs_dict.get("topics") or []) if t.get("iteration_id") == iter_filter]
+        filtered_feats = [f for f in (fs_dict.get("features") or []) if f.get("iteration_id") == iter_filter]
+        fs_dict["topics"] = filtered_topics
+        fs_dict["features"] = filtered_feats
+        payload["feedbacks"] = filtered_fbs
+        payload["feature_space"] = fs_dict
+        payload["iteration_filter"] = {
+            "iteration_id": iter_filter,
+            "feedback_ids": [fb["feedback_id"] for fb in filtered_fbs],
+            "topic_ids": [t["topic_id"] for t in filtered_topics],
+            "feature_ids": [f["feature_id"] for f in filtered_feats],
+        }
+
+    if str(view or "full").strip().lower() == "summary":
+        payload = _strip_summary_fields(payload)
+    if requested_sections:
+        payload = _apply_sections_filter(payload, requested_sections)
+    return payload
 
 
 def build_resource_catalog(
@@ -803,97 +1329,10 @@ def build_resource_catalog(
     limit: int = 60,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Unified cross-workbench resource catalog with pagination and clean <=72-char titles."""
-    prov = (provider or "all").strip().lower()
-    query = (q or "").strip().lower()
-    eff_limit = max(1, min(int(limit or 60), 200))
-    eff_offset = max(0, int(offset or 0))
-    items: list[dict[str, Any]] = []
-
-    if prov in ("all", "references"):
-        for ref in reference_store.list_references():
-            items.append(
-                {
-                    "provider": "references",
-                    "kind": RepresentationKind.EXTERNAL_REF.value,
-                    "resource_id": ref.ref_id,
-                    "title": _truncate_title(ref.title),
-                    "subtitle": ref.url or ref.kind,
-                    "url": ref.url,
-                    "image_url": ref.image_url,
-                    "tags": list(ref.tags),
-                    "note": ref.notes,
-                }
-            )
-
-    if prov in ("all", "catalog"):
-        for world in catalog_store.load_worlds()[:60]:
-            wdict = world.to_dict()
-            items.append(
-                {
-                    "provider": "catalog",
-                    "kind": "style_world",
-                    "resource_id": wdict.get("id", ""),
-                    "title": _truncate_title(wdict.get("name", wdict.get("id", ""))),
-                    "subtitle": wdict.get("form", ""),
-                    "url": "",
-                    "image_url": "",
-                    "tags": list((wdict.get("facets") or {}).get("emotion") or []),
-                    "note": (wdict.get("grammar") or {}).get("palette_material", ""),
-                }
-            )
-
-    if prov in ("all", "genimages"):
-        for run in wstore.list_runs()[:30]:
-            for art in run.artifacts:
-                if not art.path:
-                    continue
-                rel = art.path.lstrip("/")
-                items.append(
-                    {
-                        "provider": "genimages",
-                        "kind": "asset",
-                        "resource_id": f"{run.run_id}:{art.id}",
-                        "title": _truncate_title(art.label or run.title or art.id),
-                        "subtitle": f"{run.group or '默认'} · {art.kind.value}",
-                        "url": "",
-                        "image_url": f"/thumb/{run.run_id}/{rel}",
-                        "tags": [run.group] if run.group else [],
-                        "note": f"{run.run_id}/{art.id}",
-                    }
-                )
-                if len(items) >= 240:
-                    break
-            if len(items) >= 240:
-                break
-
-    if prov in ("all", "components"):
-        for rec in catalog_store.load_recipes():
-            rd = rec.to_dict()
-            items.append(
-                {
-                    "provider": "components",
-                    "kind": RepresentationKind.LIVE_COMPONENT.value,
-                    "resource_id": rd.get("id", ""),
-                    "title": _truncate_title(rd.get("title", rd.get("id", ""))),
-                    "subtitle": f"{rd.get('family_id', '')} · {rd.get('framework', '')}",
-                    "url": "",
-                    "image_url": "",
-                    "tags": [t for t in [rd.get("family_id", ""), rd.get("framework", "")] if t],
-                    "note": rd.get("layout_pattern", ""),
-                }
-            )
-
-    if query:
-        items = [
-            it
-            for it in items
-            if query in (it["title"] + " " + it["subtitle"] + " " + it["note"] + " " + " ".join(it["tags"])).lower()
-        ]
-
-    return {
-        "total": len(items),
-        "limit": eff_limit,
-        "offset": eff_offset,
-        "items": items[eff_offset : eff_offset + eff_limit],
-    }
+    """Unified cross-workbench resource catalog delegated to ResourceProviderRegistry."""
+    registry = build_default_resource_registry(
+        wstore=wstore,
+        reference_store=reference_store,
+        catalog_store=catalog_store,
+    )
+    return registry.query(provider=provider, q=q, limit=limit, offset=offset)

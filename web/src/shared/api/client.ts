@@ -21,21 +21,33 @@ import type {
   CatalogWorldsResponse,
   ConceptSpace,
   ConceptWorld,
+  CreateEntityPayload,
+  CreateExplorationPayload,
+  CreateFeaturePayload,
+  CreateFeedbackPayload,
+  CreateIterationPayload,
   CreateProductDecisionPayload,
   CreateProductProposalPayload,
   CreateProductThreadPayload,
+  DecideExplorationPayload,
+  DecideExplorationResponse,
   DesignSystemSpec,
   DesignTokensExport,
   ExternalReference,
   ExternalReferenceListResponse,
   FlowPatchPayload,
+  FocusedContextPayload,
   GroupDesignBundle,
+  ImpactAnalysis,
   ProductBrief,
   ProductPRD,
   ProductProfile,
   ProductProjectListResponse,
   ProductProjectSnapshot,
+  ProductVerifyReport,
   ProductWorkspaceSnapshot,
+  PromoteFeedbackPayload,
+  PromoteFeedbackResponse,
   ReplyProductThreadPayload,
   ResourceCatalogResponse,
   RunAnnotateResponse,
@@ -47,6 +59,12 @@ import type {
   TagGovernanceResponse,
   ToggleProductThreadPayload,
   TokenExportFormat,
+  UpdateArchitecturePayload,
+  UpdateEntityPayload,
+  UpdateExplorationPayload,
+  UpdateFeaturePayload,
+  UpdateFeedbackPayload,
+  UpdateIterationPayload,
   VisualBindingPayload,
   VisualContract,
   WalkthroughOverviewResponse,
@@ -54,6 +72,18 @@ import type {
 } from '@/shared/api/types';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
 
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -63,9 +93,9 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string } & T;
   if (!res.ok) {
-    throw new Error(data.error || `HTTP ${res.status}`);
+    throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data.code);
   }
   return data;
 }
@@ -440,7 +470,7 @@ export function patchProductMeta(
       ProductProjectSnapshot,
       'title' | 'tagline' | 'visual_group' | 'live_base_url' | 'ux_scene_graph_path' | 'components'
     >
-  >,
+  > & { expected_rev?: number },
 ): Promise<ProductProjectSnapshot> {
   return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/meta`, {
     method: 'PATCH',
@@ -450,7 +480,7 @@ export function patchProductMeta(
 
 export function patchProductConcept(
   projectId: string,
-  payload: Partial<ConceptSpace>,
+  payload: Partial<ConceptSpace> & { expected_rev?: number },
 ): Promise<ProductProjectSnapshot> {
   return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/concept`, {
     method: 'PATCH',
@@ -540,21 +570,264 @@ export function createProductProposal(
   });
 }
 
-export function applyProductProposal(projectId: string, proposalId: string): Promise<ProductProjectSnapshot> {
+function expectedRevQuery(expectedRev?: number): string {
+  return expectedRev != null ? `?expected_rev=${encodeURIComponent(String(expectedRev))}` : '';
+}
+
+export function applyProductProposal(
+  projectId: string,
+  proposalId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
   return apiFetch<ProductProjectSnapshot>(
     `/api/products/${encodeURIComponent(projectId)}/proposals/${encodeURIComponent(proposalId)}/apply`,
-    { method: 'POST' },
+    {
+      method: 'POST',
+      body: expectedRev != null ? JSON.stringify({ expected_rev: expectedRev }) : undefined,
+    },
   );
 }
 
 export function rejectProductProposal(
   projectId: string,
   proposalId: string,
+  expectedRev?: number,
 ): Promise<ProductProjectSnapshot> {
   return apiFetch<ProductProjectSnapshot>(
     `/api/products/${encodeURIComponent(projectId)}/proposals/${encodeURIComponent(proposalId)}/reject`,
-    { method: 'POST' },
+    {
+      method: 'POST',
+      body: expectedRev != null ? JSON.stringify({ expected_rev: expectedRev }) : undefined,
+    },
   );
+}
+
+export function createProductIteration(
+  projectId: string,
+  payload: CreateIterationPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/iterations`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateProductIteration(
+  projectId: string,
+  iterationId: string,
+  payload: UpdateIterationPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/iterations/${encodeURIComponent(iterationId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteProductIteration(
+  projectId: string,
+  iterationId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/iterations/${encodeURIComponent(iterationId)}${expectedRevQuery(expectedRev)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function createProductFeedback(
+  projectId: string,
+  payload: CreateFeedbackPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/feedbacks`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateProductFeedback(
+  projectId: string,
+  feedbackId: string,
+  payload: UpdateFeedbackPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/feedbacks/${encodeURIComponent(feedbackId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteProductFeedback(
+  projectId: string,
+  feedbackId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/feedbacks/${encodeURIComponent(feedbackId)}${expectedRevQuery(expectedRev)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function promoteProductFeedback(
+  projectId: string,
+  feedbackId: string,
+  payload: PromoteFeedbackPayload,
+): Promise<PromoteFeedbackResponse> {
+  return apiFetch<PromoteFeedbackResponse>(
+    `/api/products/${encodeURIComponent(projectId)}/feedbacks/${encodeURIComponent(feedbackId)}/promote`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function createProductExploration(
+  projectId: string,
+  payload: CreateExplorationPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/explorations`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateProductExploration(
+  projectId: string,
+  topicId: string,
+  payload: UpdateExplorationPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/explorations/${encodeURIComponent(topicId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteProductExploration(
+  projectId: string,
+  topicId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/explorations/${encodeURIComponent(topicId)}${expectedRevQuery(expectedRev)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function decideProductExploration(
+  projectId: string,
+  topicId: string,
+  payload: DecideExplorationPayload,
+): Promise<DecideExplorationResponse> {
+  return apiFetch<DecideExplorationResponse>(
+    `/api/products/${encodeURIComponent(projectId)}/explorations/${encodeURIComponent(topicId)}/decide`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function createProductFeature(
+  projectId: string,
+  payload: CreateFeaturePayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/features`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateProductFeature(
+  projectId: string,
+  featureId: string,
+  payload: UpdateFeaturePayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/features/${encodeURIComponent(featureId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteProductFeature(
+  projectId: string,
+  featureId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/features/${encodeURIComponent(featureId)}${expectedRevQuery(expectedRev)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function createProductEntity(
+  projectId: string,
+  payload: CreateEntityPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/entities`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateProductEntity(
+  projectId: string,
+  entityId: string,
+  payload: UpdateEntityPayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/entities/${encodeURIComponent(entityId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteProductEntity(
+  projectId: string,
+  entityId: string,
+  expectedRev?: number,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(
+    `/api/products/${encodeURIComponent(projectId)}/entities/${encodeURIComponent(entityId)}${expectedRevQuery(expectedRev)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function updateProductArchitecture(
+  projectId: string,
+  payload: UpdateArchitecturePayload,
+): Promise<ProductProjectSnapshot> {
+  return apiFetch<ProductProjectSnapshot>(`/api/products/${encodeURIComponent(projectId)}/architecture`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchProductImpact(projectId: string, ref: string): Promise<ImpactAnalysis> {
+  return apiFetch<ImpactAnalysis>(
+    `/api/products/${encodeURIComponent(projectId)}/impact?ref=${encodeURIComponent(ref)}`,
+  );
+}
+
+export function fetchProductVerify(projectId: string): Promise<ProductVerifyReport> {
+  return apiFetch<ProductVerifyReport>(`/api/products/${encodeURIComponent(projectId)}/verify`);
+}
+
+export function fetchProductContext(projectId: string, focus?: string): Promise<FocusedContextPayload> {
+  const qs = focus?.trim() ? `?focus=${encodeURIComponent(focus.trim())}` : '';
+  return apiFetch<FocusedContextPayload>(`/api/products/${encodeURIComponent(projectId)}/context${qs}`);
 }
 
 export function fetchResourceCatalog(params?: {

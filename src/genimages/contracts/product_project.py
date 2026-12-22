@@ -21,10 +21,15 @@ from typing import Any
 
 from .collab import (
     VALID_LIFECYCLE_STATUSES,
+    ActorRef,
     AgentProposal,
     CollabThread,
     DesignDecision,
 )
+from .domain_model import BusinessRule, DomainArchitecture, DomainEntity, UserJourney
+from .feature_space import ExplorationTopic, FeatureSpace, FeatureSpec
+from .feedback import FeedbackItem
+from .iteration import Iteration
 from .product_workbench import (
     Persona,
     ProductBrief,
@@ -38,6 +43,19 @@ VALID_FLOW_EDGE_KINDS = frozenset({"primary", "branch", "modal", "error"})
 VALID_SCREEN_ROLES = frozenset({"anchor", "companion", "modal", "edge-state"})
 VALID_MOODBOARD_PROVIDERS = frozenset({"references", "genimages", "catalog", "components", "external"})
 _SLUG_RE = re.compile(r"[^a-z0-9-]+")
+
+
+class RevisionConflictError(ValueError):
+    """Raised when optimistic concurrency check fails (expected_rev != current_rev)."""
+
+    def __init__(self, expected_rev: int, current_rev: int, target: str = "product") -> None:
+        self.expected_rev = int(expected_rev)
+        self.current_rev = int(current_rev)
+        self.actual_rev = self.current_rev
+        self.target = target
+        super().__init__(
+            f"版本冲突（{target}）：期望 rev={self.expected_rev}，但当前 rev={self.current_rev}，请先刷新最新状态后重试"
+        )
 
 
 def _now_iso() -> str:
@@ -318,6 +336,8 @@ class ScreenNode:
     key_blocks: list[str] = field(default_factory=list)
     wireframe: list[WireframeBlock] = field(default_factory=list)
     live_path: str = ""
+    implements_features: list[str] = field(default_factory=list)
+    touches_entities: list[str] = field(default_factory=list)
     bound_assets: list[ResourceRef] = field(default_factory=list)
     bound_components: list[ResourceRef] = field(default_factory=list)
 
@@ -334,6 +354,8 @@ class ScreenNode:
                 "platforms": list(self.platforms),
                 "states": list(self.states),
                 "key_blocks": list(self.key_blocks),
+                "implements_features": list(self.implements_features),
+                "touches_entities": list(self.touches_entities),
                 "wireframe": [wb.to_dict() for wb in self.wireframe],
             }
         )
@@ -385,6 +407,8 @@ class ScreenNode:
             "key_blocks": list(self.key_blocks),
             "wireframe": [wb.to_dict() for wb in self.wireframe],
             "live_path": self.live_path,
+            "implements_features": list(self.implements_features),
+            "touches_entities": list(self.touches_entities),
             "bound_assets": [a.to_dict() for a in self.bound_assets],
             "bound_components": [c.to_dict() for c in self.bound_components],
         }
@@ -428,6 +452,8 @@ class ScreenNode:
             key_blocks=_clean_list(data.get("key_blocks")),
             wireframe=wf,
             live_path=str(data.get("live_path") or "").strip(),
+            implements_features=_clean_list(data.get("implements_features")),
+            touches_entities=_clean_list(data.get("touches_entities")),
             bound_assets=_parse_resource_refs(data.get("bound_assets")),
             bound_components=_parse_resource_refs(data.get("bound_components")),
         )
@@ -505,7 +531,7 @@ class ComponentSpec:
 
 @dataclass
 class ProductProject:
-    """Unified V4 product design aggregate root."""
+    """Unified V5 iterative product design aggregate root (ADR-017)."""
 
     id: str
     title: str
@@ -513,6 +539,12 @@ class ProductProject:
     visual_group: str = ""
     live_base_url: str = ""
     ux_scene_graph_path: str = ""
+    rev: int = 1
+    active_iteration_id: str = ""
+    iterations: list[Iteration] = field(default_factory=list)
+    feedbacks: list[FeedbackItem] = field(default_factory=list)
+    feature_space: FeatureSpace = field(default_factory=FeatureSpace)
+    architecture: DomainArchitecture = field(default_factory=DomainArchitecture)
     concept: ConceptSpace = field(default_factory=ConceptSpace)
     nodes: list[ScreenNode] = field(default_factory=list)
     edges: list[FlowEdge] = field(default_factory=list)
@@ -528,9 +560,25 @@ class ProductProject:
             raise ValueError("ProductProject.id 不能为空")
         if not self.title.strip():
             raise ValueError("ProductProject.title 不能为空")
+        if self.rev < 1:
+            raise ValueError(f"ProductProject.rev 必须 >= 1，收到：{self.rev}")
         if self.live_base_url:
             validate_safe_url(self.live_base_url, field_name="ProductProject.live_base_url", allow_local_media=False)
         self.concept.validate()
+        seen_iters: set[str] = set()
+        for it in self.iterations:
+            it.validate()
+            if it.iteration_id in seen_iters:
+                raise ValueError(f"重复的 iteration_id: {it.iteration_id}")
+            seen_iters.add(it.iteration_id)
+        seen_fbs: set[str] = set()
+        for fb in self.feedbacks:
+            fb.validate()
+            if fb.feedback_id in seen_fbs:
+                raise ValueError(f"重复的 feedback_id: {fb.feedback_id}")
+            seen_fbs.add(fb.feedback_id)
+        self.feature_space.validate()
+        self.architecture.validate()
         seen_ids: set[str] = set()
         for n in self.nodes:
             n.validate()
@@ -545,6 +593,19 @@ class ProductProject:
             d.validate()
         for p in self.proposals:
             p.validate()
+
+    def check_rev(self, expected_rev: int | None) -> None:
+        """Enforce optimistic concurrency when expected_rev is provided."""
+        if expected_rev is None:
+            return
+        exp = int(expected_rev)
+        if exp != self.rev:
+            raise RevisionConflictError(exp, self.rev, target=f"product:{self.id}")
+
+    def _bump_rev(self) -> int:
+        self.rev = max(1, int(self.rev)) + 1
+        self.updated_at = _now_iso()
+        return self.rev
 
     def get_node(self, screen_id: str) -> ScreenNode | None:
         target = screen_id.strip().lower()
@@ -567,8 +628,585 @@ class ProductProject:
                 return p
         return None
 
-    def apply_flow_patch(self, body: dict[str, Any]) -> None:
+    def get_iteration(self, iteration_id: str) -> Iteration | None:
+        target = iteration_id.strip().lower()
+        for it in self.iterations:
+            if it.iteration_id.lower() == target:
+                return it
+        return None
+
+    def get_feedback(self, feedback_id: str) -> FeedbackItem | None:
+        target = feedback_id.strip().lower()
+        for fb in self.feedbacks:
+            if fb.feedback_id.lower() == target:
+                return fb
+        return None
+
+    def get_exploration(self, topic_id: str) -> ExplorationTopic | None:
+        target = topic_id.strip().lower()
+        for t in self.feature_space.topics:
+            if t.topic_id.lower() == target:
+                return t
+        return None
+
+    def get_feature(self, feature_id: str) -> FeatureSpec | None:
+        target = feature_id.strip().lower()
+        for f in self.feature_space.features:
+            if f.feature_id.lower() == target:
+                return f
+        return None
+
+    def get_entity(self, entity_id: str) -> DomainEntity | None:
+        target = entity_id.strip().lower()
+        for e in self.architecture.entities:
+            if e.entity_id.lower() == target:
+                return e
+        return None
+
+    def get_rule(self, rule_id: str) -> BusinessRule | None:
+        target = rule_id.strip().lower()
+        for r in self.architecture.rules:
+            if r.rule_id.lower() == target:
+                return r
+        return None
+
+    def get_journey(self, journey_id: str) -> UserJourney | None:
+        target = journey_id.strip().lower()
+        for j in self.architecture.journeys:
+            if j.journey_id.lower() == target:
+                return j
+        return None
+
+    # ---- Iterations ----
+
+    def upsert_iteration(
+        self,
+        data: dict[str, Any],
+        *,
+        iteration_id: str = "",
+        set_active: bool = False,
+        expected_rev: int | None = None,
+    ) -> Iteration:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (iteration_id or str(data.get("iteration_id") or data.get("id") or "")).strip()
+        existing = self.get_iteration(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "iteration_id": existing.iteration_id}
+            updated = Iteration.from_dict(merged, lenient=False)
+            updated.rev = existing.rev + 1
+            updated.created_at = existing.created_at
+            updated.updated_at = _now_iso()
+            idx = self.iterations.index(existing)
+            self.iterations[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            if target_id:
+                payload["iteration_id"] = target_id
+            result = Iteration.from_dict(payload, lenient=False)
+            self.iterations.append(result)
+        if set_active or bool(data.get("set_active")) or not self.active_iteration_id:
+            self.active_iteration_id = result.iteration_id
+        self._bump_rev()
+        return result
+
+    def delete_iteration(self, iteration_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_iteration(iteration_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到迭代：{iteration_id}")
+        iid = existing.iteration_id
+        self.iterations = [it for it in self.iterations if it.iteration_id != iid]
+        if self.active_iteration_id == iid:
+            self.active_iteration_id = ""
+        for fb in self.feedbacks:
+            if fb.iteration_id == iid:
+                fb.iteration_id = ""
+        for topic in self.feature_space.topics:
+            if topic.iteration_id == iid:
+                topic.iteration_id = ""
+        for feat in self.feature_space.features:
+            if feat.iteration_id == iid:
+                feat.iteration_id = ""
+        self._bump_rev()
+        return True
+
+    def set_active_iteration(self, iteration_id: str, *, expected_rev: int | None = None) -> Iteration:
+        self.check_rev(expected_rev)
+        existing = self.get_iteration(iteration_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到迭代：{iteration_id}")
+        self.active_iteration_id = existing.iteration_id
+        self._bump_rev()
+        return existing
+
+    # ---- Feedbacks ----
+
+    def upsert_feedback(
+        self,
+        data: dict[str, Any],
+        *,
+        feedback_id: str = "",
+        expected_rev: int | None = None,
+    ) -> FeedbackItem:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (feedback_id or str(data.get("feedback_id") or data.get("id") or "")).strip()
+        existing = self.get_feedback(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "feedback_id": existing.feedback_id}
+            updated = FeedbackItem.from_dict(merged, lenient=False)
+            updated.rev = existing.rev + 1
+            updated.created_at = existing.created_at
+            updated.updated_at = _now_iso()
+            idx = self.feedbacks.index(existing)
+            self.feedbacks[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            if target_id:
+                payload["feedback_id"] = target_id
+            if not payload.get("iteration_id") and self.active_iteration_id:
+                payload["iteration_id"] = self.active_iteration_id
+            result = FeedbackItem.from_dict(payload, lenient=False)
+            self.feedbacks.append(result)
+        self._bump_rev()
+        return result
+
+    def delete_feedback(self, feedback_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_feedback(feedback_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到反馈：{feedback_id}")
+        fb_id = existing.feedback_id
+        self.feedbacks = [fb for fb in self.feedbacks if fb.feedback_id != fb_id]
+        for topic in self.feature_space.topics:
+            if fb_id in topic.source_feedback_ids:
+                topic.source_feedback_ids = [x for x in topic.source_feedback_ids if x != fb_id]
+        for feat in self.feature_space.features:
+            if fb_id in feat.source_feedback_ids:
+                feat.source_feedback_ids = [x for x in feat.source_feedback_ids if x != fb_id]
+        self._bump_rev()
+        return True
+
+    def promote_feedback(
+        self,
+        feedback_id: str,
+        *,
+        target: str = "topic",
+        title: str = "",
+        scope: str = "mvp",
+        iteration_id: str = "",
+        expected_rev: int | None = None,
+    ) -> str:
+        """Promote a FeedbackItem into an ExplorationTopic or FeatureSpec, closing the feedback loop."""
+        self.check_rev(expected_rev)
+        fb = self.get_feedback(feedback_id)
+        if fb is None:
+            raise FileNotFoundError(f"未找到反馈：{feedback_id}")
+        kind = str(target or "topic").strip().lower()
+        eff_title = title.strip() or fb.title
+        eff_iter = iteration_id.strip() or fb.iteration_id or self.active_iteration_id
+        if kind == "topic":
+            topic = ExplorationTopic.from_dict(
+                {
+                    "title": eff_title,
+                    "problem_md": fb.body_md or f"源自反馈 `{fb.feedback_id}`：{fb.title}",
+                    "status": "exploring",
+                    "iteration_id": eff_iter,
+                    "source_feedback_ids": [fb.feedback_id],
+                },
+                lenient=False,
+            )
+            self.feature_space.topics.append(topic)
+            created_ref = f"topic:{topic.topic_id}"
+            fb.status = "exploring"
+        elif kind == "feature":
+            feat = FeatureSpec.from_dict(
+                {
+                    "title": eff_title,
+                    "scope": scope or "mvp",
+                    "priority": fb.severity if fb.severity in ("p0", "p1", "p2") else "p1",
+                    "status": "draft",
+                    "iteration_id": eff_iter,
+                    "summary": fb.title,
+                    "description_md": fb.body_md,
+                    "source_feedback_ids": [fb.feedback_id],
+                },
+                lenient=False,
+            )
+            self.feature_space.features.append(feat)
+            created_ref = f"feature:{feat.feature_id}"
+            fb.status = "planned"
+        else:
+            raise ValueError(f"无效的 promote target: {target}（可选：topic, feature）")
+        if created_ref not in fb.promoted_to:
+            fb.promoted_to.append(created_ref)
+        fb.rev += 1
+        fb.updated_at = _now_iso()
+        self._bump_rev()
+        return created_ref
+
+    # ---- Explorations & Features ----
+
+    def upsert_exploration(
+        self,
+        data: dict[str, Any],
+        *,
+        topic_id: str = "",
+        expected_rev: int | None = None,
+    ) -> ExplorationTopic:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (topic_id or str(data.get("topic_id") or data.get("id") or "")).strip()
+        existing = self.get_exploration(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "topic_id": existing.topic_id}
+            updated = ExplorationTopic.from_dict(merged, lenient=False)
+            updated.rev = existing.rev + 1
+            updated.updated_at = _now_iso()
+            idx = self.feature_space.topics.index(existing)
+            self.feature_space.topics[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            if target_id:
+                payload["topic_id"] = target_id
+            if not payload.get("iteration_id") and self.active_iteration_id:
+                payload["iteration_id"] = self.active_iteration_id
+            result = ExplorationTopic.from_dict(payload, lenient=False)
+            self.feature_space.topics.append(result)
+        self._bump_rev()
+        return result
+
+    def delete_exploration(self, topic_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_exploration(topic_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到探索议题：{topic_id}")
+        tid = existing.topic_id
+        self.feature_space.topics = [t for t in self.feature_space.topics if t.topic_id != tid]
+        for feat in self.feature_space.features:
+            if feat.topic_id == tid:
+                feat.topic_id = ""
+        ref_str = f"topic:{tid}"
+        for fb in self.feedbacks:
+            if ref_str in fb.promoted_to:
+                fb.promoted_to = [r for r in fb.promoted_to if r != ref_str]
+        self._bump_rev()
+        return True
+
+    def decide_exploration(
+        self,
+        topic_id: str,
+        option_id: str,
+        *,
+        rationale_md: str = "",
+        actor_name: str = "Product Lead",
+        actor_kind: str = "human",
+        expected_rev: int | None = None,
+    ) -> DesignDecision:
+        """Lock an ExplorationTopic to a chosen option and record a linked DesignDecision."""
+        self.check_rev(expected_rev)
+        topic = self.get_exploration(topic_id)
+        if topic is None:
+            raise FileNotFoundError(f"未找到探索议题：{topic_id}")
+        chosen = next((o for o in topic.options if o.option_id == option_id.strip()), None)
+        if chosen is None:
+            raise ValueError(f"探索议题 {topic.topic_id} 中不存在候选方案：{option_id}")
+        eff_kind = str(actor_kind or "human").strip().lower()
+        eff_name = actor_name.strip() or ("agent" if eff_kind == "agent" else "Product Lead")
+        actor = ActorRef(kind=eff_kind, name=eff_name)
+        actor.validate()
+        topic.chosen_option_id = chosen.option_id
+        topic.status = "decided"
+        eff_rationale = rationale_md.strip() or chosen.rationale_md or chosen.summary or f"采纳方案「{chosen.title}」"
+        decision = DesignDecision(
+            title=f"拍板：{topic.title} → {chosen.title}",
+            status="accepted",
+            rationale_md=eff_rationale,
+            affected_refs=[f"topic:{topic.topic_id}"],
+            created_by=actor,
+        )
+        decision.validate()
+        self.decisions.append(decision)
+        topic.decision_id = decision.decision_id
+        topic.rev += 1
+        topic.updated_at = _now_iso()
+        self._bump_rev()
+        return decision
+
+    def upsert_feature(
+        self,
+        data: dict[str, Any],
+        *,
+        feature_id: str = "",
+        expected_rev: int | None = None,
+    ) -> FeatureSpec:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (feature_id or str(data.get("feature_id") or data.get("id") or "")).strip()
+        existing = self.get_feature(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "feature_id": existing.feature_id}
+            merged.pop("content_hash", None)
+            updated = FeatureSpec.from_dict(merged, lenient=False)
+            updated.rev = existing.rev + 1
+            updated.content_hash = updated.compute_hash()
+            idx = self.feature_space.features.index(existing)
+            self.feature_space.features[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            if target_id:
+                payload["feature_id"] = target_id
+            if not payload.get("iteration_id") and self.active_iteration_id:
+                payload["iteration_id"] = self.active_iteration_id
+            payload.pop("content_hash", None)
+            result = FeatureSpec.from_dict(payload, lenient=False)
+            self.feature_space.features.append(result)
+        self._bump_rev()
+        return result
+
+    def delete_feature(self, feature_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_feature(feature_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到功能规格：{feature_id}")
+        fid = existing.feature_id
+        ref_str = f"feature:{fid}"
+        self.feature_space.features = [f for f in self.feature_space.features if f.feature_id != fid]
+        for node in self.nodes:
+            if fid in node.implements_features:
+                node.implements_features = [x for x in node.implements_features if x != fid]
+        for jrn in self.architecture.journeys:
+            if fid in jrn.linked_feature_ids:
+                jrn.linked_feature_ids = [x for x in jrn.linked_feature_ids if x != fid]
+        for fb in self.feedbacks:
+            if ref_str in fb.promoted_to:
+                fb.promoted_to = [r for r in fb.promoted_to if r != ref_str]
+        for rule in self.architecture.rules:
+            if ref_str in rule.linked_refs:
+                rule.linked_refs = [r for r in rule.linked_refs if r != ref_str]
+        self._bump_rev()
+        return True
+
+    def apply_features_patch(self, body: dict[str, Any], *, expected_rev: int | None = None) -> FeatureSpace:
+        self.check_rev(expected_rev if expected_rev is not None else body.get("expected_rev"))
+        if "overview_md" in body:
+            self.feature_space.overview_md = str(body.get("overview_md") or "")
+        if "topics" in body:
+            raw_topics = body.get("topics")
+            if not isinstance(raw_topics, list):
+                raise ValueError("topics 必须是数组")
+            self.feature_space.topics = [ExplorationTopic.from_dict(t, lenient=False) for t in raw_topics]
+        if "features" in body:
+            raw_feats = body.get("features")
+            if not isinstance(raw_feats, list):
+                raise ValueError("features 必须是数组")
+            self.feature_space.features = [FeatureSpec.from_dict(f, lenient=False) for f in raw_feats]
+        self.feature_space.validate()
+        self._bump_rev()
+        return self.feature_space
+
+    # ---- Domain Architecture ----
+
+    def upsert_entity(
+        self,
+        data: dict[str, Any],
+        *,
+        entity_id: str = "",
+        expected_rev: int | None = None,
+    ) -> DomainEntity:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (entity_id or str(data.get("entity_id") or data.get("id") or "")).strip()
+        existing = self.get_entity(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "entity_id": existing.entity_id}
+            updated = DomainEntity.from_dict(merged, lenient=False)
+            updated.rev = existing.rev + 1
+            idx = self.architecture.entities.index(existing)
+            self.architecture.entities[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            if target_id:
+                payload["entity_id"] = target_id
+            result = DomainEntity.from_dict(payload, lenient=False)
+            self.architecture.entities.append(result)
+        self._bump_rev()
+        return result
+
+    def delete_entity(self, entity_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_entity(entity_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到领域实体：{entity_id}")
+        eid = existing.entity_id
+        ref_str = f"entity:{eid}"
+        self.architecture.entities = [e for e in self.architecture.entities if e.entity_id != eid]
+        for node in self.nodes:
+            if eid in node.touches_entities:
+                node.touches_entities = [x for x in node.touches_entities if x != eid]
+        for other in self.architecture.entities:
+            if any(rel.target_entity == eid for rel in other.relations):
+                other.relations = [rel for rel in other.relations if rel.target_entity != eid]
+        for rule in self.architecture.rules:
+            if ref_str in rule.linked_refs:
+                rule.linked_refs = [r for r in rule.linked_refs if r != ref_str]
+        self._bump_rev()
+        return True
+
+    def upsert_rule(
+        self,
+        data: dict[str, Any],
+        *,
+        rule_id: str = "",
+        expected_rev: int | None = None,
+    ) -> BusinessRule:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (rule_id or str(data.get("rule_id") or data.get("id") or "")).strip()
+        existing = self.get_rule(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "rule_id": existing.rule_id}
+            merged.pop("expected_rev", None)
+            updated = BusinessRule.from_dict(merged, lenient=False)
+            idx = self.architecture.rules.index(existing)
+            self.architecture.rules[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            payload.pop("expected_rev", None)
+            if target_id:
+                payload["rule_id"] = target_id
+            result = BusinessRule.from_dict(payload, lenient=False)
+            if self.get_rule(result.rule_id) is not None:
+                raise ValueError(f"重复的 rule_id: {result.rule_id}")
+            self.architecture.rules.append(result)
+        self.architecture.validate()
+        self._bump_rev()
+        return result
+
+    def delete_rule(self, rule_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_rule(rule_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到业务规则：{rule_id}")
+        self.architecture.rules = [r for r in self.architecture.rules if r.rule_id != existing.rule_id]
+        self._bump_rev()
+        return True
+
+    def upsert_journey(
+        self,
+        data: dict[str, Any],
+        *,
+        journey_id: str = "",
+        expected_rev: int | None = None,
+    ) -> UserJourney:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        target_id = (journey_id or str(data.get("journey_id") or data.get("id") or "")).strip()
+        existing = self.get_journey(target_id) if target_id else None
+        if existing is not None:
+            merged = {**existing.to_dict(), **data, "journey_id": existing.journey_id}
+            merged.pop("expected_rev", None)
+            updated = UserJourney.from_dict(merged, lenient=False)
+            idx = self.architecture.journeys.index(existing)
+            self.architecture.journeys[idx] = updated
+            result = updated
+        else:
+            payload = dict(data)
+            payload.pop("expected_rev", None)
+            if target_id:
+                payload["journey_id"] = target_id
+            result = UserJourney.from_dict(payload, lenient=False)
+            if self.get_journey(result.journey_id) is not None:
+                raise ValueError(f"重复的 journey_id: {result.journey_id}")
+            self.architecture.journeys.append(result)
+        self.architecture.validate()
+        self._bump_rev()
+        return result
+
+    def delete_journey(self, journey_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_journey(journey_id)
+        if existing is None:
+            raise FileNotFoundError(f"未找到用户旅程：{journey_id}")
+        self.architecture.journeys = [j for j in self.architecture.journeys if j.journey_id != existing.journey_id]
+        self._bump_rev()
+        return True
+
+    def apply_architecture_patch(
+        self, body: dict[str, Any], *, expected_rev: int | None = None
+    ) -> DomainArchitecture:
+        from .domain_model import BusinessRule, UserJourney
+
+        self.check_rev(expected_rev if expected_rev is not None else body.get("expected_rev"))
+        if "overview_md" in body:
+            self.architecture.overview_md = str(body.get("overview_md") or "")
+        if "entities" in body:
+            raw_entities = body.get("entities")
+            if not isinstance(raw_entities, list):
+                raise ValueError("entities 必须是数组")
+            self.architecture.entities = [DomainEntity.from_dict(e, lenient=False) for e in raw_entities]
+        if "rules" in body:
+            raw_rules = body.get("rules")
+            if not isinstance(raw_rules, list):
+                raise ValueError("rules 必须是数组")
+            self.architecture.rules = [BusinessRule.from_dict(r, lenient=False) for r in raw_rules]
+        if "journeys" in body:
+            raw_journeys = body.get("journeys")
+            if not isinstance(raw_journeys, list):
+                raise ValueError("journeys 必须是数组")
+            self.architecture.journeys = [UserJourney.from_dict(j, lenient=False) for j in raw_journeys]
+        self.architecture.validate()
+        self._bump_rev()
+        return self.architecture
+
+    def _cascade_remove_screen(self, sid: str) -> None:
+        self.nodes = [n for n in self.nodes if n.screen_id != sid]
+        self.edges = [e for e in self.edges if e.from_screen != sid and e.to_screen != sid]
+        for jrn in self.architecture.journeys:
+            if any(s.screen_id == sid for s in jrn.steps):
+                jrn.steps = [s for s in jrn.steps if s.screen_id != sid]
+        for comp in self.components:
+            if sid in comp.used_by_screens:
+                comp.used_by_screens = [x for x in comp.used_by_screens if x != sid]
+
+    def upsert_screen(
+        self,
+        data: dict[str, Any],
+        *,
+        screen_id: str = "",
+        expected_rev: int | None = None,
+    ) -> ScreenNode:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        raw_id = (screen_id or str(data.get("screen_id") or data.get("id") or "")).strip()
+        target_id = slugify_product_id(raw_id) if raw_id else ""
+        existing = self.get_node(target_id) if target_id else None
+        if existing is not None:
+            return self.apply_screen_patch(existing.screen_id, data, expected_rev=None)
+        payload = dict(data)
+        payload.pop("expected_rev", None)
+        payload.pop("content_hash", None)
+        if target_id:
+            payload["screen_id"] = target_id
+        node = ScreenNode.from_dict(payload, lenient=False)
+        if self.get_node(node.screen_id) is not None:
+            raise ValueError(f"页面已存在：{node.screen_id}")
+        self.nodes.append(node)
+        self.validate()
+        self._bump_rev()
+        return node
+
+    def delete_screen(self, screen_id: str, *, expected_rev: int | None = None) -> bool:
+        self.check_rev(expected_rev)
+        existing = self.get_node(screen_id)
+        if existing is None:
+            raise FileNotFoundError(f"产品 {self.id} 中未找到页面：{screen_id}")
+        self._cascade_remove_screen(existing.screen_id)
+        self._bump_rev()
+        return True
+
+    def apply_flow_patch(self, body: dict[str, Any], *, expected_rev: int | None = None) -> None:
         """Apply a full or targeted flow patch (nodes, edges, positions, add/remove)."""
+        self.check_rev(expected_rev if expected_rev is not None else body.get("expected_rev"))
         if "nodes" in body:
             raw_nodes = body.get("nodes")
             if not isinstance(raw_nodes, list):
@@ -595,17 +1233,21 @@ class ProductProject:
             self.nodes.append(new_node)
         if body.get("remove_node_id"):
             rid = str(body["remove_node_id"]).strip().lower()
-            self.nodes = [n for n in self.nodes if n.screen_id != rid]
-            self.edges = [e for e in self.edges if e.from_screen != rid and e.to_screen != rid]
+            self._cascade_remove_screen(rid)
         if isinstance(body.get("add_edge"), dict):
             new_edge = FlowEdge.from_dict(body["add_edge"], lenient=False)
             self.edges.append(new_edge)
         if body.get("remove_edge_id"):
             eid = str(body["remove_edge_id"]).strip()
             self.edges = [e for e in self.edges if e.edge_id != eid]
+        self.validate()
+        self._bump_rev()
 
-    def apply_screen_patch(self, screen_id: str, body: dict[str, Any]) -> ScreenNode:
+    def apply_screen_patch(
+        self, screen_id: str, body: dict[str, Any], *, expected_rev: int | None = None
+    ) -> ScreenNode:
         """Apply targeted updates to an existing ScreenNode and refresh its rev/hash."""
+        self.check_rev(expected_rev if expected_rev is not None else body.get("expected_rev"))
         node = self.get_node(screen_id)
         if node is None:
             raise FileNotFoundError(f"产品 {self.id} 中未找到页面：{screen_id}")
@@ -636,6 +1278,14 @@ class ProductProject:
             node.states = _clean_list(body["states"]) or ["default"]
         if "key_blocks" in body and isinstance(body["key_blocks"], list):
             node.key_blocks = _clean_list(body["key_blocks"])
+        if "implements_features" in body:
+            if not isinstance(body["implements_features"], list):
+                raise ValueError("implements_features 必须是数组")
+            node.implements_features = _clean_list(body["implements_features"])
+        if "touches_entities" in body:
+            if not isinstance(body["touches_entities"], list):
+                raise ValueError("touches_entities 必须是数组")
+            node.touches_entities = _clean_list(body["touches_entities"])
         if "wireframe" in body or "wireframe_blocks" in body:
             raw_wf = body.get("wireframe") if "wireframe" in body else body.get("wireframe_blocks")
             if not isinstance(raw_wf, list):
@@ -647,10 +1297,12 @@ class ProductProject:
             node.bound_components = _parse_resource_refs(body.get("bound_components"))
         node.refresh_hash(bump_rev=True)
         node.validate()
+        self._bump_rev()
         return node
 
-    def apply_meta_patch(self, body: dict[str, Any]) -> None:
+    def apply_meta_patch(self, body: dict[str, Any], *, expected_rev: int | None = None) -> None:
         """Apply targeted updates to product metadata and components."""
+        self.check_rev(expected_rev if expected_rev is not None else body.get("expected_rev"))
         if "title" in body:
             t = str(body.get("title") or "").strip()
             if not t:
@@ -667,32 +1319,232 @@ class ProductProject:
             self.live_base_url = raw_url
         if "ux_scene_graph_path" in body:
             self.ux_scene_graph_path = str(body.get("ux_scene_graph_path") or "").strip()
+        if "active_iteration_id" in body:
+            aid = str(body.get("active_iteration_id") or "").strip()
+            if aid and self.get_iteration(aid) is None:
+                raise ValueError(f"active_iteration_id 指向不存在的迭代：{aid}")
+            self.active_iteration_id = aid
         if "components" in body:
             raw_comps = body.get("components")
             if not isinstance(raw_comps, list):
                 raise ValueError("components 必须是数组")
             self.components = [ComponentSpec.from_dict(c) for c in raw_comps if isinstance(c, dict)]
+        self._bump_rev()
 
-    def apply_concept_patch(self, body: dict[str, Any], *, merge: bool = False) -> ConceptSpace:
+    def apply_concept_patch(
+        self, body: dict[str, Any], *, merge: bool = False, expected_rev: int | None = None
+    ) -> ConceptSpace:
         """Replace or merge ConceptSpace, refreshing rev & content_hash."""
+        self.check_rev(expected_rev if expected_rev is not None else body.get("expected_rev"))
         prev_hash = self.concept.content_hash or self.concept.compute_hash()
         prev_rev = self.concept.rev
         if merge:
             merged = {**self.concept.to_dict(), **body}
             merged.pop("content_hash", None)
+            merged.pop("expected_rev", None)
             concept = ConceptSpace.from_dict(merged, lenient=False)
         else:
             payload = dict(body)
             payload.pop("content_hash", None)
+            payload.pop("expected_rev", None)
             concept = ConceptSpace.from_dict(payload, lenient=False)
         concept.rev = prev_rev + 1 if concept.compute_hash() != prev_hash else prev_rev
         concept.content_hash = concept.compute_hash()
         concept.updated_at = _now_iso()
         self.concept = concept
+        self._bump_rev()
         return concept
 
-    def apply_proposal(self, proposal_id: str) -> AgentProposal:
+    # ---- Collab (Threads, Decisions, Proposals) ----
+
+    def add_thread(self, data: dict[str, Any], *, expected_rev: int | None = None) -> CollabThread:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        payload = dict(data)
+        payload.pop("expected_rev", None)
+        thread = CollabThread.from_dict(payload, lenient=False)
+        self.threads.append(thread)
+        self._bump_rev()
+        return thread
+
+    def reply_thread(
+        self,
+        thread_id: str,
+        *,
+        author: ActorRef | dict[str, Any] | str,
+        body_md: str,
+        expected_rev: int | None = None,
+    ) -> CollabThread:
+        self.check_rev(expected_rev)
+        thread = self.get_thread(thread_id)
+        if thread is None:
+            raise FileNotFoundError(f"未找到讨论线程：{thread_id}")
+        actor = author if isinstance(author, ActorRef) else ActorRef.from_dict(author, lenient=False)
+        thread.add_message(actor, body_md)
+        self._bump_rev()
+        return thread
+
+    def toggle_thread(
+        self,
+        thread_id: str,
+        *,
+        status: str | None = None,
+        title: str | None = None,
+        expected_rev: int | None = None,
+    ) -> CollabThread:
+        self.check_rev(expected_rev)
+        thread = self.get_thread(thread_id)
+        if thread is None:
+            raise FileNotFoundError(f"未找到讨论线程：{thread_id}")
+        if status is not None:
+            thread.set_status(str(status))
+        elif title is None:
+            thread.set_status("open" if thread.status == "resolved" else "resolved")
+        if title is not None:
+            t = str(title).strip()
+            if not t:
+                raise ValueError("CollabThread.title 不能为空")
+            thread.title = t
+            thread.updated_at = _now_iso()
+        self._bump_rev()
+        return thread
+
+    def add_decision(self, data: dict[str, Any], *, expected_rev: int | None = None) -> DesignDecision:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        payload = dict(data)
+        payload.pop("expected_rev", None)
+        decision = DesignDecision.from_dict(payload, lenient=False)
+        self.decisions.append(decision)
+        self._bump_rev()
+        return decision
+
+    def add_proposal(self, data: dict[str, Any], *, expected_rev: int | None = None) -> AgentProposal:
+        self.check_rev(expected_rev if expected_rev is not None else data.get("expected_rev"))
+        payload = dict(data)
+        payload.pop("expected_rev", None)
+        proposal = AgentProposal.from_dict(payload, lenient=False)
+        self.proposals.append(proposal)
+        self._bump_rev()
+        return proposal
+
+    def apply_changeset(
+        self,
+        ops: list[Any],
+        *,
+        expected_rev: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Execute a transactional list of ChangeSetOps atomically with a single revision bump."""
+        from .design_graph import ChangeSetOp
+
+        self.check_rev(expected_rev)
+        if not isinstance(ops, list) or not ops:
+            raise ValueError("ops 必须是非空数组")
+        parsed_ops = [ChangeSetOp.from_dict(raw) for raw in ops]
+        start_rev = max(1, int(self.rev))
+        summary: list[dict[str, Any]] = []
+
+        for item in parsed_ops:
+            op = item.op
+            d = dict(item.data)
+            d.pop("expected_rev", None)
+            if op == "set_brief":
+                self.apply_concept_patch(d, merge=True, expected_rev=None)
+                summary.append({"op": op, "target": "concept", "status": "ok"})
+            elif op == "upsert_iteration":
+                it = self.upsert_iteration(d, set_active=bool(d.get("set_active")), expected_rev=None)
+                summary.append({"op": op, "target": f"iteration:{it.iteration_id}", "status": "ok"})
+            elif op == "upsert_feedback":
+                fb = self.upsert_feedback(d, expected_rev=None)
+                summary.append({"op": op, "target": f"feedback:{fb.feedback_id}", "status": "ok"})
+            elif op == "upsert_exploration":
+                topic = self.upsert_exploration(d, expected_rev=None)
+                summary.append({"op": op, "target": f"topic:{topic.topic_id}", "status": "ok"})
+            elif op == "upsert_feature":
+                feat = self.upsert_feature(d, expected_rev=None)
+                summary.append({"op": op, "target": f"feature:{feat.feature_id}", "status": "ok"})
+            elif op == "upsert_entity":
+                ent = self.upsert_entity(d, expected_rev=None)
+                summary.append({"op": op, "target": f"entity:{ent.entity_id}", "status": "ok"})
+            elif op == "upsert_rule":
+                rule = self.upsert_rule(d, expected_rev=None)
+                summary.append({"op": op, "target": f"rule:{rule.rule_id}", "status": "ok"})
+            elif op == "upsert_journey":
+                jrn = self.upsert_journey(d, expected_rev=None)
+                summary.append({"op": op, "target": f"journey:{jrn.journey_id}", "status": "ok"})
+            elif op == "upsert_thread":
+                thr = self.add_thread(d, expected_rev=None)
+                summary.append({"op": op, "target": f"thread:{thr.thread_id}", "status": "ok"})
+            elif op == "upsert_screen":
+                node = self.upsert_screen(d, expected_rev=None)
+                summary.append({"op": op, "target": f"screen:{node.screen_id}", "status": "ok"})
+            elif op == "upsert_edge":
+                edge = FlowEdge.from_dict(d, lenient=False)
+                existing_idx = next(
+                    (
+                        idx
+                        for idx, e in enumerate(self.edges)
+                        if e.edge_id == edge.edge_id
+                        or (e.from_screen == edge.from_screen and e.to_screen == edge.to_screen)
+                    ),
+                    None,
+                )
+                if existing_idx is not None:
+                    self.edges[existing_idx] = edge
+                else:
+                    self.edges.append(edge)
+                summary.append({
+                    "op": op,
+                    "target": f"edge:{edge.from_screen}->{edge.to_screen}",
+                    "status": "ok",
+                })
+            elif op == "delete_screen":
+                sid = str(d.get("screen_id") or d.get("id") or "").strip()
+                self.delete_screen(sid, expected_rev=None)
+                summary.append({"op": op, "target": f"screen:{sid}", "status": "ok"})
+            elif op == "delete_feature":
+                fid = str(d.get("feature_id") or d.get("id") or "").strip()
+                self.delete_feature(fid, expected_rev=None)
+                summary.append({"op": op, "target": f"feature:{fid}", "status": "ok"})
+            elif op == "delete_entity":
+                eid = str(d.get("entity_id") or d.get("id") or "").strip()
+                self.delete_entity(eid, expected_rev=None)
+                summary.append({"op": op, "target": f"entity:{eid}", "status": "ok"})
+            elif op == "link_screen":
+                sid = str(d.get("screen_id") or d.get("id") or "").strip()
+                node = self.get_node(sid)
+                if node is None:
+                    raise FileNotFoundError(f"产品 {self.id} 中未找到页面：{sid}")
+                mode = str(d.get("mode") or "merge").strip().lower()
+                patch: dict[str, Any] = {}
+                if "implements_features" in d:
+                    raw_feats = d.get("implements_features") or []
+                    if not isinstance(raw_feats, list):
+                        raise ValueError("implements_features 必须是数组")
+                    if mode == "replace":
+                        patch["implements_features"] = _clean_list(raw_feats)
+                    else:
+                        patch["implements_features"] = _clean_list(list(node.implements_features) + list(raw_feats))
+                if "touches_entities" in d:
+                    raw_ents = d.get("touches_entities") or []
+                    if not isinstance(raw_ents, list):
+                        raise ValueError("touches_entities 必须是数组")
+                    if mode == "replace":
+                        patch["touches_entities"] = _clean_list(raw_ents)
+                    else:
+                        patch["touches_entities"] = _clean_list(list(node.touches_entities) + list(raw_ents))
+                if patch:
+                    self.apply_screen_patch(node.screen_id, patch, expected_rev=None)
+                summary.append({"op": op, "target": f"screen:{node.screen_id}", "status": "ok"})
+            else:
+                raise ValueError(f"不支持的 ChangeSetOp.op: {op}")
+
+        self.rev = start_rev + 1
+        self.updated_at = _now_iso()
+        self.validate()
+        return summary
+
+    def apply_proposal(self, proposal_id: str, *, expected_rev: int | None = None) -> AgentProposal:
         """Adopt an AgentProposal, executing its patch_payload atomically on this aggregate."""
+        self.check_rev(expected_rev)
         prop = self.get_proposal(proposal_id)
         if prop is None:
             raise FileNotFoundError(f"未找到提案：{proposal_id}")
@@ -701,6 +1553,10 @@ class ProductProject:
         payload = prop.patch_payload
         if prop.patch_type == "concept":
             self.apply_concept_patch(payload, merge=True)
+        elif prop.patch_type == "features":
+            self.apply_features_patch(payload)
+        elif prop.patch_type == "architecture":
+            self.apply_architecture_patch(payload)
         elif prop.patch_type == "flow":
             self.apply_flow_patch(payload)
         elif prop.patch_type == "screen":
@@ -710,6 +1566,11 @@ class ProductProject:
             self.apply_screen_patch(sid, payload)
         elif prop.patch_type == "meta":
             self.apply_meta_patch(payload)
+        elif prop.patch_type == "changeset":
+            ops = payload.get("ops")
+            if not isinstance(ops, list) or not ops:
+                raise ValueError("changeset 类型提案的 patch_payload 必须包含非空 ops 数组")
+            self.apply_changeset(ops, expected_rev=None)
         else:
             raise ValueError(f"不支持的 patch_type: {prop.patch_type}")
         prop.status = "applied"
@@ -717,8 +1578,9 @@ class ProductProject:
         self.validate()
         return prop
 
-    def reject_proposal(self, proposal_id: str) -> AgentProposal:
+    def reject_proposal(self, proposal_id: str, *, expected_rev: int | None = None) -> AgentProposal:
         """Reject a pending AgentProposal."""
+        self.check_rev(expected_rev)
         prop = self.get_proposal(proposal_id)
         if prop is None:
             raise FileNotFoundError(f"未找到提案：{proposal_id}")
@@ -726,17 +1588,24 @@ class ProductProject:
             raise ValueError(f"提案 {proposal_id} 当前状态为 {prop.status}，无法驳回")
         prop.status = "rejected"
         prop.resolved_at = _now_iso()
+        self._bump_rev()
         return prop
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema_version": "4.0",
+            "schema_version": "5.0",
             "id": self.id,
             "title": self.title,
             "tagline": self.tagline,
             "visual_group": self.visual_group,
             "live_base_url": self.live_base_url,
             "ux_scene_graph_path": self.ux_scene_graph_path,
+            "rev": self.rev,
+            "active_iteration_id": self.active_iteration_id,
+            "iterations": [it.to_dict() for it in self.iterations],
+            "feedbacks": [fb.to_dict() for fb in self.feedbacks],
+            "feature_space": self.feature_space.to_dict(),
+            "architecture": self.architecture.to_dict(),
             "concept": self.concept.to_dict(),
             "flow": {
                 "nodes": [n.to_dict() for n in self.nodes],
@@ -773,6 +1642,9 @@ class ProductProject:
             if isinstance(collab_raw.get("proposals"), list)
             else (data.get("proposals") or [])
         )
+        rev = int(data.get("rev") or 1)
+        if lenient and rev < 1:
+            rev = 1
         title = str(data.get("title") or data.get("id") or "").strip()
         pid = slugify_product_id(str(data.get("id") or title))
         proj = cls(
@@ -782,6 +1654,20 @@ class ProductProject:
             visual_group=str(data.get("visual_group") or "").strip(),
             live_base_url=str(data.get("live_base_url") or "").strip(),
             ux_scene_graph_path=str(data.get("ux_scene_graph_path") or "").strip(),
+            rev=rev,
+            active_iteration_id=str(data.get("active_iteration_id") or "").strip(),
+            iterations=[
+                Iteration.from_dict(it, lenient=lenient)
+                for it in (data.get("iterations") or [])
+                if isinstance(it, dict)
+            ],
+            feedbacks=[
+                FeedbackItem.from_dict(fb, lenient=lenient)
+                for fb in (data.get("feedbacks") or [])
+                if isinstance(fb, dict)
+            ],
+            feature_space=FeatureSpace.from_dict(data.get("feature_space"), lenient=lenient),
+            architecture=DomainArchitecture.from_dict(data.get("architecture"), lenient=lenient),
             concept=ConceptSpace.from_dict(data.get("concept"), lenient=lenient),
             nodes=[ScreenNode.from_dict(n, lenient=lenient) for n in raw_nodes if isinstance(n, dict)],
             edges=[FlowEdge.from_dict(e, lenient=lenient) for e in raw_edges if isinstance(e, dict)],
