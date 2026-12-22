@@ -42,11 +42,11 @@ def _classify_event_status(evt_type: str, evt: dict[str, Any]) -> str:
     """Map an OpenCode V2 event type to a Studio run status hint (or '' if unchanged)."""
     etype = str(evt_type or "").strip().lower()
     data = evt.get("data") if isinstance(evt.get("data"), dict) else {}
-    if etype in ("session.idle", "session.completed", "session.done"):
+    if etype in ("session.idle", "session.completed", "session.done", "session.execution.succeeded"):
         return "completed"
-    if etype in ("session.error", "session.failed"):
+    if etype in ("session.error", "session.failed", "session.execution.failed"):
         return "failed"
-    if etype in ("session.interrupted", "session.aborted"):
+    if etype in ("session.interrupted", "session.aborted", "session.execution.interrupted", "session.execution.aborted"):
         return "interrupted"
     if etype == "session.status":
         raw_st = data.get("status")
@@ -57,9 +57,31 @@ def _classify_event_status(evt_type: str, evt: dict[str, Any]) -> str:
             return "failed"
         if stype in ("busy", "running", "streaming"):
             return "running"
-    if etype.startswith(("session.message", "session.tool", "message.")):
+    if etype.startswith(("session.message", "session.tool", "session.execution.started", "message.")):
         return "running"
     return ""
+
+
+def _is_noisy_upstream_event(evt_type: str) -> bool:
+    """Drop high-frequency token/HUD delta events so subscriber queues never overflow."""
+    etype = str(evt_type or "").strip().lower()
+    if not etype or etype == "server.connected":
+        return True
+    if etype.endswith(".delta") or etype.startswith("rpc."):
+        return True
+    if etype in (
+        "session.usage.updated",
+        "session.tool.progress",
+        "experimental.job.updated",
+        "session.step.first-token",
+        "session.step.streamed",
+        "session.reasoning.started",
+        "session.reasoning.ended",
+        "session.tool.input.started",
+        "session.tool.input.ended",
+    ):
+        return True
+    return False
 
 
 class _Subscriber:
@@ -175,7 +197,7 @@ class OpenCodeEventRelay:
     def handle_upstream_event(self, evt: dict[str, Any]) -> None:
         """Process a single parsed OpenCode V2 SSE JSON event."""
         evt_type = str(evt.get("type") or "").strip()
-        if not evt_type or evt_type == "server.connected":
+        if _is_noisy_upstream_event(evt_type):
             return
         session_id = _extract_session_id(evt)
         if not session_id:

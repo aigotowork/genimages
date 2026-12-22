@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 VALID_CHANGESET_OPS = frozenset(
     {
+        "set_meta",
         "set_brief",
         "upsert_iteration",
         "upsert_feedback",

@@ -537,6 +537,16 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_create.add_argument("--live-url", dest="live_base_url", default="", help="可选运行态预览基地址")
     prod_create.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
+    prod_meta = prod_sub.add_parser("meta", help="更新产品元数据（title / tagline / visual_group / live_base_url）")
+    prod_meta.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
+    prod_meta.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
+    prod_meta.add_argument("--title", default=None, help="产品名称")
+    prod_meta.add_argument("--tagline", default=None, help="一句话定位")
+    prod_meta.add_argument("--visual-group", dest="visual_group", default=None, help="关联视觉分组")
+    prod_meta.add_argument("--live-url", dest="live_base_url", default=None, help="运行态预览基地址")
+    prod_meta.add_argument("--expected-rev", dest="expected_rev", type=int, default=None)
+    prod_meta.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
+
     prod_del = prod_sub.add_parser("delete", help="删除指定产品项目")
     prod_del.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
     prod_del.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")

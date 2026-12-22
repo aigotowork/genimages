@@ -82,6 +82,33 @@ def handle_product(args: argparse.Namespace) -> int:
         _print_json(svc.hydrate(proj))
         return 0
 
+    if action == "meta":
+        pid = _resolve_project_id(args)
+        exp_rev = _opt_expected_rev(args)
+        patch: dict[str, Any] = {}
+        if getattr(args, "title", None) is not None:
+            patch["title"] = args.title
+        if getattr(args, "tagline", None) is not None:
+            patch["tagline"] = args.tagline
+        if getattr(args, "visual_group", None) is not None:
+            patch["visual_group"] = args.visual_group
+        if getattr(args, "live_base_url", None) is not None:
+            patch["live_base_url"] = args.live_base_url
+        if not patch:
+            raise ValueError("至少提供一个要更新的字段（--title / --tagline / --visual-group / --live-url）")
+        saved = svc.patch_meta(pid, patch, expected_rev=exp_rev)
+        _print_json(
+            {
+                "id": saved.id,
+                "rev": saved.rev,
+                "title": saved.title,
+                "tagline": saved.tagline,
+                "visual_group": saved.visual_group,
+                "live_base_url": saved.live_base_url,
+            }
+        )
+        return 0
+
     if action == "delete":
         pid = _resolve_project_id(args)
         svc.delete_project(pid)

@@ -119,6 +119,11 @@ class TaskPromptCompiler:
         visual_group = project.visual_group or project.id
 
         focus_flag = f" --focus {eff_focus}" if eff_focus else ""
+        low_note = user_note.lower()
+        is_read_only = any(
+            tok in low_note
+            for tok in ("只读", "read-only", "readonly", "不要修改", "do not edit", "don't edit")
+        )
         commands = self._build_commands(
             project.id,
             visual_group,
@@ -127,17 +132,21 @@ class TaskPromptCompiler:
             eff_focus,
             matched_brief,
             live_base_url=project.live_base_url,
+            has_visual_group=bool(project.visual_group),
+            read_only=is_read_only,
         )
 
         lines: list[str] = [
             f"# Studio Task · {norm_kind} ({project.title})",
             "",
             f"- **Product**: `{project.id}` ({project.title})",
-            f"- **Expected Rev**: `{expected_rev}` (所有写操作必须携带 `--expected-rev {expected_rev}`)",
+            f"- **Initial Rev**: `{expected_rev}`（首次写入携带 `--expected-rev {expected_rev}`；同会话内连续多次写入时，每次成功后 rev 递增，后续写入请使用最新 rev）",
             f"- **Agent**: `{resolved_agent}`",
             f"- **Task Kind**: `{norm_kind}` — {_TASK_OBJECTIVES[norm_kind]}",
             f"- **Focus**: `{eff_focus or 'overview'}`",
         ]
+        if is_read_only:
+            lines.append("- **Mode**: `READ-ONLY`（严禁执行任何写入命令，包括 `product feedback --add`）")
         if project.visual_group:
             lines.append(f"- **Visual Group**: `{project.visual_group}`")
         if project.live_base_url:
@@ -315,28 +324,37 @@ class TaskPromptCompiler:
         brief: Any | None,
         *,
         live_base_url: str = "",
+        has_visual_group: bool = True,
+        read_only: bool = False,
     ) -> list[str]:
         brief_flag = f" --brief {brief.brief_id}" if brief is not None else ""
         if task_kind in ("shape-product", "design-slice"):
             return [
-                f"以原子 ChangeSet 写入结构变更：`.venv/bin/genimages product propose {product_id} --expected-rev {expected_rev} --file <changeset.json> --apply`",
+                f"以原子 ChangeSet 写入结构变更（可含 `set_meta` 更新 tagline）：`.venv/bin/genimages product propose {product_id} --expected-rev {expected_rev} --file <changeset.json> --apply`",
                 f"检查跨层一致性：`.venv/bin/genimages product lint {product_id}`",
             ]
         if task_kind == "explore-visuals":
-            cmds = [
-                f"执行防收敛视觉探索：`.venv/bin/genimages design explore --group {visual_group}`",
-                f"锁定视觉世界观与 Tokens：`.venv/bin/genimages design set-system --group {visual_group} --json @system.json`",
-            ]
+            cmds: list[str] = []
+            if not has_visual_group:
+                cmds.append(
+                    f"先绑定产品视觉组：`.venv/bin/genimages product meta {product_id} --visual-group {visual_group} --expected-rev {expected_rev}`"
+                )
+            cmds.extend(
+                [
+                    f"执行防收敛 4K 视觉探索（指定主题方向请传 `--variants-json`）：`.venv/bin/genimages design explore --group {visual_group} --no-refs`",
+                    f"锁定视觉世界观与 Tokens：`.venv/bin/genimages design set-system --group {visual_group} --json @system.json`",
+                ]
+            )
             if brief is not None:
                 cmds.append(
-                    f"回写简报血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`"
+                    f"回写简报血缘（使用最新 rev）：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --json '{{\"provenance\":{{\"gen_run_id\":\"...\",\"artifact_id\":\"...\"}}}}'`"
                 )
             return cmds
         if task_kind == "generate-assets":
             if brief is not None and brief.kind == "icons":
                 return [
                     f"生成透明底图标套件：`.venv/bin/genimages asset icons --group {visual_group} --auto-bind`",
-                    f"回写简报状态与血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`",
+                    f"回写简报状态与血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready`",
                 ]
             cmds = [
                 f"生成无缝材质或原子素材：`.venv/bin/genimages asset texture --group {visual_group} --material '<material>' --blend-seam --auto-bind`",
@@ -344,7 +362,7 @@ class TaskPromptCompiler:
             ]
             if brief is not None:
                 cmds.append(
-                    f"回写简报状态与血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready --expected-rev {expected_rev}`"
+                    f"回写简报状态与血缘：`.venv/bin/genimages product briefs {product_id} --update {brief.brief_id} --status ready`"
                 )
             return cmds
         if task_kind == "craft-prototype":
@@ -354,7 +372,7 @@ class TaskPromptCompiler:
             elif focus.startswith("screen:"):
                 sid = focus.split(":", 1)[1].split("#", 1)[0]
             return [
-                f"写入页面活原型（自动推进简报状态）：`.venv/bin/genimages product screen {product_id} --update {sid} --prototype-html @prototype.html{brief_flag} --expected-rev {expected_rev}`",
+                f"写入页面活原型（自动推进简报状态；多屏写入时每次递增 rev）：`.venv/bin/genimages product screen {product_id} --update {sid} --prototype-html @prototype.html{brief_flag} --expected-rev {expected_rev}`",
             ]
         if task_kind == "craft-component":
             return [
@@ -367,7 +385,8 @@ class TaskPromptCompiler:
             cmds.append(
                 f"执行双视口 5 引擎压力探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {live_base_url} --live --stress --viewports 1440x900,390x844 --json`"
             )
-        cmds.append(
-            f"将 P0/P1 真实缺陷沉淀至反馈池：`.venv/bin/genimages product feedback {product_id} --add --title '<finding>' --severity p1 --target '{focus or 'product'}'`"
-        )
+        if not read_only:
+            cmds.append(
+                f"将 P0/P1 真实缺陷沉淀至反馈池：`.venv/bin/genimages product feedback {product_id} --add --title '<finding>' --severity p1 --target '{focus or 'product'}'`"
+            )
         return cmds

@@ -1496,6 +1496,11 @@ class ProductProject:
         node = ScreenNode.from_dict(payload, lenient=False)
         if self.get_node(node.screen_id) is not None:
             raise ValueError(f"页面已存在：{node.screen_id}")
+        # Auto-place newly added screens without explicit coordinates so Flow Map nodes never stack at (0, 0).
+        if "x" not in payload and "y" not in payload and node.x == 0.0 and node.y == 0.0:
+            idx = len(self.nodes)
+            node.x = float(80 + (idx % 3) * 360)
+            node.y = float(80 + (idx // 3) * 280)
         self.nodes.append(node)
         self.validate()
         self._bump_rev()
@@ -1762,7 +1767,10 @@ class ProductProject:
             op = item.op
             d = dict(item.data)
             d.pop("expected_rev", None)
-            if op == "set_brief":
+            if op == "set_meta":
+                self.apply_meta_patch(d, expected_rev=None)
+                summary.append({"op": op, "target": "meta", "status": "ok"})
+            elif op == "set_brief":
                 self.apply_concept_patch(d, merge=True, expected_rev=None)
                 summary.append({"op": op, "target": "concept", "status": "ok"})
             elif op == "upsert_iteration":

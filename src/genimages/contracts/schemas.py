@@ -1035,6 +1035,7 @@ CHANGESET_SCHEMA: dict[str, Any] = {
                     "op": {
                         "type": "string",
                         "enum": [
+                            "set_meta",
                             "set_brief",
                             "upsert_iteration",
                             "upsert_feedback",

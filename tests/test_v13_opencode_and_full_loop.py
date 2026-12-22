@@ -610,4 +610,48 @@ def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> Non
     evt1 = sub.queue.get_nowait()
     evt2 = sub.queue.get_nowait()
     assert {evt1["type"], evt2["type"]} == {"agent.run.completed", "product.updated"}
+
+    # 4. OpenCode V2 `session.execution.succeeded` terminal event & noisy `.delta` filtering
+    rec2 = rstore.upsert_run(
+        AgentRunRecord(
+            product_id="anchor-test",
+            task_kind="review-audit",
+            agent="design-reviewer",
+            opencode_session_id="ses_v2_ok",
+            status="running",
+            expected_rev=svc.get_project("anchor-test").rev,
+        )
+    )
+    relay.handle_upstream_event({"type": "session.text.delta", "data": {"sessionID": "ses_v2_ok"}})
+    assert sub.queue.empty(), "high-frequency delta events must be filtered"
+    relay.handle_upstream_event({"type": "session.execution.succeeded", "data": {"sessionID": "ses_v2_ok"}})
+    assert rstore.get_run(rec2.run_id).status == "completed"
+    assert sub.queue.get_nowait()["type"] == "agent.run.completed"
+    assert sub.queue.get_nowait()["type"] == "product.updated"
     relay.unsubscribe(sub)
+
+    # 5. ChangeSet `set_meta` op, auto-placement coordinates on upsert_screen, and read-only prompt guard
+    cs_res = svc.propose_changeset(
+        "anchor-test",
+        "Update tagline & add screen",
+        "Verify set_meta and auto-placement",
+        [
+            {"op": "set_meta", "data": {"tagline": "Sharpened Tagline", "visual_group": "Anchor-4K"}},
+            {"op": "upsert_screen", "data": {"screen_id": "detail", "title": "Detail", "route": "/detail"}},
+        ],
+        apply=True,
+    )
+    assert cs_res.get("applied") is True
+    saved_meta = svc.get_project("anchor-test")
+    assert saved_meta.tagline == "Sharpened Tagline"
+    detail_node = saved_meta.get_node("detail")
+    assert detail_node is not None and (detail_node.x != 0.0 or detail_node.y != 0.0)
+    ro_compiled = compiler.compile(
+        svc,
+        "anchor-test",
+        task_kind="review-audit",
+        user_note="只读审查，不要修改文件",
+    )
+    assert "READ-ONLY" in ro_compiled["prompt"]
+    workflow_part = ro_compiled["prompt"].split("## Required CLI Workflow", 1)[1]
+    assert "product feedback" not in workflow_part

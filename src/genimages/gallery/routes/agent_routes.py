@@ -317,6 +317,34 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         directory = _default_directory(ctx, str(body.get("directory") or ""))
 
         svc = _svc(ctx)
+        # Pre-allocate run_id and mark target AssetBrief in_progress BEFORE compiling
+        # the prompt so the injected expected_rev reflects the post-transition revision
+        # (prevents guaranteed revision_conflict on the agent's first write).
+        pre_run = AgentRunRecord(
+            product_id=product_id,
+            task_kind=task_kind,
+            agent=agent_override,
+            focus=focus,
+            brief_id=brief_id,
+            user_note=user_note,
+            directory=directory,
+            status="running",
+        )
+        if brief_id:
+            try:
+                proj = svc.get_project(product_id)
+                brief = proj.get_brief(brief_id)
+                if brief is not None:
+                    prov = brief.provenance.to_dict()
+                    prov["agent_run_id"] = pre_run.run_id
+                    svc.patch_brief(
+                        product_id,
+                        brief.brief_id,
+                        {"status": "in_progress", "provenance": prov},
+                    )
+            except Exception:
+                pass
+
         compiler = TaskPromptCompiler()
         compiled = compiler.compile(
             svc,
@@ -340,6 +368,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         client.prompt_session(session_id, compiled["prompt"], directory)
 
         record = AgentRunRecord(
+            run_id=pre_run.run_id,
             product_id=product_id,
             task_kind=compiled["task_kind"],
             agent=compiled["agent"],
@@ -357,21 +386,6 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         relay = getattr(ctx, "agent_event_relay", None)
         if relay is not None:
             relay.notify_run_event("agent.run.started", saved_run)
-
-        if compiled["brief_id"]:
-            try:
-                proj = svc.get_project(product_id)
-                brief = proj.get_brief(compiled["brief_id"])
-                if brief is not None:
-                    prov = brief.provenance.to_dict()
-                    prov["agent_run_id"] = saved_run.run_id
-                    svc.patch_brief(
-                        product_id,
-                        brief.brief_id,
-                        {"status": "in_progress", "provenance": prov},
-                    )
-            except Exception:
-                pass
 
         handler._send_json(saved_run.to_dict(), HTTPStatus.CREATED)
         return True
