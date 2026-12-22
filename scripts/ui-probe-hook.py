@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 UI_EXTENSIONS = {".tsx", ".jsx", ".html", ".htm", ".css", ".scss", ".sass", ".less", ".vue", ".svelte", ".astro"}
-DEFAULT_UX_PY = Path(__file__).resolve().parents[2] / "ui-ux-walkthrough" / "scripts" / "ux.py"
+_SUBMODULE_UX_PY = Path(__file__).resolve().parents[1] / "tools" / "ui-ux-walkthrough" / "scripts" / "ux.py"
+_SIBLING_UX_PY = Path(__file__).resolve().parents[2] / "ui-ux-walkthrough" / "scripts" / "ux.py"
+DEFAULT_UX_PY = _SUBMODULE_UX_PY if _SUBMODULE_UX_PY.is_file() else _SIBLING_UX_PY
 
 
 def is_ui_target(path: Path) -> bool:

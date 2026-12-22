@@ -1,0 +1,6 @@
+[submodule "tools/ui-ux-walkthrough"]
+	path = tools/ui-ux-walkthrough
+	url = https://github.com/aigotowork/ui-ux-walkthrough.git
+[submodule ".sketches/impeccable"]
+	path = .sketches/impeccable
+	url = https://github.com/pbakaus/impeccable.git
