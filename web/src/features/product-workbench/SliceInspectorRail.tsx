@@ -496,14 +496,16 @@ function PrototypeInspector({
           <Save className="h-3.5 w-3.5" />
           {patchScreen.isPending ? '保存中…' : '保存活原型'}
         </Button>
-        <Button
-          variant="ghost"
-          onClick={() => onOpenFullStudio(node.screen_id, 'live')}
-          className="h-8 px-2.5 text-[11.5px]"
-        >
-          <ExternalLink className="h-3 w-3" />
-          运行态
-        </Button>
+        {Boolean(project.live_base_url?.trim()) && (
+          <Button
+            variant="ghost"
+            onClick={() => onOpenFullStudio(node.screen_id, 'live')}
+            className="h-8 px-2.5 text-[11.5px]"
+          >
+            <ExternalLink className="h-3 w-3" />
+            运行态
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -846,60 +848,68 @@ export function SliceInspectorRail({
   const HeaderIcon = headerMeta.icon;
 
   return (
-    <aside
-      aria-label="情境检视器"
-      className="fixed inset-y-0 right-0 z-40 flex w-[min(360px,92vw)] flex-none flex-col border-l border-[var(--border)] bg-[var(--panel)] shadow-[var(--shadow-lg)] md:static md:z-auto md:w-[360px] md:shadow-none"
-    >
-      <header className="flex flex-none items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--panel-2)]/70 px-4 py-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">
-            <HeaderIcon className="h-3 w-3" />
-            {headerMeta.badge}
+    <>
+      <button
+        type="button"
+        aria-label="关闭检视器遮罩"
+        onClick={onClose}
+        className="absolute inset-0 z-30 cursor-default border-0 bg-[#1a1815]/20 backdrop-blur-[1px] 2xl:hidden"
+      />
+      <aside
+        aria-label="情境检视器"
+        className="absolute inset-y-0 right-0 z-40 flex w-[min(380px,92vw)] flex-none flex-col border-l border-[var(--border)] bg-[var(--panel)] shadow-2xl 2xl:relative 2xl:z-auto 2xl:w-[360px] 2xl:shadow-none"
+      >
+        <header className="flex flex-none items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--panel-2)]/70 px-4 py-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold tracking-[0.08em] text-[var(--accent)] uppercase">
+              <HeaderIcon className="h-3 w-3" />
+              {headerMeta.badge}
+            </div>
+            <h2 className="m-0 mt-0.5 truncate text-[13.5px] font-semibold text-[var(--text)]">
+              {headerMeta.title}
+            </h2>
           </div>
-          <h2 className="m-0 mt-0.5 truncate text-[13.5px] font-semibold text-[var(--text)]">
-            {headerMeta.title}
-          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭检视器"
+            title="关闭 (Esc)"
+            className="inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--text-2)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5">
+          {selected.kind === 'breadboard' && screenNode && (
+            <BreadboardInspector
+              key={screenNode.screen_id}
+              project={project}
+              node={screenNode}
+              onOpenFullStudio={onOpenFullStudio}
+            />
+          )}
+          {selected.kind === 'comp' && screenNode && (
+            <CompInspector key={screenNode.screen_id} node={screenNode} onOpenFullStudio={onOpenFullStudio} />
+          )}
+          {selected.kind === 'prototype' && screenNode && (
+            <PrototypeInspector
+              key={screenNode.screen_id}
+              project={project}
+              node={screenNode}
+              onOpenFullStudio={onOpenFullStudio}
+            />
+          )}
+          {selected.kind === 'exploration' && topic && (
+            <ExplorationInspector key={topic.topic_id} project={project} topic={topic} />
+          )}
+          {selected.kind === 'pin' && pinItem && <PinInspector key={pinItem.item_id} item={pinItem} />}
+
+          {!screenNode && !topic && !pinItem && (
+            <div className="py-10 text-center text-xs text-[var(--muted)]">未找到所选对象的最新数据。</div>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="关闭检视器"
-          title="关闭 (Esc)"
-          className="inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--text-2)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5">
-        {selected.kind === 'breadboard' && screenNode && (
-          <BreadboardInspector
-            key={screenNode.screen_id}
-            project={project}
-            node={screenNode}
-            onOpenFullStudio={onOpenFullStudio}
-          />
-        )}
-        {selected.kind === 'comp' && screenNode && (
-          <CompInspector key={screenNode.screen_id} node={screenNode} onOpenFullStudio={onOpenFullStudio} />
-        )}
-        {selected.kind === 'prototype' && screenNode && (
-          <PrototypeInspector
-            key={screenNode.screen_id}
-            project={project}
-            node={screenNode}
-            onOpenFullStudio={onOpenFullStudio}
-          />
-        )}
-        {selected.kind === 'exploration' && topic && (
-          <ExplorationInspector key={topic.topic_id} project={project} topic={topic} />
-        )}
-        {selected.kind === 'pin' && pinItem && <PinInspector key={pinItem.item_id} item={pinItem} />}
-
-        {!screenNode && !topic && !pinItem && (
-          <div className="py-10 text-center text-xs text-[var(--muted)]">未找到所选对象的最新数据。</div>
-        )}
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

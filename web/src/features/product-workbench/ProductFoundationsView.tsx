@@ -24,7 +24,7 @@ import type {
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
-import { renderInlineMarkdown } from '@/shared/utils/inlineMarkdown';
+import { renderInlineMarkdown, renderSimpleMarkdown } from '@/shared/utils/inlineMarkdown';
 import { safeImageUrl } from '@/shared/utils/safeHref';
 import {
   AlertTriangle,
@@ -44,11 +44,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface ProductFoundationsViewProps {
   project: ProductProjectSnapshot;
   onSelectSlice: (screenId: string) => void;
+  onAddScreen?: () => void;
 }
 
 type FoundationsTab = 'brief' | 'scope' | 'domain' | 'tokens';
@@ -137,63 +138,7 @@ function clampPreviewFontSize(raw: string): string {
   return `${clamped}px`;
 }
 
-function renderMarkdownLines(md: string) {
-  const lines = md.replace(/\r\n/g, '\n').split('\n');
-  return lines.map((rawLine, idx) => {
-    const line = rawLine.trim();
-    const key = `md-${idx}`;
-    if (!line) return <div key={key} className="h-2" />;
-    if (line.startsWith('### ')) {
-      return (
-        <h4 key={key} className="m-0 mt-3 text-[13.5px] font-semibold text-[var(--text)]">
-          {renderInlineMarkdown(line.slice(4))}
-        </h4>
-      );
-    }
-    if (line.startsWith('## ')) {
-      return (
-        <h3 key={key} className="m-0 mt-4 text-[15px] font-semibold tracking-tight text-[var(--text)]">
-          {renderInlineMarkdown(line.slice(3))}
-        </h3>
-      );
-    }
-    if (line.startsWith('# ')) {
-      return (
-        <h2 key={key} className="m-0 mt-4 text-[17px] font-semibold tracking-tight text-[var(--text)]">
-          {renderInlineMarkdown(line.slice(2))}
-        </h2>
-      );
-    }
-    if (/^[-*•]\s+/.test(line)) {
-      return (
-        <div
-          key={key}
-          className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-[var(--text-2)]"
-        >
-          <span className="mt-2 h-1.5 w-1.5 flex-none rounded-full bg-[var(--accent)]" />
-          <span>{renderInlineMarkdown(line.replace(/^[-*•]\s+/, ''))}</span>
-        </div>
-      );
-    }
-    if (line.startsWith('> ')) {
-      return (
-        <blockquote
-          key={key}
-          className="m-0 border-l-2 border-[var(--accent)]/60 pl-3 text-[13px] leading-relaxed text-[var(--text-2)] italic"
-        >
-          {renderInlineMarkdown(line.slice(2))}
-        </blockquote>
-      );
-    }
-    return (
-      <p key={key} className="m-0 text-[13.5px] leading-relaxed text-[var(--text-2)]">
-        {renderInlineMarkdown(line)}
-      </p>
-    );
-  });
-}
-
-export function ProductFoundationsView({ project, onSelectSlice }: ProductFoundationsViewProps) {
+export function ProductFoundationsView({ project, onSelectSlice, onAddScreen }: ProductFoundationsViewProps) {
   const showToast = useToastStore((s) => s.showToast);
   const setWorkbench = useUiStore((s) => s.setWorkbench);
   const saveConcept = usePatchProductConceptMutation();
@@ -218,6 +163,8 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
   const [principlesText, setPrinciplesText] = useState(concept.experience_principles.join('\n'));
   const [antiGoalsText, setAntiGoalsText] = useState(concept.anti_goals.join('\n'));
   const [personaDrafts, setPersonaDrafts] = useState<PersonaDraft[]>(() => toPersonaDrafts(concept.personas));
+  const personasEditorRef = useRef<HTMLDivElement | null>(null);
+  const pendingFocusPersonaRef = useRef(false);
 
   // Scope (features) state
   const [scopeFilter, setScopeFilter] = useState<FeatureScope | 'all'>('all');
@@ -275,6 +222,33 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
     setAntiGoalsText(concept.anti_goals.join('\n'));
     setPersonaDrafts(toPersonaDrafts(concept.personas));
   }, [concept]);
+
+  useEffect(() => {
+    if (!editingBrief || personaDrafts.length === 0 || !pendingFocusPersonaRef.current) return;
+    pendingFocusPersonaRef.current = false;
+    const container = personasEditorRef.current;
+    if (!container) return;
+    container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[placeholder="角色名称"]');
+    const target = inputs[inputs.length - 1];
+    target?.focus();
+  }, [editingBrief, personaDrafts.length]);
+
+  const handleOpenAddPersona = () => {
+    setPersonaDrafts((prev) => [
+      ...prev,
+      {
+        persona_id: `persona-${Date.now().toString(36)}`,
+        name: '',
+        role: '',
+        context: '',
+        goalsText: '',
+        painPointsText: '',
+      },
+    ]);
+    pendingFocusPersonaRef.current = true;
+    setEditingBrief(true);
+  };
 
   const screenTitleMap = useMemo(
     () => new Map(project.flow.nodes.map((n) => [n.screen_id, n.title])),
@@ -342,6 +316,53 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
   const entities = project.architecture?.entities ?? [];
   const rules = project.architecture?.rules ?? [];
   const journeys = project.architecture?.journeys ?? [];
+  const nodes = project.flow?.nodes ?? [];
+
+  const isColdStart = features.length === 0 || nodes.length <= 1 || concept.personas.length === 0;
+  const step1Done = Boolean(concept.vision?.trim()) && concept.personas.length > 0;
+  const step2Done = features.length > 0;
+  const step3Done = nodes.length > 0;
+  const step4Done = nodes.some(
+    (n) =>
+      Boolean(n.has_prototype || n.prototype_html?.trim()) ||
+      Boolean(n.representation_flags?.visual_comp) ||
+      (n.slots ?? []).some((s) => Boolean(s.active_revision?.file_url || s.active_revision?.thumb_url)),
+  );
+  const coldStartSteps = [
+    {
+      num: '1',
+      label: '完善概念与角色',
+      done: step1Done,
+      onClick: () => setEditingBrief(true),
+    },
+    {
+      num: '2',
+      label: '定义 MVP 功能',
+      done: step2Done,
+      onClick: () => {
+        setTab('scope');
+        if (features.length === 0) setShowAddFeature(true);
+      },
+    },
+    {
+      num: '3',
+      label: '塑造首个页面切片',
+      done: step3Done,
+      onClick: () => {
+        if (nodes[0]) onSelectSlice(nodes[0].screen_id);
+        else onAddScreen?.();
+      },
+    },
+    {
+      num: '4',
+      label: '编写活原型/绑定视觉',
+      done: step4Done,
+      onClick: () => {
+        if (nodes[0]) onSelectSlice(nodes[0].screen_id);
+        else onAddScreen?.();
+      },
+    },
+  ];
 
   const handleCreateFeature = async (e: FormEvent) => {
     e.preventDefault();
@@ -629,6 +650,48 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
         {/* TAB 1: 产品简报 */}
         {tab === 'brief' && (
           <div className="flex flex-col divide-y divide-[var(--border)]">
+            {/* Cold-start 0->1 Guided Progression Strip */}
+            {isColdStart && (
+              <section aria-label="0到1起步引导" className="flex flex-col gap-2.5 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--accent)] uppercase">
+                    0→1 起步引导
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
+                    已完成 {coldStartSteps.filter((s) => s.done).length}/{coldStartSteps.length}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {coldStartSteps.map((step) => (
+                    <button
+                      key={step.num}
+                      type="button"
+                      onClick={step.onClick}
+                      className={`group flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
+                        step.done
+                          ? 'border-[var(--border)] bg-[var(--panel-2)]/50 text-[var(--text-2)] hover:border-[var(--border-strong)]'
+                          : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/35'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`flex h-4.5 w-4.5 flex-none items-center justify-center rounded-full font-mono text-[10px] font-semibold ${
+                            step.done
+                              ? 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]'
+                              : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          }`}
+                        >
+                          {step.done ? <Check className="h-2.5 w-2.5" /> : step.num}
+                        </span>
+                        <span className="truncate text-[12px] font-medium">{step.label}</span>
+                      </span>
+                      <ArrowUpRight className="h-3.5 w-3.5 flex-none text-[var(--muted)] transition-colors group-hover:text-[var(--accent)]" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Vision & Edit Toggle */}
             <section className="flex flex-col gap-4 py-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -759,7 +822,7 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                   </div>
 
                   {/* Editable Personas */}
-                  <div className="flex flex-col gap-3 pt-2">
+                  <div ref={personasEditorRef} className="flex flex-col gap-3 pt-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[12px] font-medium text-[var(--text-2)]">
                         目标角色 (Personas)
@@ -895,8 +958,8 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                     </div>
                   )}
                   {concept.body_md?.trim() ? (
-                    <div className="mt-1 flex max-w-[78ch] flex-col gap-1.5">
-                      {renderMarkdownLines(concept.body_md)}
+                    <div className="mt-1 flex max-w-[78ch] flex-col gap-2">
+                      {renderSimpleMarkdown(concept.body_md)}
                     </div>
                   ) : (
                     <p className="m-0 text-xs text-[var(--muted)]">
@@ -958,11 +1021,29 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
             {/* Personas */}
             {!editingBrief && (
               <section className="flex flex-col gap-4 py-6">
-                <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
-                  目标角色 ({concept.personas.length})
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                    目标角色 ({concept.personas.length})
+                  </h3>
+                  <Button variant="ghost" onClick={handleOpenAddPersona} className="min-h-7.5 px-2.5 text-xs">
+                    <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    新增角色
+                  </Button>
+                </div>
                 {concept.personas.length === 0 ? (
-                  <p className="m-0 text-xs text-[var(--muted)]">尚未定义用户角色。</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[var(--border)] bg-[var(--panel-2)]/40 px-3.5 py-3">
+                    <p className="m-0 text-xs text-[var(--muted)]">
+                      尚未定义用户角色，补充目标用户有助于后续功能取舍与页面切片设计。
+                    </p>
+                    <Button
+                      variant="ghost"
+                      onClick={handleOpenAddPersona}
+                      className="min-h-7 px-2 text-xs text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      新增角色
+                    </Button>
+                  </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
                     {concept.personas.map((p) => (
@@ -1070,7 +1151,7 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                       aria-label="功能标题"
                       value={newFeatTitle}
                       onChange={(e) => setNewFeatTitle(e.target.value)}
-                      placeholder="例如：收礼人一键拆盒动效"
+                      placeholder="例如：项目工作区快捷创建与模板复用"
                       className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                     />
                   </label>
@@ -1728,7 +1809,7 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                         aria-label="实体名称"
                         value={newEntityName}
                         onChange={(e) => setNewEntityName(e.target.value)}
-                        placeholder="例如：GiftEnvelope"
+                        placeholder="例如：WorkspaceItem"
                         className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                       />
                     </label>
@@ -1760,7 +1841,7 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                         aria-label="实体不变量"
                         value={newEntityInvariants}
                         onChange={(e) => setNewEntityInvariants(e.target.value)}
-                        placeholder="已拆封后不可撤回, 金额必须大于 0"
+                        placeholder="已发布后不可修改主键, 数量必须大于 0"
                         className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                       />
                     </label>
@@ -2017,7 +2098,7 @@ export function ProductFoundationsView({ project, onSelectSlice }: ProductFounda
                         aria-label="业务规则标题"
                         value={newRuleTitle}
                         onChange={(e) => setNewRuleTitle(e.target.value)}
-                        placeholder="例如：拆封后禁止二次修改寄语"
+                        placeholder="例如：已归档记录禁止直接覆盖正文"
                         className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                       />
                     </label>

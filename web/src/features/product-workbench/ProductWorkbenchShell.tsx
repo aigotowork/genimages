@@ -175,19 +175,36 @@ export function ProductWorkbenchShell({
         setShowNewIterForm(false);
       }
     };
-    const onMouseDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (iterPopoverRef.current && !iterPopoverRef.current.contains(e.target as Node)) {
         setIterPopoverOpen(false);
         setShowNewIterForm(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
     };
   }, [iterPopoverOpen]);
+
+  const popoverContextKey = `${selectedId}:${mode.kind}:${mode.kind === 'slice' ? mode.screenId : ''}`;
+  useEffect(() => {
+    if (popoverContextKey) {
+      setIterPopoverOpen(false);
+      setShowNewIterForm(false);
+    }
+  }, [popoverContextKey]);
+
+  useEffect(() => {
+    if (!addScreenOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAddScreenOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [addScreenOpen]);
 
   const handleSwitchIteration = async (iterationId: string) => {
     if (!project) return;
@@ -370,11 +387,11 @@ export function ProductWorkbenchShell({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]">
       {/* V9 Ultra-Quiet 44px Top Utility Bar */}
-      <header className="flex h-11 flex-none items-center justify-between gap-1.5 border-b border-[var(--border)] bg-[var(--panel)]/95 px-2 backdrop-blur-sm sm:gap-3 sm:px-3">
+      <header className="flex h-10 flex-none items-center justify-between gap-1.5 border-b border-[var(--border)] bg-[var(--panel)]/95 px-2 backdrop-blur-sm sm:h-11 sm:gap-3 sm:px-3">
         <h1 className="sr-only">产品设计工作台{project ? ` · ${project.title}` : ''}</h1>
 
         {/* Left: Product Switcher + Create + Active Iteration Pill */}
-        <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-initial sm:gap-1.5">
           <select
             aria-label="选择产品项目"
             value={activeId}
@@ -383,7 +400,7 @@ export function ProductWorkbenchShell({
               setSelected(null);
               setStudioTarget(null);
             }}
-            className="h-7.5 min-w-0 max-w-[108px] cursor-pointer truncate rounded-lg border border-[var(--border)] bg-[var(--bg)] py-0 pr-5 pl-2 text-[12px] font-semibold tracking-tight text-[var(--text)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)] sm:max-w-[172px] sm:pr-6 sm:text-[12.5px]"
+            className="h-7.5 min-w-0 max-w-[168px] flex-1 cursor-pointer truncate rounded-lg border border-[var(--border)] bg-[var(--bg)] py-0 pr-5 pl-2 text-[12px] font-semibold tracking-tight text-[var(--text)] outline-none hover:border-[var(--border-strong)] focus:border-[var(--accent)] sm:max-w-[180px] sm:flex-initial sm:pr-6 sm:text-[12.5px]"
           >
             {products.map((p) => (
               <option key={p.id} value={p.id}>
@@ -403,25 +420,32 @@ export function ProductWorkbenchShell({
           </button>
 
           {project && (
-            <div ref={iterPopoverRef} className="relative min-w-0 shrink">
+            <div ref={iterPopoverRef} className="relative flex-none sm:min-w-0 sm:shrink">
               <button
                 type="button"
-                aria-label="切换或新建迭代"
+                aria-label={
+                  activeIteration ? `切换或新建迭代（当前：${activeIteration.title}）` : '切换或新建迭代'
+                }
                 aria-expanded={iterPopoverOpen}
                 aria-haspopup="true"
                 onClick={() => setIterPopoverOpen((v) => !v)}
                 title={activeIteration ? `当前迭代：${activeIteration.title}` : '新建迭代'}
-                className="inline-flex h-7.5 min-h-7 max-w-[84px] cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] sm:max-w-[164px] sm:gap-1.5 sm:px-2.5 sm:text-[11.5px]"
+                className="relative inline-flex h-7.5 min-h-7 w-7.5 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-0 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] sm:w-auto sm:max-w-[164px] sm:gap-1.5 sm:px-2.5 sm:text-[11.5px]"
               >
                 <Layers className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
-                <span className="truncate">{activeIteration ? activeIteration.title : '迭代'}</span>
-                <ChevronDown className="h-3 w-3 flex-none text-[var(--muted)]" />
+                {activeIteration && (
+                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent)] sm:hidden" />
+                )}
+                <span className="hidden truncate sm:inline">
+                  {activeIteration ? activeIteration.title : '迭代'}
+                </span>
+                <ChevronDown className="hidden h-3 w-3 flex-none text-[var(--muted)] sm:inline" />
               </button>
 
               {iterPopoverOpen && (
                 <section
                   aria-label="迭代切换与管理"
-                  className="absolute top-full left-0 z-[70] mt-1.5 flex w-72 flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5 shadow-[var(--shadow-lg)]"
+                  className="absolute top-full left-0 z-[70] mt-1.5 flex w-[min(18rem,calc(100vw-1rem))] flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5 shadow-[var(--shadow-lg)]"
                 >
                   <div className="flex items-center justify-between px-1">
                     <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
@@ -604,7 +628,7 @@ export function ProductWorkbenchShell({
           </Button>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           <SliceNavigator
             project={project}
             mode={mode}
@@ -642,6 +666,7 @@ export function ProductWorkbenchShell({
                   setMode({ kind: 'slice', screenId: sid });
                   setSelected(null);
                 }}
+                onAddScreen={() => setAddScreenOpen(true)}
               />
             )}
             {mode.kind === 'decisions' && (
@@ -703,7 +728,7 @@ export function ProductWorkbenchShell({
                 required
                 value={newScreenTitle}
                 onChange={(e) => setNewScreenTitle(e.target.value)}
-                placeholder="例如：Recipient Unwrap Premiere"
+                placeholder="例如：工作区概览 / 详情页"
                 className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
               />
             </label>
@@ -713,7 +738,7 @@ export function ProductWorkbenchShell({
                 <input
                   value={newScreenRoute}
                   onChange={(e) => setNewScreenRoute(e.target.value)}
-                  placeholder="/unwrap"
+                  placeholder="/overview"
                   className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                 />
               </label>

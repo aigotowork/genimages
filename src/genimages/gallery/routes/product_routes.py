@@ -202,6 +202,8 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         promo = getattr(decision, "_promotion_info", None) or {}
         handler._send_json(
             {
+                "id": saved.id,
+                "rev": saved.rev,
                 "product": svc.hydrate(saved),
                 "topic": topic.to_dict() if topic is not None else None,
                 "decision": decision.to_dict(),

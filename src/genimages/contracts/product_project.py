@@ -1030,7 +1030,11 @@ class ProductProject:
             payload = dict(data)
             if target_id:
                 payload["feature_id"] = target_id
-            if not payload.get("iteration_id") and self.active_iteration_id:
+            if (
+                "iteration_id" not in payload
+                and str(payload.get("scope") or "mvp").strip().lower() == "mvp"
+                and self.active_iteration_id
+            ):
                 payload["iteration_id"] = self.active_iteration_id
             payload.pop("content_hash", None)
             result = FeatureSpec.from_dict(payload, lenient=False)

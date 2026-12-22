@@ -563,6 +563,7 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_scr.add_argument("--summary", default=None)
     prod_scr.add_argument("--user-goal", dest="user_goal", default=None)
     prod_scr.add_argument("--spec", default=None)
+    prod_scr.add_argument("--prototype-html", dest="prototype_html", default=None, help="可交互活原型 HTML（支持直接字符串或 @filepath）")
     prod_scr.add_argument("--status", choices=("draft", "proposed", "approved", "archived", ""), default="")
     prod_scr.add_argument("--implements", action="append", default=[], help="实现的功能 ID（可重复）")
     prod_scr.add_argument("--touches", action="append", default=[], help="触达的实体 ID（可重复）")
@@ -602,7 +603,7 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_jrn.add_argument("--expected-rev", dest="expected_rev", type=int, default=None)
     prod_jrn.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
-    prod_lint = prod_sub.add_parser("lint", help="执行跨层一致性与方法论校验（LINT-001..LINT-016）")
+    prod_lint = prod_sub.add_parser("lint", help="执行跨层一致性与方法论校验（LINT-001..LINT-019）")
     prod_lint.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
     prod_lint.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
     prod_lint.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
@@ -616,7 +617,7 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_ctx = prod_sub.add_parser("context", help="按焦点拉取最小高密度 Agent 上下文切片（<8 KB）")
     prod_ctx.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
     prod_ctx.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
-    prod_ctx.add_argument("--focus", default="", help="焦点切片：留空总览 | brief | screen:<sid> | feature:<fid> | entity:<eid>")
+    prod_ctx.add_argument("--focus", default="", help="焦点切片：留空总览 | brief | screen:<sid> | feature:<fid> | entity:<eid> | slice:<iter_or_journey_id>")
     prod_ctx.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
     prod_prop_cs = prod_sub.add_parser("propose", help="提交或直接落地跨层原子变更包（ChangeSet），自动执行 lint 预检")
@@ -689,6 +690,7 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_exp.add_argument("--rationale", default="")
     prod_exp.add_argument("--actor", default="Product Lead")
     prod_exp.add_argument("--actor-kind", dest="actor_kind", choices=("human", "agent"), default="human")
+    prod_exp.add_argument("--promote-to-screen", dest="promote_to_screen", default="", help="拍板时将胜出方案视觉附件晋升至目标 screen_id")
     prod_exp.add_argument("--iteration", default="")
     prod_exp.add_argument("--json", dest="payload", default=None)
     prod_exp.add_argument("--expected-rev", dest="expected_rev", type=int, default=None)

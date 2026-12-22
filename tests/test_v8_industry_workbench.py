@@ -447,3 +447,79 @@ def test_vertical_slice_context_pack_iteration_and_journey(tmp_path: Path) -> No
     assert ctx_jrn["focus_data"]["slice_kind"] == "journey"
     assert [s["screen_id"] for s in ctx_jrn["focus_data"]["screens"]] == ["create-studio"]
     assert len(json.dumps(ctx_jrn, ensure_ascii=False).encode("utf-8")) < 12 * 1024
+
+
+def test_v92_slice_isolation_v2_feature_scoping_and_schema_parity(tmp_path: Path) -> None:
+    from genimages.contracts.schemas import DOMAIN_ARCHITECTURE_SCHEMA, PRODUCT_PROJECT_SCHEMA
+
+    pstore = ProductProjectStore(tmp_path)
+    wstore = WorkspaceStore(tmp_path)
+    dstore = DesignSystemStore(tmp_path)
+    rstore = ReferenceStore(tmp_path)
+    svc = ProductService(pstore, wstore, dstore, rstore)
+
+    # Unrelated global reference from another product must NOT leak into a clean 0-group product
+    rstore.upsert_reference(
+        ExternalReference(
+            ref_id="ref-other-product",
+            kind="website",
+            pattern_type="visual",
+            title="Other Product Ref",
+            url="https://other.example.com",
+            product_groups=["Other-Group"],
+            annotations=[{"id": "a1", "bbox": [0.1, 0.1, 0.2, 0.2], "label": "Leak", "takeaway": "Should not leak"}],
+        )
+    )
+
+    proj = svc.create_project(title="Clean App", project_id="clean-app")
+    proj, _ = svc.upsert_iteration("clean-app", {"iteration_id": "iter-1", "title": "V1", "status": "active", "set_active": True})
+    proj, f_mvp = svc.upsert_feature("clean-app", {"feature_id": "f-mvp", "title": "Core", "scope": "mvp"})
+    proj, f_v2 = svc.upsert_feature("clean-app", {"feature_id": "f-v2", "title": "Later", "scope": "v2"})
+    assert f_mvp.iteration_id == "iter-1"
+    assert f_v2.iteration_id == ""
+
+    long_ears = "WHEN a canary rollout breaches the error budget threshold for 2 consecutive intervals THE SYSTEM SHALL automatically pause traffic shifting and emit a rollback alert."
+    proj, _ = svc.upsert_rule(
+        "clean-app",
+        {"rule_id": "r-ears", "title": "Auto Pause", "scope": "global", "severity": "must", "rule_md": long_ears},
+    )
+    proj, _ = svc.upsert_entity(
+        "clean-app",
+        {
+            "entity_id": "release",
+            "name": "Release",
+            "attributes": [{"name": "release_id", "type": "string", "required": True}],
+            "commands": [{"name": "pauseCanary", "method": "POST", "endpoint": "/api/releases/:id/pause"}],
+            "state_machine": {
+                "initial": "canary",
+                "states": ["canary", "paused"],
+                "transitions": [{"from_state": "canary", "to_state": "paused", "trigger": "breach"}],
+            },
+        },
+    )
+    proj, _ = svc.patch_screen(
+        "clean-app",
+        "home",
+        {
+            "user_goal": "Inspect active canary health",
+            "states": ["default", "loading", "empty", "error"],
+            "implements_features": ["f-mvp"],
+            "touches_entities": ["release"],
+        },
+    )
+
+    ctx = svc.get_focused_context("clean-app", focus="slice:iter-1")
+    fd = ctx["focus_data"]
+    assert fd["reference_annotations"] == []
+    assert [f["feature_id"] for f in fd["features"]] == ["f-mvp"]
+    assert "THE SYSTEM SHALL" in fd["rules"][0]["rule_md"]
+    assert "release_id:string" in fd["entities"][0]["attributes"]
+    assert "canary->paused (breach)" in fd["entities"][0]["state_machine"]["transitions"]
+    assert fd["screens"][0]["user_goal"] == "Inspect active canary health"
+    assert "loading" in fd["screens"][0]["states"]
+
+    # Schema parity checks
+    ent_props = DOMAIN_ARCHITECTURE_SCHEMA["properties"]["entities"]["items"]["properties"]
+    assert "commands" in ent_props
+    node_props = PRODUCT_PROJECT_SCHEMA["properties"]["flow"]["properties"]["nodes"]["items"]["properties"]
+    assert "prototype_html" in node_props

@@ -182,6 +182,8 @@ export function SliceDeskCanvas({
   const hoveredRegionId =
     hoveredRegion && hoveredRegion.screenId === node.screen_id ? hoveredRegion.regionId : null;
 
+  const hasLiveUrl = Boolean(project.live_base_url?.trim());
+
   const isBreadboardSelected = selected?.kind === 'breadboard' && selected.screenId === node.screen_id;
   const isCompSelected = selected?.kind === 'comp' && selected.screenId === node.screen_id;
   const isProtoSelected = selected?.kind === 'prototype' && selected.screenId === node.screen_id;
@@ -425,18 +427,26 @@ export function SliceDeskCanvas({
               </div>
 
               <div
-                className={`group flex w-full flex-col overflow-hidden rounded-xl border bg-[#161513] transition-all ${
-                  isCompSelected
-                    ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
-                    : 'border-[var(--border-strong)]/60 hover:border-[var(--accent-border)]'
+                className={`group flex w-full flex-col overflow-hidden rounded-xl border transition-all ${
+                  compImgSrc
+                    ? `bg-[#161513] ${
+                        isCompSelected
+                          ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
+                          : 'border-[var(--border-strong)]/60 hover:border-[var(--accent-border)]'
+                      }`
+                    : `border-dashed bg-[var(--panel-2)]/60 ${
+                        isCompSelected
+                          ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25'
+                          : 'border-[var(--border-strong)] hover:border-[var(--accent-border)]'
+                      }`
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => onSelect({ kind: 'comp', screenId: node.screen_id })}
-                  className="relative flex min-h-[260px] max-h-[420px] w-full cursor-pointer items-center justify-center overflow-hidden border-0 bg-[#161513] p-2 text-left"
-                >
-                  {compImgSrc ? (
+                {compImgSrc ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelect({ kind: 'comp', screenId: node.screen_id })}
+                    className="relative flex min-h-[260px] max-h-[420px] w-full cursor-pointer items-center justify-center overflow-hidden border-0 bg-[#161513] p-2 text-left"
+                  >
                     <div className="relative inline-flex max-h-[404px] w-full items-center justify-center">
                       <SmartImage
                         src={compImgSrc}
@@ -487,16 +497,30 @@ export function SliceDeskCanvas({
                         </div>
                       )}
                     </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                      <Layers className="h-5 w-5 text-white/35" />
-                      <span className="text-[11.5px] text-white/55">尚未绑定 4K 视觉基准</span>
-                      <span className="font-mono text-[10px] text-white/35">
-                        点击右上角打开完整工作台采纳版本
+                  </button>
+                ) : (
+                  <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 p-6 text-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--muted)]">
+                      <Layers className="h-4 w-4" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[12.5px] font-medium text-[var(--text)]">
+                        尚未绑定 4K 视觉基准
+                      </span>
+                      <span className="text-[11px] text-[var(--muted)]">
+                        前往视觉工作台采纳或上传本页的 4K 视觉定稿
                       </span>
                     </div>
-                  )}
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenFullStudio(node.screen_id, 'comp')}
+                      className="mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      打开工作台采纳或上传 4K 稿
+                    </button>
+                  </div>
+                )}
 
                 {showRegions && regions.length > 0 && (
                   <div
@@ -539,7 +563,13 @@ export function SliceDeskCanvas({
                   </div>
                 )}
 
-                <div className="flex w-full items-center justify-between gap-2 border-t border-white/10 bg-[#1c1b18] px-3 py-2 font-mono text-[10px] text-white/65">
+                <div
+                  className={`flex w-full items-center justify-between gap-2 border-t px-3 py-2 font-mono text-[10px] ${
+                    compImgSrc
+                      ? 'border-white/10 bg-[#1c1b18] text-white/65'
+                      : 'border-[var(--border)] bg-[var(--panel)]/80 text-[var(--muted)]'
+                  }`}
+                >
                   <span className="truncate">
                     {activeSlot
                       ? `${pickSlotLabel(activeSlot)} · v${activeSlot.active_revision?.version ?? 0}`
@@ -606,10 +636,18 @@ export function SliceDeskCanvas({
               </div>
 
               <div
-                className={`flex flex-col overflow-hidden rounded-xl border bg-[#161513] transition-all ${
-                  isProtoSelected
-                    ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
-                    : 'border-[var(--border-strong)]/60'
+                className={`flex flex-col overflow-hidden rounded-xl border transition-all ${
+                  hasProto
+                    ? `bg-[#161513] ${
+                        isProtoSelected
+                          ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
+                          : 'border-[var(--border-strong)]/60'
+                      }`
+                    : `border-dashed bg-[var(--panel-2)]/60 ${
+                        isProtoSelected
+                          ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25'
+                          : 'border-[var(--border-strong)]'
+                      }`
                 }`}
               >
                 {hasProto ? (
@@ -660,13 +698,13 @@ export function SliceDeskCanvas({
                     )}
                   </>
                 ) : (
-                  <div className="flex h-[340px] flex-col items-center justify-center gap-3 p-6 text-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/65">
+                  <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 p-6 text-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--muted)]">
                       <Play className="h-4 w-4" />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <span className="text-[12.5px] font-medium text-white/85">尚未编写本页活原型</span>
-                      <span className="text-[11px] text-white/45">
+                      <span className="text-[12.5px] font-medium text-[var(--text)]">尚未编写本页活原型</span>
+                      <span className="text-[11px] text-[var(--muted)]">
                         直接编写自包含 HTML 原型，在画布上即时点击验证交互
                       </span>
                     </div>
@@ -674,19 +712,21 @@ export function SliceDeskCanvas({
                       <button
                         type="button"
                         onClick={() => onSelect({ kind: 'prototype', screenId: node.screen_id })}
-                        className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
                       >
                         <Code2 className="h-3.5 w-3.5" />
-                        点击编写 HTML 活原型
+                        编写可交互活原型
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFullStudio(node.screen_id, 'live')}
-                        className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11.5px] font-medium text-white/80 transition-colors hover:bg-white/10"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        打开运行态 Live
-                      </button>
+                      {hasLiveUrl && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenFullStudio(node.screen_id, 'live')}
+                          className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--panel)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text)]"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          打开运行态 Live
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}

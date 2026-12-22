@@ -26,16 +26,27 @@ function formatFriendlyError(err: unknown): string {
   return raw;
 }
 
+function slugifyPreview(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export function CreateProductModal({ open, groupOptions, onClose, onCreated }: CreateProductModalProps) {
   const showToast = useToastStore((s) => s.showToast);
   const createMutation = useCreateProductProjectMutation();
 
   const [title, setTitle] = useState('');
+  const [customId, setCustomId] = useState('');
   const [tagline, setTagline] = useState('');
   const [conceptMd, setConceptMd] = useState('');
   const [visualGroup, setVisualGroup] = useState('');
   const [liveBaseUrl, setLiveBaseUrl] = useState('');
   const [formError, setFormError] = useState('');
+
+  const autoSlug = slugifyPreview(title);
 
   useEffect(() => {
     if (!open) return;
@@ -57,6 +68,11 @@ export function CreateProductModal({ open, groupOptions, onClose, onCreated }: C
       setFormError('请先填写产品名称');
       return;
     }
+    const trimmedId = customId.trim();
+    if (trimmedId && !/^[a-z0-9][a-z0-9_-]*$/i.test(trimmedId)) {
+      setFormError('自定义项目 ID 仅支持字母、数字、连字符 (-) 和下划线 (_)');
+      return;
+    }
     const trimmedUrl = liveBaseUrl.trim();
     if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
       setFormError('运行态预览地址请以 http:// 或 https:// 开头');
@@ -64,6 +80,7 @@ export function CreateProductModal({ open, groupOptions, onClose, onCreated }: C
     }
     try {
       const created = await createMutation.mutateAsync({
+        id: trimmedId || undefined,
         title: trimmedTitle,
         tagline: tagline.trim() || undefined,
         concept_md: conceptMd.trim() || undefined,
@@ -72,6 +89,7 @@ export function CreateProductModal({ open, groupOptions, onClose, onCreated }: C
       });
       showToast(`已创建产品「${created.title}」`);
       setTitle('');
+      setCustomId('');
       setTagline('');
       setConceptMd('');
       setVisualGroup('');
@@ -171,6 +189,17 @@ export function CreateProductModal({ open, groupOptions, onClose, onCreated }: C
               <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)] transition-transform group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-3 border-t border-[var(--border)]/70 px-3.5 py-3">
+              <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
+                自定义项目 ID (slug)
+                <input
+                  name="product-custom-id"
+                  value={customId}
+                  onChange={(e) => setCustomId(e.target.value)}
+                  placeholder={autoSlug ? `默认自动生成：${autoSlug}` : '例如：orbit-notes（留空则自动生成）'}
+                  className="h-9 rounded-[9px] border border-[var(--border)] bg-[var(--panel)] px-2.5 font-mono text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+
               <label className="flex flex-col gap-1 text-[11.5px] font-medium text-[var(--text-2)]">
                 关联视觉分组
                 <select

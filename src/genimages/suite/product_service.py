@@ -1160,10 +1160,12 @@ class ProductService:
                             "route": node.route,
                             "role": node.role,
                             "status": node.status,
+                            "user_goal": self._truncate_md(node.user_goal, 120),
+                            "states": list(node.states)[:6],
                             "has_prototype": bool(node.prototype_html.strip()),
                             "breadboard": {
-                                "affordances": [self._truncate_md(wb.label, 44) for wb in wf_blocks[:5]],
-                                "outgoing_edges": out_edges[:4],
+                                "affordances": [self._truncate_md(wb.label, 72) for wb in wf_blocks[:6]],
+                                "outgoing_edges": out_edges[:5],
                             },
                             "regions": [
                                 {
@@ -1195,7 +1197,7 @@ class ProductService:
                         "scope": f.scope,
                         "priority": f.priority,
                         "status": f.status,
-                        "acceptance_criteria": [self._truncate_md(ac, 72) for ac in f.acceptance_criteria[:2]],
+                        "acceptance_criteria": [self._truncate_md(ac, 160) for ac in f.acceptance_criteria[:3]],
                     }
                     for f in project.feature_space.features
                     if f.feature_id in slice_feature_ids
@@ -1210,7 +1212,8 @@ class ProductService:
                         {
                             "entity_id": ent.entity_id,
                             "name": ent.name,
-                            "invariants": [self._truncate_md(inv, 72) for inv in ent.invariants[:2]],
+                            "attributes": [f"{a.name}:{a.type}" for a in ent.attributes[:6]],
+                            "invariants": [self._truncate_md(inv, 120) for inv in ent.invariants[:3]],
                             "commands": [
                                 {
                                     "name": str(cmd.get("name") or ""),
@@ -1222,6 +1225,10 @@ class ProductService:
                             "state_machine": {
                                 "initial": ent.state_machine.initial,
                                 "states": list(ent.state_machine.states),
+                                "transitions": [
+                                    f"{tr.from_state}->{tr.to_state} ({tr.trigger})"
+                                    for tr in ent.state_machine.transitions[:6]
+                                ],
                             }
                             if ent.state_machine is not None
                             else None,
@@ -1240,7 +1247,7 @@ class ProductService:
                         "title": r.title,
                         "scope": r.scope,
                         "severity": r.severity,
-                        "rule_md": self._truncate_md(r.rule_md, 100),
+                        "rule_md": self._truncate_md(r.rule_md, 320),
                     }
                     for r in project.architecture.rules
                     if r.scope == "global"
@@ -1284,11 +1291,20 @@ class ProductService:
                 pinned_ref_ids = {
                     m.resource_id for m in project.concept.moodboard if m.provider == "references" and m.resource_id
                 }
-                all_refs = (
-                    self.reference_store.list_references(group=project.visual_group)
-                    if project.visual_group
-                    else self.reference_store.list_references()
-                )
+                for t in project.feature_space.topics:
+                    if t.topic_id in slice_topic_ids:
+                        for o in t.options:
+                            for att in o.attachments:
+                                if att.provider == "references" and att.resource_id:
+                                    pinned_ref_ids.add(att.resource_id)
+                if project.visual_group:
+                    all_refs = self.reference_store.list_references(group=project.visual_group)
+                elif pinned_ref_ids:
+                    all_refs = [
+                        r for r in self.reference_store.list_references() if r.ref_id in pinned_ref_ids
+                    ]
+                else:
+                    all_refs = []
                 ref_annotations: list[dict[str, Any]] = []
                 for r in all_refs:
                     if r.annotations or r.ref_id in pinned_ref_ids:

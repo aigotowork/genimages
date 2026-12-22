@@ -373,7 +373,7 @@ export function ProductDecisionsView({ project, onSelectSlice, onOpenLint }: Pro
                 aria-label="探索议题标题"
                 value={topicTitle}
                 onChange={(e) => setTopicTitle(e.target.value)}
-                placeholder="待决策的设计分歧（如：拆礼交互采用长按撕开还是点击旋转？）"
+                placeholder="待决策的设计分歧（如：详情编辑采用右侧抽屉还是独立页面？）"
                 className="h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
               />
               <textarea

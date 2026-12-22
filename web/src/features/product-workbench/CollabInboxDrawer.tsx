@@ -812,7 +812,7 @@ export function CollabInboxDrawer({
                     aria-label="讨论主题"
                     value={threadTitle}
                     onChange={(e) => setThreadTitle(e.target.value)}
-                    placeholder="讨论主题（如：主舞台播放器在移动端是否需要常驻？）"
+                    placeholder="讨论主题（如：主导航在移动端是否需要折叠为底栏？）"
                     className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                   />
                   <textarea
@@ -958,7 +958,7 @@ export function CollabInboxDrawer({
                     aria-label="决策标题"
                     value={decTitle}
                     onChange={(e) => setDecTitle(e.target.value)}
-                    placeholder="决策标题（如：首页采用暗房暖黑衬底突出专辑封面）"
+                    placeholder="决策标题（如：详情页采用双栏布局减少页面跳转）"
                     className="h-9 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                   />
                   <textarea

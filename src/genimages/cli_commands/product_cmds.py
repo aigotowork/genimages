@@ -176,6 +176,9 @@ def handle_product(args: argparse.Namespace) -> int:
                 raw["user_goal"] = args.user_goal
             if getattr(args, "spec", None) is not None:
                 raw["spec_md"] = args.spec
+            if getattr(args, "prototype_html", None) is not None:
+                phtml = str(args.prototype_html)
+                raw["prototype_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
             if getattr(args, "status", ""):
                 raw["status"] = args.status
             if getattr(args, "implements", None):
@@ -201,6 +204,9 @@ def handle_product(args: argparse.Namespace) -> int:
                 raw["user_goal"] = args.user_goal
             if getattr(args, "spec", None) is not None:
                 raw["spec_md"] = args.spec
+            if getattr(args, "prototype_html", None) is not None:
+                phtml = str(args.prototype_html)
+                raw["prototype_html"] = Path(phtml[1:]).expanduser().read_text(encoding="utf-8") if phtml.startswith("@") else phtml
             if getattr(args, "status", ""):
                 raw["status"] = args.status
             if getattr(args, "implements", None):
@@ -443,6 +449,7 @@ def handle_product(args: argparse.Namespace) -> int:
                 rationale_md=str(getattr(args, "rationale", "") or ""),
                 actor_name=str(getattr(args, "actor", "Product Lead") or "Product Lead"),
                 actor_kind=str(getattr(args, "actor_kind", "human") or "human"),
+                promote_to_screen_id=str(getattr(args, "promote_to_screen", "") or "").strip(),
                 expected_rev=exp_rev,
             )
             topic = saved.get_exploration(tid)

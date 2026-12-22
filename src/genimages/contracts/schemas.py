@@ -808,6 +808,24 @@ DOMAIN_ARCHITECTURE_SCHEMA: dict[str, Any] = {
                             },
                         },
                     },
+                    "commands": {
+                        "type": "array",
+                        "description": "实体暴露的核心操作/接口命令契约",
+                        "items": {
+                            "type": "object",
+                            "required": ["name"],
+                            "properties": {
+                                "name": {"type": "string"},
+                                "method": {
+                                    "type": "string",
+                                    "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+                                    "default": "POST",
+                                },
+                                "endpoint": {"type": "string"},
+                                "summary": {"type": "string"},
+                            },
+                        },
+                    },
                     "rev": {"type": "integer", "minimum": 1, "default": 1},
                 },
             },
@@ -929,6 +947,7 @@ PRODUCT_PROJECT_SCHEMA: dict[str, Any] = {
                             "summary": {"type": "string"},
                             "user_goal": {"type": "string"},
                             "spec_md": {"type": "string", "description": "单屏交互与内容 Markdown 规约"},
+                            "prototype_html": {"type": "string", "description": "独立可交互 HTML 活原型（持久化至 screens/<sid>.prototype.html）"},
                             "status": {"type": "string", "enum": ["draft", "proposed", "approved", "archived"], "default": "draft"},
                             "rev": {"type": "integer", "minimum": 1, "default": 1},
                             "content_hash": {"type": "string"},

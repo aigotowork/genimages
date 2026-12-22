@@ -76,7 +76,7 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
       {/* Mobile compact slice bar (< 768px, wraps cleanly without viewport clipping) */}
       <nav
         aria-label="切片导航"
-        className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[var(--border)] bg-[var(--panel-2)]/90 px-2.5 py-2 md:hidden"
+        className="flex flex-none flex-wrap items-center gap-1 border-b border-[var(--border)] bg-[var(--panel-2)]/90 px-2 py-1.5 md:hidden"
       >
         <select
           aria-label="切换垂直切片"
@@ -86,7 +86,7 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
             if (v === '__flow__') onSelectMode({ kind: 'flow' });
             else if (v.startsWith('slice:')) onSelectMode({ kind: 'slice', screenId: v.slice(6) });
           }}
-          className="h-7 min-h-7 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 text-[11.5px] font-medium text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="h-7 min-h-7 min-w-[140px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 text-[11.5px] font-medium text-[var(--text)] outline-none focus:border-[var(--accent)]"
         >
           <option value="__flow__">
             全产品流图 ({nodes.length}·{edgesCount})
@@ -111,7 +111,7 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
         <button
           type="button"
           onClick={() => onSelectMode({ kind: 'foundations' })}
-          className={`inline-flex h-7 min-h-7 flex-none cursor-pointer items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-7 min-h-7 flex-none cursor-pointer items-center gap-1 rounded-lg border px-1.5 text-[11px] font-medium transition-colors ${
             isFoundations
               ? 'border-[var(--border-strong)] bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)]'
               : 'border-transparent text-[var(--text-2)] hover:bg-[var(--panel)]/70'
@@ -124,7 +124,7 @@ export function SliceNavigator({ project, mode, onSelectMode, onAddScreen }: Sli
         <button
           type="button"
           onClick={() => onSelectMode({ kind: 'decisions' })}
-          className={`inline-flex h-7 min-h-7 flex-none cursor-pointer items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-7 min-h-7 flex-none cursor-pointer items-center gap-1 rounded-lg border px-1.5 text-[11px] font-medium transition-colors ${
             isDecisions
               ? 'border-[var(--border-strong)] bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)]'
               : 'border-transparent text-[var(--text-2)] hover:bg-[var(--panel)]/70'
