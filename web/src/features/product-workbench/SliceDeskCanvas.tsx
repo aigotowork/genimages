@@ -692,13 +692,25 @@ export function SliceDeskCanvas({
                         <span className="h-1.5 w-1.5 rounded-full bg-[#34d399]" />
                         LIVE INTERACTIVE
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onSelect({ kind: 'prototype', screenId: node.screen_id })}
-                        className="min-h-7 cursor-pointer px-1.5 font-mono text-[10px] text-white/60 transition-colors hover:text-white"
-                      >
-                        编辑 HTML
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <a
+                          href={`/api/products/${encodeURIComponent(project.id)}/screens/${encodeURIComponent(node.screen_id)}/prototype.html`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="在新标签页全屏打开活原型（可供 5 引擎探针直接访问）"
+                          className="inline-flex min-h-7 items-center gap-1 px-1.5 font-mono text-[10px] text-white/60 transition-colors hover:text-white"
+                        >
+                          <ExternalLink className="h-2.5 w-2.5" />
+                          新窗口
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => onSelect({ kind: 'prototype', screenId: node.screen_id })}
+                          className="min-h-7 cursor-pointer px-1.5 font-mono text-[10px] text-white/60 transition-colors hover:text-white"
+                        >
+                          编辑 HTML
+                        </button>
+                      </div>
                     </div>
                     {protoViewport === 'desktop' ? (
                       <div

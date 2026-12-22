@@ -104,6 +104,28 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
             fname = f"{parts[0]}-{slice_id}-build-pack.zip" if slice_id else f"{parts[0]}-build-pack.zip"
             handler._send_bytes(zip_bytes, "application/zip", filename=fname, cache_control="no-store")
             return True
+        if len(parts) == 4 and parts[1] == "screens" and parts[3] == "prototype.html":
+            proj = svc.get_project(parts[0])
+            node = proj.get_node(parts[2])
+            if node is None or not node.prototype_html.strip():
+                raise FileNotFoundError(f"页面 {parts[2]} 尚未编写活原型 HTML")
+            handler._send_bytes(
+                node.prototype_html.encode("utf-8"),
+                "text/html; charset=utf-8",
+                cache_control="no-store",
+            )
+            return True
+        if len(parts) == 4 and parts[1] == "components" and parts[3] == "preview.html":
+            proj = svc.get_project(parts[0])
+            comp = next((c for c in proj.components if c.component_id == parts[2]), None)
+            if comp is None or not comp.preview_html.strip():
+                raise FileNotFoundError(f"组件 {parts[2]} 尚未编写活体预览 HTML")
+            handler._send_bytes(
+                comp.preview_html.encode("utf-8"),
+                "text/html; charset=utf-8",
+                cache_control="no-store",
+            )
+            return True
     return False
 
 

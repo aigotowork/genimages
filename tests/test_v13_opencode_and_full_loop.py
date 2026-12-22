@@ -356,6 +356,12 @@ def test_gallery_rest_full_loop_upload_briefs_export_and_agent(tmp_path: Path, c
         )
         assert st == 200 and patched_doc["brief"]["status"] == "ready"
 
+        # 4b. Built-in Living HTML Prototype HTTP serving route
+        st_proto, pbytes, phdrs = _http_bytes(f"{base}/api/products/keepsake/screens/home/prototype.html")
+        assert st_proto == 200
+        assert "text/html" in (phdrs.get("content-type") or "")
+        assert b"Keepsake" in pbytes
+
         # 5. Build-pack ZIP download via REST (supports both iteration/journey slice AND screen_id)
         st_zip, zbytes, zhdrs = _http_bytes(f"{base}/api/products/keepsake/export/build-pack.zip?slice=iter-v1")
         assert st_zip == 200
@@ -655,3 +661,43 @@ def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> Non
     assert "READ-ONLY" in ro_compiled["prompt"]
     workflow_part = ro_compiled["prompt"].split("## Required CLI Workflow", 1)[1]
     assert "product feedback" not in workflow_part
+
+    # 6. VisualContract baseline auto-hydration onto screen slots, prototype-covered state warning suppression,
+    #    product-local audits/ probe discovery, and prototype HTTP probe prompt injection
+    from genimages.contracts.design_system import VisualBinding, VisualRole, VisualScope
+
+    svc.design_store.upsert_binding(
+        "Anchor-4K",
+        VisualBinding(
+            binding_id="anchor-home-baseline",
+            role=VisualRole.BASELINE,
+            run_id="run-1",
+            artifact_id="art-1",
+            scope=VisualScope(scene="home", region="full_screen", viewport="1440x900", variant="default"),
+            decision_ref="dec-anchor-home",
+            criteria=["palette_fidelity"],
+        ),
+    )
+    svc.patch_screen("anchor-test", "home", {"states": ["default", "loading", "empty", "error"]})
+    audits_dir = tmp_path / "_products" / "anchor-test" / "audits"
+    audits_dir.mkdir(parents=True, exist_ok=True)
+    (audits_dir / "home-probe.json").write_text(
+        json.dumps(
+            {
+                "target": "http://192.168.10.10:8765/api/products/anchor-test/screens/home/prototype.html",
+                "summary": {"hard_defect_count": 0, "advisory_count": 2, "p0": 0, "p1": 0, "p2": 2},
+                "advisory": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    ver = svc.verify_project("anchor-test")
+    assert ver["visual"]["adopted_slots"] >= 1
+    assert ver["runtime"]["audited_screens"] >= 1
+    missing_home_non_default = [
+        w for w in ver["warnings"] if w["code"] == "VISUAL_MISSING" and "home (web:loading)" in w["message"]
+    ]
+    assert missing_home_non_default == [], "prototype-covered non-default states must not emit VISUAL_MISSING"
+    svc.patch_meta("anchor-test", {"live_base_url": ""})
+    proto_review = compiler.compile(svc, "anchor-test", task_kind="review-audit", focus="screen:home")
+    assert "/api/products/anchor-test/screens/home/prototype.html" in proto_review["prompt"]

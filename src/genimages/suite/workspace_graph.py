@@ -179,20 +179,40 @@ def build_product_workspace(
                     binding_id = screen.binding_ids.get(ck, "")
                     raw_chain = list(screen.slot_revisions(plat, st))
 
-                    # Backward compatibility: hydrate virtual v1 from VisualBinding if revisions chain is empty
-                    if not raw_chain and binding_id and binding_id in bindings_by_id:
-                        b = bindings_by_id[binding_id]
+                    # Hydrate virtual v1 from explicit screen.binding_ids OR matching VisualContract baseline binding
+                    matched_binding = bindings_by_id.get(binding_id) if binding_id else None
+                    if not raw_chain and matched_binding is None:
+                        for b in bundle.visual_contract.bindings:
+                            if b.role != VisualRole.BASELINE or b.scope is None:
+                                continue
+                            b_scene = str(b.scope.scene or "").strip().lower()
+                            if b_scene != screen.screen_id.lower():
+                                continue
+                            b_var = str(b.scope.variant or "default").strip().lower() or "default"
+                            if b_var != st.lower():
+                                continue
+                            b_vp = str(b.scope.viewport or "").strip().lower()
+                            if b_vp:
+                                is_mobile_vp = b_vp.startswith(("390x", "375x", "414x", "430x", "360x"))
+                                if plat.lower() in ("ios", "android", "mobile") and not is_mobile_vp:
+                                    continue
+                                if plat.lower() in ("web", "desktop") and is_mobile_vp:
+                                    continue
+                            matched_binding = b
+                            binding_id = b.binding_id
+                            break
+                    if not raw_chain and matched_binding is not None:
                         raw_chain = [
                             DesignRevision(
                                 version=1,
-                                revision_id=f"v1-{binding_id}",
-                                run_id=b.run_id,
-                                artifact_id=b.artifact_id,
-                                path=b.path,
+                                revision_id=f"v1-{matched_binding.binding_id}",
+                                run_id=matched_binding.run_id,
+                                artifact_id=matched_binding.artifact_id,
+                                path=matched_binding.path,
                                 status=RevisionStatus.ADOPTED,
-                                binding_id=binding_id,
-                                notes=b.notes,
-                                created_at=b.created_at,
+                                binding_id=matched_binding.binding_id,
+                                notes=matched_binding.notes,
+                                created_at=matched_binding.created_at,
                             )
                         ]
 

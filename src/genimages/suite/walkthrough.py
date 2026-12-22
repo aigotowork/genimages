@@ -52,9 +52,15 @@ def _extract_advisory_breakdown(data: dict[str, Any]) -> tuple[list[dict[str, An
     return groups_sorted, top_items
 
 
-def summarize_project_walkthrough(project_id: str, project_dir: Path, *, group: str = "") -> dict[str, Any]:
-    """Scan a project's .pm/experiments directory for probe & visual-diff evidence."""
-    exp_dir = project_dir / ".pm" / "experiments"
+def summarize_project_walkthrough(
+    project_id: str,
+    project_dir: Path,
+    *,
+    group: str = "",
+    experiments_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Scan a project's experiments/audits directory for probe & visual-diff evidence."""
+    exp_dir = experiments_dir if experiments_dir is not None else (project_dir / ".pm" / "experiments")
     ontology_path = project_dir / ".pm" / "ux-scene-graph.yaml"
     probes: list[dict[str, Any]] = []
     visual_diffs: list[dict[str, Any]] = []
@@ -166,6 +172,25 @@ def discover_walkthrough_projects(design_store: Any, root_dir: Path) -> list[dic
                         group=bundle.group,
                     )
                 )
+
+    products_dir = root_dir / "_products"
+    if products_dir.is_dir():
+        for pdir in sorted(products_dir.iterdir()):
+            audits_dir = pdir / "audits"
+            if not pdir.is_dir() or not audits_dir.is_dir():
+                continue
+            rdir = pdir.resolve()
+            if rdir in seen_dirs:
+                continue
+            summary = summarize_project_walkthrough(
+                _unique_id(pdir.name),
+                rdir,
+                group=pdir.name,
+                experiments_dir=audits_dir,
+            )
+            if summary.get("probes") or summary.get("visual_diffs"):
+                seen_dirs.add(rdir)
+                projects.append(summary)
 
     repo_dir = root_dir.parent.resolve()
     if (repo_dir / ".pm").is_dir() and repo_dir not in seen_dirs:

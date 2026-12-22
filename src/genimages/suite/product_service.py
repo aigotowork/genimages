@@ -1646,13 +1646,20 @@ class ProductService:
                     "message": f"视觉画板已过期：{slot.get('screen_id', '')} ({slot.get('cell_key', '')})",
                 }
             )
+        proto_screen_ids = {str(n.get("screen_id") or "") for n in nodes if n.get("has_prototype")}
         for slot in missing_slots:
+            sid = str(slot.get("screen_id") or "")
+            st = str(slot.get("state") or "default").strip().lower()
+            # Non-default states (loading/empty/error) are covered by interactive Living Prototypes
+            # and should not flood verify with missing 4K static comp warnings.
+            if st != "default" and sid in proto_screen_ids:
+                continue
             warnings.append(
                 {
                     "layer": "visual",
                     "code": "VISUAL_MISSING",
-                    "target_ref": f"screen:{slot.get('screen_id', '')}",
-                    "message": f"视觉画板缺失：{slot.get('screen_id', '')} ({slot.get('cell_key', '')})",
+                    "target_ref": f"screen:{sid}",
+                    "message": f"视觉画板缺失：{sid} ({slot.get('cell_key', '')})",
                 }
             )
 

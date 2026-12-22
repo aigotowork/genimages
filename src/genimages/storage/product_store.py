@@ -1191,7 +1191,7 @@ def build_hydrated_product_project(
         for sc in legacy_ws.get("screens") or []:
             legacy_screens_by_id[str(sc.get("screen_id") or "")] = sc
 
-    # Audit summary from project's own ux_scene_graph_path or legacy_ws
+    # Audit summary from project's own ux_scene_graph_path, legacy_ws, OR product-local audits/
     audit_summary = legacy_ws.get("audit_summary") if legacy_ws else None
     if audit_summary is None and project.ux_scene_graph_path:
         sg_path = Path(project.ux_scene_graph_path).expanduser()
@@ -1200,15 +1200,41 @@ def build_hydrated_product_project(
         proj_dir = sg_path.parent.parent if sg_path.parent.name == ".pm" else sg_path.parent
         if proj_dir.is_dir():
             audit_summary = summarize_project_walkthrough(proj_dir.name, proj_dir, group=project.visual_group or project.id)
+    local_audits_dir = wstore.root_dir / "_products" / project.id / "audits"
+    if local_audits_dir.is_dir():
+        local_summary = summarize_project_walkthrough(
+            project.id,
+            local_audits_dir.parent,
+            group=project.visual_group or project.id,
+            experiments_dir=local_audits_dir,
+        )
+        if audit_summary is None:
+            audit_summary = local_summary
+        elif local_summary.get("probes") or local_summary.get("visual_diffs"):
+            audit_summary = {
+                **audit_summary,
+                "probes": list(local_summary.get("probes") or []) + list(audit_summary.get("probes") or []),
+                "visual_diffs": list(local_summary.get("visual_diffs") or []) + list(audit_summary.get("visual_diffs") or []),
+            }
+            if audit_summary["probes"]:
+                audit_summary["latest_probe"] = audit_summary["probes"][0]
+                audit_summary["total_hard_defects"] = audit_summary["probes"][0]["hard_defect_count"]
 
     probes_by_route: dict[str, dict[str, Any]] = {}
+    probes_by_screen: dict[str, dict[str, Any]] = {}
     if audit_summary:
         for probe in audit_summary.get("probes") or []:
             if not isinstance(probe, dict):
                 continue
-            route_key = _normalize_route(str(probe.get("target") or ""))
+            target_str = str(probe.get("target") or "")
+            route_key = _normalize_route(target_str)
             if route_key and route_key not in probes_by_route:
                 probes_by_route[route_key] = probe
+            # Match Studio built-in prototype URLs: /api/products/<id>/screens/<sid>/prototype.html
+            if "/screens/" in route_key and route_key.endswith("/prototype.html"):
+                sid_part = route_key.split("/screens/", 1)[1].split("/", 1)[0].strip().lower()
+                if sid_part and sid_part not in probes_by_screen:
+                    probes_by_screen[sid_part] = probe
 
     # Hydrate each ScreenNode with 5 polymorphic representations & route-scoped audit
     hydrated_nodes: list[dict[str, Any]] = []
@@ -1239,9 +1265,9 @@ def build_hydrated_product_project(
                     if node.screen_id in bid or (node.role == "anchor" and "home" in bid):
                         screen_vdiff.append(comp)
 
-        # Route-scoped probe matching (P1 fix: never clone root probe onto unaudited screens)
+        # Route-scoped probe matching (supports live routes AND Studio prototype URLs)
         node_route_key = _normalize_route(node.live_path or node.route or "/")
-        matched_probe = probes_by_route.get(node_route_key)
+        matched_probe = probes_by_screen.get(node.screen_id.lower()) or probes_by_route.get(node_route_key)
         if matched_probe is not None:
             screen_audit = {
                 "audited": True,

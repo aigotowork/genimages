@@ -124,6 +124,7 @@ class TaskPromptCompiler:
             tok in low_note
             for tok in ("只读", "read-only", "readonly", "不要修改", "do not edit", "don't edit")
         )
+        proto_screen_ids = [n.screen_id for n in project.nodes if n.prototype_html.strip()]
         commands = self._build_commands(
             project.id,
             visual_group,
@@ -134,6 +135,7 @@ class TaskPromptCompiler:
             live_base_url=project.live_base_url,
             has_visual_group=bool(project.visual_group),
             read_only=is_read_only,
+            proto_screen_ids=proto_screen_ids,
         )
 
         lines: list[str] = [
@@ -326,6 +328,7 @@ class TaskPromptCompiler:
         live_base_url: str = "",
         has_visual_group: bool = True,
         read_only: bool = False,
+        proto_screen_ids: list[str] | None = None,
     ) -> list[str]:
         brief_flag = f" --brief {brief.brief_id}" if brief is not None else ""
         if task_kind in ("shape-product", "design-slice"):
@@ -384,6 +387,17 @@ class TaskPromptCompiler:
         if live_base_url:
             cmds.append(
                 f"执行双视口 5 引擎压力探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {live_base_url} --live --stress --viewports 1440x900,390x844 --json`"
+            )
+        elif proto_screen_ids:
+            target_sid = proto_screen_ids[0]
+            if focus.startswith("screen:"):
+                cand = focus.split(":", 1)[1].split("#", 1)[0]
+                if cand in proto_screen_ids:
+                    target_sid = cand
+            proto_url = f"http://192.168.10.10:8765/api/products/{product_id}/screens/{target_sid}/prototype.html"
+            out_probe = f"output/_products/{product_id}/audits/{target_sid}-probe.json"
+            cmds.append(
+                f"对活原型执行双视口 5 引擎压力探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {proto_url} --live --stress --viewports 1440x900,390x844 --out {out_probe} --json`"
             )
         if not read_only:
             cmds.append(
