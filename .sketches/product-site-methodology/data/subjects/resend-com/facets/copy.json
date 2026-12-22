@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source_url": "https://resend.com/",
+  "headline_formula": {
+    "pattern": "[Category Noun] for [Sharp Audience]",
+    "example": "Email for developers",
+    "why_it_works": "3 words establish exact category and buyer identity in under 1 second with zero adjectives or hype."
+  },
+  "value_claim": {
+    "primary_promise": "Integrate this morning",
+    "mechanism": "Time-boxed operational verb ('this morning') replaces vague speed claims ('fast setup', 'seamless integration').",
+    "closing_echo": "Email reimagined. Available today."
+  },
+  "contrast_and_proof": [
+    {
+      "technique": "Outcome vs Failure-Mode Contrast",
+      "example": "Reach humans, not spam folders",
+      "why_it_works": "Names the concrete enemy (spam folders) alongside verifiable protocol terms (DNSBLs, Spamhaus, BIMI, VMC)."
+    },
+    {
+      "technique": "AI-Native Secondary CTA",
+      "example": "Copy agent prompt",
+      "why_it_works": "Treats coding agents (Claude Code, Cursor, Codex) as first-class onboarding operators right next to the primary signup button."
+    },
+    {
+      "technique": "Concrete Sandbox Addresses",
+      "example": "delivered@resend.dev",
+      "why_it_works": "Demonstrates deterministic test-mode semantics using a real copyable test address instead of abstract prose."
+    }
+  ],
+  "microcopy_highlights": [
+    { "location": "Hero secondary action", "copy": "Copy agent prompt", "role": "Zero-friction agent onboarding utility" },
+    { "location": "SDK section heading", "copy": "Integrate this morning", "role": "Concrete time-to-value anchor" },
+    { "location": "MCP section heading", "copy": "Full email control through MCP", "role": "Protocol-specific capability statement" },
+    { "location": "Code stage footer", "copy": "View on GitHub / Download ZIP", "role": "Runnable proof exits" }
+  ],
+  "tone_markers": [
+    "Short declarative headings (2–5 words)",
+    "Protocol-literate nouns (SMTP, REST, MCP, BIMI, VMC)",
+    "Zero rhetorical hype or buzzword chains"
+  ],
+  "do_not_copy": [
+    "Do not reuse 'Email for developers' or 'Email reimagined' verbatim",
+    "Do not imitate the ultra-terse 2-word hero style if your product category is unfamiliar and requires 1-line explanation"
+  ]
+}

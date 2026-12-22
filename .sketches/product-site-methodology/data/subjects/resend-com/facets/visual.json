@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "id": "resend-sdk-stage",
+  "source_url": "https://resend.com/",
+  "captured_at": "2026-12-21T22:34:21Z",
+  "locator": {
+    "strategy": "section_index",
+    "query": "2",
+    "resolved_tag": "section",
+    "heading_text": "Integrate this morning"
+  },
+  "intent_and_boundary": {
+    "focus_lens": "interaction",
+    "serves_archetypes": [
+      "product-launch-site",
+      "docs-editorial"
+    ],
+    "why_it_works": "一级 13 种生态语言图标默认全单色细线、仅激活态点亮原色，彻底压制多生态图标墙的色彩噪音；切换语言时二级框架 Tab 动态收敛为该生态专属框架并同步刷新代码，兼顾生态广度与极低认知成本。",
+    "tradeoffs": "弱化了未选中生态的品牌视觉识别度，且首次展示强依赖客户端交互切换。",
+    "do_not_copy": [
+      "禁止直接照搬 Resend 品牌名称、邮件发送示例代码与专属 3D 图标视频",
+      "禁止脱离目标产品的明暗极性与色板契约硬套纯黑 #000 背景"
+    ]
+  },
+  "visual_anchor": {
+    "desktop_crop": "media/visual-desktop.jpg",
+    "mobile_crop": "media/visual-mobile.jpg",
+    "desktop_bbox": {
+      "x": 80,
+      "y": -198,
+      "width": 1280,
+      "height": 1296
+    },
+    "mobile_bbox": {
+      "x": 0,
+      "y": -109,
+      "width": 390,
+      "height": 1062
+    },
+    "states": []
+  },
+  "structure_skeleton": {
+    "skeleton_file": "skeleton.html",
+    "node_count": 105,
+    "max_depth": 8,
+    "layout_primitives": [
+      "flex-column",
+      "flex-row"
+    ],
+    "interactive_roles": [
+      "tablist",
+      "tab",
+      "tabpanel",
+      "button",
+      "a"
+    ]
+  },
+  "style_and_tokens": {
+    "tokens_file": "tokens.json",
+    "summary": {
+      "polarity": "dark",
+      "container_display": "block",
+      "font_families": [
+        "Inter Website",
+        "Commit Mono Website",
+        "aBCFavorit"
+      ],
+      "heading_px": 56,
+      "body_px": 18,
+      "surface_colors": [
+        "rgb(0, 0, 0)"
+      ],
+      "border_radii": [
+        "8px",
+        "16px",
+        "4px",
+        "24px"
+      ],
+      "gaps": [
+        "16px",
+        "6px",
+        "8px",
+        "48px"
+      ]
+    }
+  },
+  "transfer_guide": {
+    "adaptation_rules": [
+      "保留 skeleton.html 中的网格/分栏拓扑与主次信息密度比例",
+      "将 tokens.json 中的表面色、强调色映射到目标项目的 DesignSystemSpec"
+    ],
+    "motion_spec_ref": null
+  },
+  "tokens": {
+    "polarity": "dark",
+    "container": {
+      "display": "block",
+      "padding": "96px 24px",
+      "gap": "normal",
+      "max_width": "1280px",
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border": "0px solid rgb(240, 240, 240)",
+      "border_radius": "0px"
+    },
+    "font_families": [
+      "Inter Website",
+      "Commit Mono Website",
+      "aBCFavorit"
+    ],
+    "surface_colors": [
+      "rgb(0, 0, 0)"
+    ],
+    "text_colors": [
+      "rgb(161, 164, 165)",
+      "rgb(235, 236, 237)",
+      "rgb(240, 240, 240)",
+      "rgb(160, 160, 160)",
+      "rgb(255, 255, 146)",
+      "rgb(67, 74, 77)"
+    ],
+    "borders": [
+      "1px solid rgba(214, 235, 253, 0.19)",
+      "1px solid rgb(33, 38, 41)",
+      "1px solid rgba(217, 237, 255, 0.365)",
+      "1px solid rgb(255, 255, 146)"
+    ],
+    "border_radii": [
+      "8px",
+      "16px",
+      "4px",
+      "24px"
+    ],
+    "gaps": [
+      "16px",
+      "6px",
+      "8px",
+      "48px",
+      "12px"
+    ],
+    "shadows": [],
+    "transitions": [
+      "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+      "border 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+      "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+    ],
+    "typography_scale": [
+      {
+        "tag": "h2",
+        "font_family": "aBCFavorit",
+        "font_size": "56px",
+        "font_weight": "400",
+        "line_height": "67.2px",
+        "letter_spacing": "-2.8px",
+        "color": "rgb(240, 240, 240)",
+        "sample": "Integrate this morning"
+      },
+      {
+        "tag": "p",
+        "font_family": "Inter Website",
+        "font_size": "18px",
+        "font_weight": "400",
+        "line_height": "27px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "A simple, elegant interface so you can s"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Node.js"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Serverless"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Ruby"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Python"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "PHP"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "CLI"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Go"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Rust"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Java"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Elixir"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": ".NET"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "REST"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "16px",
+        "font_weight": "400",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "SMTP"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "14px",
+        "font_weight": "400",
+        "line_height": "20px",
+        "letter_spacing": "normal",
+        "color": "rgb(240, 240, 240)",
+        "sample": "Node.js"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "14px",
+        "font_weight": "400",
+        "line_height": "20px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Next.js"
+      },
+      {
+        "tag": "button",
+        "font_family": "Inter Website",
+        "font_size": "14px",
+        "font_weight": "400",
+        "line_height": "20px",
+        "letter_spacing": "normal",
+        "color": "rgb(161, 164, 165)",
+        "sample": "Remix"
+      }
+    ]
+  },
+  "skeleton_html": "<section>\n  <video data-size=\"170x170\" />\n  <h2>\n    <span>this morning</span>\n  </h2>\n  <p>A simple, elegant interface so you can st...</p>\n  <div data-layout=\"flex-column\">\n    <div data-layout=\"flex-row\">\n      <div role=\"tablist\" data-layout=\"flex-row\">\n        <button type=\"button\" role=\"tab\" aria-selected=\"true\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Node.js</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Serverless</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Ruby</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Python</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>PHP</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>CLI</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Go</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Rust</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Java</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>Elixir</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>.NET</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>REST</span>\n        </button>\n        <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>\n              <svg data-icon=\"true\" />\n            </span>\n          </div>\n          <span>SMTP</span>\n        </button>\n      </div>\n      <div></div>\n    </div>\n    <div role=\"tabpanel\">\n      <div>\n        <div>\n          <div></div>\n          <div></div>\n          <span></span>\n          <header data-layout=\"flex-row\">\n            <div data-layout=\"flex-row\">\n              <div role=\"tablist\" data-layout=\"flex-row\">\n                <button type=\"button\" role=\"tab\" aria-selected=\"true\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n                <button type=\"button\" role=\"tab\" aria-selected=\"false\"></button>\n              </div>\n              <div></div>\n            </div>\n            <div data-layout=\"flex-row\">\n              <div>\n                <button type=\"button\" aria-label=\"Copy to clipboard\" data-state=\"normal\" data-layout=\"flex-row\"></button>\n              </div>\n            </div>\n          </header>\n          <div role=\"tabpanel\">\n            <div>\n              <div>\n                <pre></pre>\n              </div>\n            </div>\n            <footer data-layout=\"flex-row\">\n              <a>\n                <span data-layout=\"flex-row\">View on GitHub</span>\n              </a>\n              <a>\n                <span data-layout=\"flex-row\">Download ZIP</span>\n              </a>\n            </footer>\n          </div>\n        </div>\n      </div>\n    </div>\n  </div>\n</section>\n"
+}

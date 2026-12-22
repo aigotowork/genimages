@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "source_url": "https://www.onlook.com/",
+  "captured_at": "2026-12-22T01:06:09Z",
+  "title": "Onlook — The Developer Tool for Visual Engineers",
+  "document_height_px": 8337,
+  "nav_links": [
+    { "text": "Product", "href": "#features" },
+    { "text": "Resources", "href": "/faq" },
+    { "text": "About", "href": "/about" },
+    { "text": "GitHub 28.4k", "href": "https://github.com/onlook-dev/onlook" },
+    { "text": "Download / Waitlist", "href": "/install" }
+  ],
+  "hero_ctas": [
+    { "tag": "a", "text": "New Now available for Windows", "href": "/install", "y": 155 },
+    { "tag": "a", "text": "Join the Linux waitlist", "href": "/waitlist?os=linux", "y": 473 }
+  ],
+  "flows": [
+    {
+      "id": "onlook-conversion-arc",
+      "kind": "conversion",
+      "title": "8-Band Visual Engineer Conversion Arc",
+      "summary": "Opens with OS-aware download CTA and an above-the-fold live editor stage, proves real-code editing through a visual bento, anchors open-source credibility with 28,435+ GitHub builders, resolves adoption objections in a 2-column FAQ, and closes with a team download CTA.",
+      "steps": [
+        {
+          "order": 1,
+          "tag": "section",
+          "page_pct": 0,
+          "y": 0,
+          "height": 720,
+          "heading": "The Developer Tool for Visual Engineers",
+          "approx_words": 46,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 1 },
+          "exit_ctas": ["New Now available for Windows", "Join the Linux waitlist", "Other platforms"]
+        },
+        {
+          "order": 2,
+          "tag": "section",
+          "page_pct": 9,
+          "y": 720,
+          "height": 808,
+          "heading": "Interactive Desktop Editor Stage (Villainterest)",
+          "approx_words": 55,
+          "proof_media": { "images": 12, "code_blocks": 0, "tabs": 2, "canvas_or_video": 1 },
+          "exit_ctas": ["Design", "Interact", "Upload Changes"]
+        },
+        {
+          "order": 3,
+          "tag": "section",
+          "page_pct": 18,
+          "y": 1528,
+          "height": 1379,
+          "heading": "Your product, your taste, real code. No mockups to rebuild, no creative limits.",
+          "approx_words": 120,
+          "proof_media": { "images": 4, "code_blocks": 1, "tabs": 0, "canvas_or_video": 1 },
+          "exit_ctas": []
+        },
+        {
+          "order": 4,
+          "tag": "section",
+          "page_pct": 35,
+          "y": 2939,
+          "height": 692,
+          "heading": "Supported by you & 28,435 other builders",
+          "approx_words": 34,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Contribute to Onlook"]
+        },
+        {
+          "order": 5,
+          "tag": "section",
+          "page_pct": 44,
+          "y": 3631,
+          "height": 1340,
+          "heading": "Tens of thousands of builders love Onlook",
+          "approx_words": 280,
+          "proof_media": { "images": 8, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": []
+        },
+        {
+          "order": 6,
+          "tag": "section",
+          "page_pct": 60,
+          "y": 4971,
+          "height": 984,
+          "heading": "Frequently asked questions",
+          "approx_words": 190,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Read our FAQs", "Is there a free version of Onlook?", "Why is Onlook open-source?"]
+        },
+        {
+          "order": 7,
+          "tag": "section",
+          "page_pct": 71,
+          "y": 5955,
+          "height": 450,
+          "heading": "Bring your team to Onlook today",
+          "approx_words": 18,
+          "proof_media": { "images": 1, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Join the Linux waitlist", "Other platforms"]
+        },
+        {
+          "order": 8,
+          "tag": "footer",
+          "page_pct": 78,
+          "y": 6501,
+          "height": 699,
+          "heading": "Company, Resources & Open-Source Directory",
+          "approx_words": 60,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["About", "Why Onlook", "What is a Visual Engineer?", "FAQ", "Blog"]
+        }
+      ]
+    },
+    {
+      "id": "onlook-ia-map",
+      "kind": "ia_map",
+      "title": "OS-Aware Download & Open-Source Exits",
+      "summary": "Primary CTAs auto-detect visitor OS (macOS Apple Silicon, Intel, Windows, Linux waitlist) with an inline platform switcher, paired with direct GitHub contribution and /visual-engineer manifesto routes.",
+      "steps": [
+        { "order": 1, "heading": "Release Pill (/install)", "intent": "navigate", "target": "/install", "summary": "Top hero pill highlighting Windows desktop availability." },
+        { "order": 2, "heading": "Primary OS CTA (/waitlist?os=linux)", "intent": "navigate", "target": "/waitlist?os=linux", "summary": "OS-detected primary button with adjacent dropdown for Apple Silicon / Intel / Windows." },
+        { "order": 3, "heading": "Contribute to Onlook (GitHub)", "intent": "navigate", "target": "https://github.com/onlook-dev/onlook", "summary": "Open-source trust & contributor exit backed by live star count." },
+        { "order": 4, "heading": "What is a Visual Engineer? (/visual-engineer)", "intent": "navigate", "target": "/visual-engineer", "summary": "Category-defining editorial manifesto route linked from footer." }
+      ]
+    }
+  ]
+}

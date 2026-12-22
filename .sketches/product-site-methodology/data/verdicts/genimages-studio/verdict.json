@@ -1,0 +1,223 @@
+{
+  "schema_version": 2,
+  "target": "genimages Studio",
+  "mode": "audit",
+  "archetypes": [
+    "creation-studio",
+    "catalog-gallery"
+  ],
+  "expectation_id": "editorial-light-craft",
+  "benchmark_refs": [
+    "Figma",
+    "Apple Photos / Lightroom",
+    "Mobbin / Cosmos",
+    "Airbnb Search"
+  ],
+  "evidence_artifacts": {
+    "url": "http://192.168.10.10:8765/",
+    "viewports": [
+      "1440x900",
+      "390x844"
+    ],
+    "screenshots": [
+      "screens/desktop-main.jpg",
+      "screens/desktop-view2.jpg",
+      "screens/desktop-view3.jpg",
+      "screens/desktop-view4.jpg",
+      "screens/desktop-visual-detail.jpg",
+      "screens/desktop-visual-empty.jpg",
+      "screens/mobile-main.jpg",
+      "screens/mobile-visual.jpg"
+    ],
+    "interactive_checks": [
+      "Desktop 1440x900 initial load on http://192.168.10.10:8765/: 0 console errors, 0 page errors, 0 failed HTTP responses (>=400), 0 broken images, horizontalOverflow=false (scrollW=1440).",
+      "Product workbench (desktop-main.jpg): clicked '体检 100' opening health panel; clicked first canvas preview image (Home Cinema Showcase) which stayed at same URL with 0 modal/drawer opened (requires clicking small '五态' button instead).",
+      "Switched left rail to '视觉' (?workbench=visual, desktop-view2.jpg): rendered 60 gallery items (15 visible in viewport, 15/15 object-fit:contain, 0 broken), 92 visible buttons on screen.",
+      "Visual Studio empty-state search check (desktop-visual-empty.jpg): typed '__nonexistent_xyz_999__' into search input; images dropped 60 -> 0 and rendered active filter chip, '命中 0 项', plus 1-click '清空搜索' and '重置全部条件' buttons.",
+      "Visual Studio lightbox triage check (desktop-visual-detail.jpg): clicked 'wax-seal' sprite; opened full-screen dialog (dialogs=1) without changing URL, exposing 4 backdrop swatches, 100% zoom pill, filmstrip rail, and keyboard hints (A/X/B/C/D/Z/Esc); Esc closed dialog cleanly.",
+      "Switched left rail to '参考' (?workbench=library, desktop-view3.jpg) and '走查' (?workbench=walkthrough, desktop-view4.jpg): both loaded with 0 errors and 0 horizontal overflow.",
+      "Mobile 390x844 checks (mobile-main.jpg, mobile-visual.jpg): 0 horizontal overflow (scrollW=390); Product workbench adapted node graph into vertical flow cards but stacked 5 top bar rows (~235px, 28% of viewport height)."
+    ]
+  },
+  "dimension_scores": [
+    {
+      "id": "D1",
+      "score": 82,
+      "band": "crafted",
+      "evidence": "desktop-main.jpg 与 desktop-view2.jpg 均以 rgb(246, 245, 242) 暖白纸张底色配合 rgb(27, 26, 24) 深墨文字与 1px 细线构成基调，purpleGradientCount=0；首屏即呈现 Songkeep 4 页完整连线流与 Visual Studio 四列资产网格，无刺眼纯白与默认渐变模板。",
+      "gap_or_signature": "暖纸点阵画布与深色 UI 标本对比明确；相较 Figma 单行顶栏，产品工作台顶部 4 层工具条（约 180px，占 1440x900 视口 20%）略微削弱第一眼的画布专注度。"
+    },
+    {
+      "id": "D2",
+      "score": 79,
+      "band": "mediocre",
+      "evidence": "desktop-main.jpg 顶栏带有 'A24 35mm Cinema & Contact Sheet' 三色标色卡与节点级 'Spec / WF / 4K / Live / 五态' 领域徽章，desktop-visual-detail.jpg 灯箱内置 4 色透明底色切换器；但 desktop-view3.jpg（参考库 3 张纯文本白卡片）与 desktop-view4.jpg（走查台 4 张纯数字 KPI 白卡片）退化为通用后台白框样式。",
+      "gap_or_signature": "产品画布与视觉灯箱具备工作室辨识度，但子工作台（参考、走查）缺少统一的编辑视觉语言，尤其是走查台仍用 4 个纯数字白卡堆砌指标。"
+    },
+    {
+      "id": "D3",
+      "score": 72,
+      "band": "mediocre",
+      "evidence": "desktop-view2.jpg 视口内共渲染 92 个可见按钮与 60 张带边框卡片，每张画廊瓦片常驻 5 层信息/控件（左上模式胶囊 + 右上分组标签 + 标题星标 + 帧数/短哈希 #459a64/时间戳 + 底部分割线常驻 '选择' 复选框与 '详情' 按钮），非画面区域占卡片高度约 40%；desktop-main.jpg 顶部 4 层工具条占 180px，mobile-main.jpg 顶部 5 层栏位占约 235px（28% 视口高度）。",
+      "gap_or_signature": "相较 Mobbin/Cosmos 静态仅露作品与 1–2 个元锚点的克制密度，Visual Studio 瓦片与产品台顶栏均存在明显控件噪音与纵向挤压。"
+    },
+    {
+      "id": "D4",
+      "score": 78,
+      "band": "mediocre",
+      "evidence": "desktop-visual-detail.jpg 灯箱实现不离场预审：点击图片直接弹 dialog（URL 不变、不丢滚动位置），提供 4 组底色切换、底部胶片缩略条与 A/X/B/C/D/Z/Esc 单键分诊；但画廊与灯箱均无并排对比模式（面对同名 'suite-Gift-Music-4K-mobile' 的 #344091 与 #9d7c87 两个版本只能来回切换），且 desktop-main.jpg 直接点击画布缩略图无抽屉/详情响应（afterModalCount=0）。",
+      "gap_or_signature": "灯箱单图审阅流接近 Lightroom 效率，但缺少同屏并排对照（UP-SPLIT-COMPARE）与画布节点直点速览，核心多方案比稿闭环仍有断点。"
+    },
+    {
+      "id": "D5",
+      "score": 75,
+      "band": "mediocre",
+      "evidence": "desktop-main.jpg 点阵画布 4 节点正交连线清晰，mobile-main.jpg 主动将节点图降级为竖向卡片 + 箭头跳转清单且 scrollW=390 无横向溢出；但 desktop-main.jpg 左侧 68px 轨道 + 顶部 180px 四层栏压缩画布高度，desktop-view2.jpg 左侧 68px+248px 双侧栏（占宽 22%）导致项目名重复截断为两个 'Tattoo-Impecca…'，desktop-view3.jpg 3 张纯文字卡片下方留白约占视口 70%。",
+      "gap_or_signature": "跨端响应式适配思路扎实，但顶部多层 Chrome 堆叠与参考库无缩略图排版造成不同视图间空间节奏失衡。"
+    },
+    {
+      "id": "D6",
+      "score": 81,
+      "band": "crafted",
+      "evidence": "desktop-main.jpg（4/4）与 desktop-view2.jpg（15/15）所有可见作品缩略图均采用 object-fit:contain（objectFitCover=0，broken=0），完整保留 16:9 与 9:16 作品文字不被裁切；精灵素材在网格与灯箱均使用浅色棋盘格托底，desktop-visual-detail.jpg 支持白/深灰/绿幕/棋盘格实时验边。主要不足在于 h1 仅为 14px 字重 400 的系统无衬线体，且 Visual Studio 页面存在 192 个带阴影元素。",
+      "gap_or_signature": "标本级 0 裁切缩略图与透明素材四色验边是显著高工艺签名；字阶对比度与阴影克制度距 editorial-light-craft 顶配尚有余量。"
+    },
+    {
+      "id": "D7",
+      "score": 84,
+      "band": "crafted",
+      "evidence": "全站 4 个工作台及 390x844 移动端均实现 0 consoleErrors、0 pageErrors、0 failedRequests、0 broken images、0 horizontalOverflow；desktop-visual-empty.jpg 命中 0 项时清晰展示激活筛选胶囊、原因说明与 '清空搜索' / '重置全部条件' 一键恢复按钮，彻底规避死胡同空状态。细节瑕疵为侧栏分组名截断重名（'Tattoo-Impecca…'）与参考卡片标题截断。",
+      "gap_or_signature": "工程稳定性、移动端画布降级策略与空状态恢复路径达到商业交付水准。"
+    },
+    {
+      "id": "D8",
+      "score": 85,
+      "band": "crafted",
+      "evidence": "四个工作台（产品/视觉/参考/走查）各自直指真实工作对象：产品台呈现真实 4 页连线与 '1功·2体' 覆盖数，视觉台呈现真实 76 项产出及像素尺寸（1506x1499），走查台如实暴露 '建议项 (P2): 18' 与具体规则 'motion-missing-focus-ring P2×16'、'stress-empty-collapse P2×2'，零虚构营销文案或装饰性假图表。",
+      "gap_or_signature": "工具定位克制诚实，所有徽章与指标均可追溯至真实设计产物与机器探针记录。"
+    }
+  ],
+  "expectation_checks": [
+    {
+      "clause_id": "ELC-MH1",
+      "clause": "浅色纸张或柔和暖白基底，绝非刺眼纯白与默认灰框",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "DOM 实测 body 与 html 背景色均为 rgb(246, 245, 242)（#F6F5F2 暖白纸色），文字为 rgb(27, 26, 24) 深墨色，desktop-main.jpg 与 desktop-view2.jpg 视觉一致。"
+    },
+    {
+      "clause_id": "ELC-MH2",
+      "clause": "靠细线、留白与排版层级分区，零笨重大卡片堆砌",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "desktop-main.jpg 通过 68px 细线左侧轨、顶部分隔线与点阵画布分区；desktop-view2.jpg 侧栏与画廊以 1px 细线分隔，无多层嵌套笨重大卡片。"
+    },
+    {
+      "clause_id": "ELC-MH3",
+      "clause": "至少 1–2 处克制但令人愉悦的微交互或视觉签名（如不漂移热区反馈、精致图形化状态或平滑状态切变）",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "desktop-visual-detail.jpg 灯箱具备 4 色透明底色实时切换、底部胶片条与 A/X/B/Z/Esc 键盘分诊；desktop-main.jpg 具备结构线框/高保真稿/极简架构视图切变与因果高亮筛选。"
+    },
+    {
+      "clause_id": "ELC-MH4",
+      "clause": "视觉素材/截图与页面底色自然融合，无生硬贴图割裂感",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "desktop-main.jpg（4/4）与 desktop-view2.jpg（15/15）均采用 object-fit:contain，透明精灵素材以柔和棋盘格托底，暗色 4K 设计稿以 1px 细框与暖纸底自然衔接。"
+    },
+    {
+      "clause_id": "ELC-HT1",
+      "clause": "大段厚重卡片套小卡片堆砌",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "核查 desktop-main.jpg 至 desktop-view4.jpg 四个工作台，均保持单层 1px 轻框结构，未出现厚重卡片套小卡片的嵌套堆砌。"
+    },
+    {
+      "clause_id": "ELC-HT2",
+      "clause": "啰嗦的段落式功能解释文本",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "DOM 遥测 longParas=[]（0 段超过 100 字符的解释性段落），各工作台标题副文均控制在 1 行以内。"
+    },
+    {
+      "clause_id": "ELC-HT3",
+      "clause": "一眼看穿的 AI 默认蓝紫渐变模板感",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "DOM 遥测 purpleGradientCount=0，全站仅使用单一钴蓝主强调色与暖白纸张中性基底。"
+    },
+    {
+      "clause_id": "ELC-HT4",
+      "clause": "强制必须点击/拖动才能看懂核心结论",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "desktop-main.jpg 首屏直接展示 4 页完整跳转链路与标注，desktop-view4.jpg 首屏直接呈现 '零硬缺陷通过' 与 4 项核心指标。"
+    }
+  ],
+  "mediocrity_findings": [
+    {
+      "dimension": "D3",
+      "symptom": "Visual Studio 画廊每张瓦片常驻 5 层标签与底部操作栏，非画面控件占卡片高度约 40%，视口内出现 92 个可见按钮",
+      "evidence": "desktop-view2.jpg 与 mobile-visual.jpg 中，每张卡片同时暴露左上模式胶囊、右上分组胶囊、标题星标、帧数/短哈希/时间戳行，以及底部分割线下的常驻 '☐ 选择' 与 '详情' 按钮。",
+      "upgrade_ref": "UP-MEDIA-FIRST-GALLERY-TILE"
+    },
+    {
+      "dimension": "D3",
+      "symptom": "产品设计工作台顶部堆叠 4–5 层导航与工具条，挤占创作画布垂直空间",
+      "evidence": "desktop-main.jpg 顶部 4 层栏位合计占约 180px（900px 视口的 20%）；mobile-main.jpg 顶部 5 层栏位占约 235px（844px 视口的 28%）。",
+      "upgrade_ref": "AP-CHROME-CROWDING"
+    },
+    {
+      "dimension": "D4",
+      "symptom": "视觉画廊与灯箱缺少同屏并排对照视图，多版本生图方案只能单张来回切换",
+      "evidence": "desktop-view2.jpg 存在两个同名 'suite-Gift-Music-4K-mobile'（#344091 与 #9d7c87），desktop-visual-detail.jpg 顶栏仅有单图通过/驳回/缩放，无并排比稿入口。",
+      "upgrade_ref": "UP-SPLIT-COMPARE"
+    },
+    {
+      "dimension": "D5",
+      "symptom": "产品工作台多层顶栏与双侧栏压缩主画布空间，且侧栏分组名截断重名",
+      "evidence": "desktop-main.jpg 顶部四层工具栏与左侧 68px 轨围合画布；desktop-view2.jpg 左侧 316px 双栏中出现两个相同截断名 'Tattoo-Impecca…'。",
+      "upgrade_ref": "AP-CHROME-CROWDING"
+    },
+    {
+      "dimension": "D2",
+      "symptom": "体验走查工作台使用 4 张等宽纯数字 KPI 白卡片，削弱工作室独特视觉调性",
+      "evidence": "desktop-view4.jpg 顶部平铺 '阻断缺陷 0 / 建议项 18 / 布局偏移 0.002 / 边界压力违规 0' 四个纯数字白框卡片，缺少分布色带或趋势锚点。",
+      "upgrade_ref": "UP-KPI-VISUAL-STRIP"
+    }
+  ],
+  "upgrade_opportunities": [
+    {
+      "current_expression": "Visual Studio 每张卡片静态展示模式胶囊、分组标签、哈希、时间戳与底部 '选择/详情' 常驻栏",
+      "upgraded_expression": "按当前侧栏筛选上下文自动隐藏冗余标签，静态仅保留作品主图 + 标题 + 1 项核心元信息，勾选复选框与 '详情' 操作在悬停或选中态轻现",
+      "impact": "high",
+      "pattern_id": "UP-MEDIA-FIRST-GALLERY-TILE"
+    },
+    {
+      "current_expression": "灯箱仅支持单张预览与左右切换，多版本比稿需靠记忆来回翻页",
+      "upgraded_expression": "在画廊多选条与灯箱顶栏增加一键并排对照模式，同屏对齐两张标本的缩放视口与关键参数差异",
+      "impact": "high",
+      "pattern_id": "UP-SPLIT-COMPARE"
+    },
+    {
+      "current_expression": "产品工作台桌面端堆叠 4 层顶栏（180px），移动端堆叠 5 层顶栏（235px）",
+      "upgraded_expression": "将项目切换、阶段步骤与画布模式合并为 2 层紧凑条，次级连线/排布/缩放控制收拢为画布底角浮动微条，释放 100px+ 垂直画布面积",
+      "impact": "high",
+      "pattern_id": "AP-CHROME-CROWDING"
+    },
+    {
+      "current_expression": "点击产品画布中的页面预览图无详情反馈，需另寻底部小号 '五态' 按钮",
+      "upgraded_expression": "点击画布节点卡片右侧滑出非阻断速览抽屉（展示五态截图与 Spec/Live 链接），Esc 即关且画布缩放与平移位置纹丝不动",
+      "impact": "medium",
+      "pattern_id": "UP-QUICK-PEEK-DRAWER"
+    },
+    {
+      "current_expression": "走查工作台以 4 张纯数字 KPI 卡片展示 P0/P1、P2、CLS 与压力违规",
+      "upgraded_expression": "改为单行紧凑指标条 + P0/P1/P2 分布色带与 CLS 基线标尺，直接把下方规则分诊区拉入首屏核心位置",
+      "impact": "medium",
+      "pattern_id": "UP-KPI-VISUAL-STRIP"
+    }
+  ],
+  "ledger_proposals": []
+}

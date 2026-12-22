@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-09/schema",
+  "$id": "subject-schema.json",
+  "title": "Unified Reference Subject & 6-Facet Model (v1)",
+  "description": "Subject-centric reference aggregate separating Human Surface (visual/interactive preview) from Agent Payload (raw code/tokens/JSON).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "domain",
+    "url",
+    "product_type",
+    "summary",
+    "tags",
+    "facets"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "name": { "type": "string", "minLength": 1 },
+    "domain": { "type": "string", "minLength": 3 },
+    "url": { "type": "string", "format": "uri" },
+    "product_type": {
+      "type": "string",
+      "enum": ["product-launch-site", "operational-workbench", "analytics-dashboard", "creation-studio", "docs-editorial", "catalog-gallery", "hybrid"]
+    },
+    "summary": { "type": "string", "minLength": 10 },
+    "why_benchmark": { "type": "string" },
+    "do_not_copy": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "facets": {
+      "type": "object",
+      "description": "Relative file paths (inside subject directory) for any of the 6 orthogonal facets.",
+      "properties": {
+        "layout": { "type": "string" },
+        "visual": { "type": "string" },
+        "motion": { "type": "string" },
+        "flows": { "type": "string" },
+        "copy": { "type": "string" },
+        "polish": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

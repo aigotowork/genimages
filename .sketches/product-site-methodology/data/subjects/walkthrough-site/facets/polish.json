@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "source_url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "highlights": [
+    {
+      "title": "Capability-Aware Clipboard Copy with HTTP Fallback",
+      "category": "resilience",
+      "evidence": "Quickstart copy button reliably writes the 351-character prompt and transitions cleanly to '已复制 ✓' across both HTTPS and local HTTP contexts.",
+      "why_it_matters": "Prevents silent clipboard failures when engineers preview or self-host documentation over LAN HTTP."
+    },
+    {
+      "title": "Zero-Overlap Anchor Scroll Discipline",
+      "category": "layout-craft",
+      "evidence": "All 5 sticky-bar anchor links (#compare, #evidence, #cleanroom, #atlas, #quickstart) declare scroll-margin-top: 81px against the 65px sticky header, landing at targetTop=80–81px with zero heading occlusion.",
+      "why_it_matters": "Eliminates the classic sticky-nav anchor clipping bug on long technical pages."
+    },
+    {
+      "title": "Lightweight Static HTML Delivery & Zero Runtime Errors",
+      "category": "engineering-completeness",
+      "evidence": "Zero console errors, zero page errors, zero failed requests across 1440x900 and 390x844 viewports; 0px horizontal overflow (scrollWidth === clientWidth) and 5/5 lazy images load cleanly.",
+      "why_it_matters": "Fast, deterministic static delivery with opaque mobile drawer and clean responsive reflow."
+    },
+    {
+      "title": "Warm Paper Surface Materiality (#FAF7F2)",
+      "category": "surface-craft",
+      "evidence": "Uses rgb(250, 247, 242) warm paper canvas with subtle dot-grid texture, Plus Jakarta Sans + JetBrains Mono + Noto Sans SC typography, and 1px rgba(15,23,42,0.1) hairlines.",
+      "why_it_matters": "Achieves editorial authority without harsh pure white or heavy drop-shadow card walls."
+    }
+  ],
+  "accessibility_and_motion": {
+    "reduced_motion_rules_detected": 4,
+    "focus_and_aria": "Tablists expose aria-label and aria-selected='true'/'false'; mobile drawer maintains opaque backdrop.",
+    "transition_curve": "180ms cubic-bezier(0.22, 1, 0.36, 1) on color, border, and background transitions."
+  },
+  "tradeoffs": [
+    "Hero right-hand 45% uses an abstract 3D optical glass prism image, pushing real StateFrame evidence down to y=1701px.",
+    "Embedded #atlas iframe retains its internal top navigation bar under embed=1, creating double-layer navigation chrome.",
+    "Repeated 0X-numbered header + pill tab + wide frame rhythm across #compare, #atlas, and #quickstart flattens vertical pacing."
+  ]
+}

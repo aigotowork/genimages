@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "source_url": "https://resend.com/",
+  "captured_at": "2026-12-21T22:31:05Z",
+  "title": "Resend · Email for developers",
+  "document_height_px": 13198,
+  "nav_links": [
+    { "text": "Pricing", "href": "/pricing" },
+    { "text": "Log in", "href": "/login" },
+    { "text": "Get started", "href": "/signup" }
+  ],
+  "hero_ctas": [
+    { "tag": "a", "text": "Get started", "href": "/signup", "y": 593 },
+    { "tag": "button", "text": "Copy agent prompt", "href": null, "y": 593 }
+  ],
+  "flows": [
+    {
+      "id": "resend-conversion-arc",
+      "kind": "conversion",
+      "title": "13-Band Developer Launch Persuasion Arc",
+      "summary": "Moves from 2-word category claim and agent-prompt utility straight into 12-logo trust, 22-tab SDK code proof, live test sandbox, MCP integration, visual editor, React Email split, deliverability guarantees, telemetry, testimonials, and closing CTA.",
+      "steps": [
+        {
+          "order": 1,
+          "tag": "section",
+          "page_pct": 0,
+          "y": 58,
+          "height": 900,
+          "heading": "Email for developers",
+          "approx_words": 21,
+          "proof_media": { "images": 1, "code_blocks": 0, "tabs": 0, "canvas_or_video": 1 },
+          "exit_ctas": ["Get started", "Copy agent prompt"]
+        },
+        {
+          "order": 2,
+          "tag": "section",
+          "page_pct": 8,
+          "y": 1038,
+          "height": 567,
+          "heading": "Customer Logo Wall",
+          "approx_words": 13,
+          "proof_media": { "images": 12, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Explore Enterprise"]
+        },
+        {
+          "order": 3,
+          "tag": "section",
+          "page_pct": 12,
+          "y": 1605,
+          "height": 1110,
+          "heading": "Integrate this morning",
+          "approx_words": 70,
+          "proof_media": { "images": 0, "code_blocks": 1, "tabs": 22, "canvas_or_video": 0 },
+          "exit_ctas": ["Node.js", "Serverless", "Ruby", "Python"]
+        },
+        {
+          "order": 4,
+          "tag": "section",
+          "page_pct": 21,
+          "y": 2715,
+          "height": 967,
+          "heading": "First-class developer experience",
+          "approx_words": 130,
+          "proof_media": { "images": 0, "code_blocks": 14, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["delivered@resend.dev", "Send", "Learn more"]
+        },
+        {
+          "order": 5,
+          "tag": "section",
+          "page_pct": 28,
+          "y": 3681,
+          "height": 1025,
+          "heading": "Full email control through MCP",
+          "approx_words": 42,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Connect your agent", "Claude Code", "Cursor", "Codex"]
+        },
+        {
+          "order": 6,
+          "tag": "section",
+          "page_pct": 36,
+          "y": 4707,
+          "height": 1358,
+          "heading": "Write using a delightful editor",
+          "approx_words": 40,
+          "proof_media": { "images": 1, "code_blocks": 0, "tabs": 0, "canvas_or_video": 1 },
+          "exit_ctas": []
+        },
+        {
+          "order": 7,
+          "tag": "section",
+          "page_pct": 46,
+          "y": 6065,
+          "height": 899,
+          "heading": "Go beyond editing",
+          "approx_words": 63,
+          "proof_media": { "images": 2, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Learn more"]
+        },
+        {
+          "order": 8,
+          "tag": "section",
+          "page_pct": 53,
+          "y": 6964,
+          "height": 1367,
+          "heading": "Develop emails using React",
+          "approx_words": 237,
+          "proof_media": { "images": 1, "code_blocks": 1, "tabs": 4, "canvas_or_video": 1 },
+          "exit_ctas": ["Get started", "Check the docs", "user-welcome.tsx", "reset-password.tsx"]
+        },
+        {
+          "order": 9,
+          "tag": "section",
+          "page_pct": 63,
+          "y": 8331,
+          "height": 941,
+          "heading": "Reach humans, not spam folders",
+          "approx_words": 200,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["DNSBLs", "Spamhaus", "BIMI", "VMC"]
+        },
+        {
+          "order": 10,
+          "tag": "section",
+          "page_pct": 75,
+          "y": 9904,
+          "height": 1351,
+          "heading": "Everything in your control",
+          "approx_words": 29,
+          "proof_media": { "images": 1, "code_blocks": 0, "tabs": 3, "canvas_or_video": 1 },
+          "exit_ctas": ["Intuitive analytics", "Full visibility", "Domain authentication"]
+        },
+        {
+          "order": 11,
+          "tag": "section",
+          "page_pct": 85,
+          "y": 11255,
+          "height": 685,
+          "heading": "Beyond expectations",
+          "approx_words": 944,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": []
+        },
+        {
+          "order": 12,
+          "tag": "section",
+          "page_pct": 90,
+          "y": 11940,
+          "height": 702,
+          "heading": "Email reimagined. Available today.",
+          "approx_words": 4,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Get started"]
+        },
+        {
+          "order": 13,
+          "tag": "footer",
+          "page_pct": 95,
+          "y": 12562,
+          "height": 636,
+          "heading": "Global Footer & System Status",
+          "approx_words": 13,
+          "proof_media": { "images": 4, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["Status", "Automations", "Audiences", "Broadcasts"]
+        }
+      ]
+    },
+    {
+      "id": "resend-ia-map",
+      "kind": "ia_map",
+      "title": "Top-Level Navigation & Developer Exits",
+      "summary": "Minimal 3-link top bar funnels visitors into signup, login, or pricing, while inline code stages link straight to GitHub examples and ZIP downloads.",
+      "steps": [
+        { "order": 1, "heading": "Pricing (/pricing)", "intent": "navigate", "target": "/pricing", "summary": "Direct pricing evaluation from sticky nav." },
+        { "order": 2, "heading": "Log in (/login)", "intent": "navigate", "target": "/login", "summary": "Returning developer authentication." },
+        { "order": 3, "heading": "Get started (/signup)", "intent": "navigate", "target": "/signup", "summary": "Primary conversion target repeated in nav, hero, and closing band." },
+        { "order": 4, "heading": "Copy agent prompt", "intent": "copy", "target": "#hero-copy-prompt", "summary": "Zero-signup AI coding agent onboarding path directly in the hero." },
+        { "order": 5, "heading": "View on GitHub / Download ZIP", "intent": "navigate", "target": "https://github.com/resend/resend-node-example", "summary": "Direct runnable starter repo exits attached to the SDK code stage." }
+      ]
+    }
+  ]
+}

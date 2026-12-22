@@ -33,6 +33,7 @@ PRESETS_PATH = JUDGMENT_DIR / "expectations" / "presets.json"
 ANTI_PATTERNS_PATH = JUDGMENT_DIR / "ledgers" / "anti-patterns.json"
 UPGRADE_PATTERNS_PATH = JUDGMENT_DIR / "ledgers" / "upgrade-patterns.json"
 PROPOSALS_PATH = JUDGMENT_DIR / "ledgers" / "proposals.jsonl"
+CALIBRATIONS_PATH = JUDGMENT_DIR / "ledgers" / "taste-calibrations.jsonl"
 LOCK_PATH = JUDGMENT_DIR / "ledgers" / ".judgment.lock"
 
 DIMENSIONS = ("D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8")
@@ -136,6 +137,26 @@ def _save_proposals(items: list[dict[str, Any]], path: Path = PROPOSALS_PATH) ->
     _atomic_write_text(path, text)
 
 
+def _load_calibrations(path: Path = CALIBRATIONS_PATH) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    items: list[dict[str, Any]] = []
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            items.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path.name}:{lineno}: invalid JSON: {exc}") from exc
+    return items
+
+
+def _save_calibrations(items: list[dict[str, Any]], path: Path = CALIBRATIONS_PATH) -> None:
+    text = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in items)
+    _atomic_write_text(path, text)
+
+
 def score_to_band(score: int) -> str:
     if score < 60:
         return "broken"
@@ -176,6 +197,7 @@ def load_bundle(base_dir: Path = JUDGMENT_DIR) -> dict[str, Any]:
         "anti_doc": _load_json(base_dir / "ledgers" / "anti-patterns.json"),
         "upgrade_doc": _load_json(base_dir / "ledgers" / "upgrade-patterns.json"),
         "proposals": _load_proposals(base_dir / "ledgers" / "proposals.jsonl"),
+        "calibrations": _load_calibrations(base_dir / "ledgers" / "taste-calibrations.jsonl"),
     }
 
 
@@ -288,12 +310,22 @@ def validate_all(base_dir: Path = JUDGMENT_DIR) -> tuple[list[str], dict[str, in
             errors.append(f"duplicate proposal id: {pid}")
         prop_ids.add(pid)
 
+    calibrations = bundle.get("calibrations", [])
+    for idx, cal in enumerate(calibrations):
+        if cal.get("dimension") not in DIMENSIONS:
+            errors.append(f"calibration[{idx}] invalid dimension: {cal.get('dimension')!r}")
+        if cal.get("direction") not in ("overestimate", "underestimate", "misclassified"):
+            errors.append(f"calibration[{idx}] invalid direction: {cal.get('direction')!r}")
+        if not str(cal.get("note", "")).strip():
+            errors.append(f"calibration[{idx}] missing note")
+
     counts = {
         "archetypes": len(arch_ids),
         "presets": len(preset_ids),
         "anti_patterns": len(anti_ids),
         "upgrade_patterns": len(upgrade_ids),
         "proposals_pending": sum(1 for p in proposals if p.get("status") == "proposed"),
+        "calibrations": len(calibrations),
     }
     return errors, counts
 
@@ -397,6 +429,12 @@ def compile_brief(
             if item not in signatures:
                 signatures.append(item)
 
+    # Relevant human taste calibrations (newest first, capped at 8 to prevent dilution)
+    matching_cals = [
+        c for c in reversed(bundle.get("calibrations", []))
+        if "*" in (c.get("archetypes") or ["*"]) or bool(set(c.get("archetypes") or []) & sel_set)
+    ][:8]
+
     return {
         "schema_version": 2,
         "compiled_at": _now_iso(),
@@ -411,6 +449,7 @@ def compile_brief(
             for d in DIMENSIONS
         ],
         "expectation": expectation,
+        "taste_calibrations": matching_cals,
         "benchmark_anchors": benchmarks,
         "signature_opportunities": signatures,
         "blind_spots": blind_spots,
@@ -519,6 +558,12 @@ def format_brief_markdown(brief: dict[str, Any]) -> str:
         lines.append("- **硬性禁忌（Hard Taboos）**：")
         for t in _normalize_clauses(exp["hard_taboos"], "HT"):
             lines.append(f"  - [ ] `{t['id']}` {t['text']}")
+        lines.append("")
+
+    if brief.get("taste_calibrations"):
+        lines.append("## 二·补、人机审美分歧校准（最高优先级偏好）")
+        for cal in brief["taste_calibrations"]:
+            lines.append(f"- **`{cal['dimension']}` ({cal['direction']}) · 源自 {cal['target']}**：{cal['note']}")
         lines.append("")
 
     lines.append("## 三、商业标杆锚点与高分机会")
@@ -927,6 +972,74 @@ def curate_proposal(pid: str, action: str, reason: str = "", base_dir: Path = JU
         return new_entry
 
 
+def add_calibration(
+    target: str,
+    dimension: str,
+    direction: str,
+    note: str,
+    archetypes: list[str] | None = None,
+    base_dir: Path = JUDGMENT_DIR,
+) -> dict[str, Any]:
+    if dimension not in DIMENSIONS:
+        raise ValueError(f"invalid dimension: {dimension}")
+    if direction not in ("overestimate", "underestimate", "misclassified"):
+        raise ValueError(f"invalid direction: {direction}")
+    if not note.strip():
+        raise ValueError("note is required")
+    with _file_lock(base_dir / "ledgers" / ".judgment.lock"):
+        cal_path = base_dir / "ledgers" / "taste-calibrations.jsonl"
+        items = _load_calibrations(cal_path)
+        rec = {
+            "id": f"CAL-{len(items) + 1:04d}",
+            "recorded_at": _now_iso(),
+            "target": target.strip(),
+            "dimension": dimension,
+            "direction": direction,
+            "archetypes": archetypes or ["*"],
+            "note": note.strip(),
+        }
+        items.append(rec)
+        _save_calibrations(items, cal_path)
+        return rec
+
+
+def diff_verdicts(before_path: Path, after_path: Path, base_dir: Path = JUDGMENT_DIR) -> dict[str, Any]:
+    ok1, s1 = check_verdict(before_path, base_dir=base_dir)
+    ok2, s2 = check_verdict(after_path, base_dir=base_dir)
+    v1 = _load_json(before_path)
+    v2 = _load_json(after_path)
+    d1 = {x["id"]: x for x in v1.get("dimension_scores", [])}
+    d2 = {x["id"]: x for x in v2.get("dimension_scores", [])}
+    deltas = []
+    regressions = []
+    improvements = []
+    for dim in DIMENSIONS:
+        b = d1.get(dim, {}).get("score", 0)
+        a = d2.get(dim, {}).get("score", 0)
+        delta = a - b
+        deltas.append({"id": dim, "before": b, "after": a, "delta": delta})
+        if delta < 0:
+            regressions.append({"id": dim, "before": b, "after": a, "delta": delta})
+        elif delta > 0:
+            improvements.append({"id": dim, "before": b, "after": a, "delta": delta})
+    m1 = set(s1["mediocre_dimensions"])
+    m2 = set(s2["mediocre_dimensions"])
+    return {
+        "before_target": v1.get("target"),
+        "after_target": v2.get("target"),
+        "both_valid": ok1 and ok2,
+        "score_before": s1["weighted_score"],
+        "score_after": s2["weighted_score"],
+        "score_delta": round(s2["weighted_score"] - s1["weighted_score"], 2),
+        "status_transition": f"{s1['status']} -> {s2['status']}",
+        "dimension_deltas": deltas,
+        "resolved_mediocre": sorted(m1 - m2),
+        "new_mediocre": sorted(m2 - m1),
+        "regressions": regressions,
+        "improvements": improvements,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Product Taste & Judgment System Engine v2.")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -972,6 +1085,18 @@ def main() -> int:
     cu.add_argument("--reject", default=None, help="Reject proposal ID")
     cu.add_argument("--reason", default="", help="Optional rejection reason")
 
+    df = sub.add_parser("diff", help="Compare two verdict JSONs (before vs after) to track taste evolution")
+    df.add_argument("before", type=Path, help="Baseline verdict JSON")
+    df.add_argument("after", type=Path, help="Updated verdict JSON")
+
+    cal = sub.add_parser("calibrate", help="Record a human-vs-agent taste disagreement for future briefs")
+    cal.add_argument("--list", action="store_true", help="List recorded calibrations")
+    cal.add_argument("--target", default="")
+    cal.add_argument("--dimension", default="")
+    cal.add_argument("--direction", choices=("overestimate", "underestimate", "misclassified"), default="overestimate")
+    cal.add_argument("--archetypes", default="*", help="Comma-separated archetype IDs or *")
+    cal.add_argument("--note", default="")
+
     args = parser.parse_args()
 
     if args.cmd == "validate":
@@ -982,11 +1107,12 @@ def main() -> int:
                 print(f"  - {e}", file=sys.stderr)
             return 1
         print(
-            f"OK: judgment system v2 ({counts['archetypes']} archetypes, "
+            f"OK: judgment system v2.1 ({counts['archetypes']} archetypes, "
             f"{counts['presets']} expectation presets, "
             f"{counts['anti_patterns']} anti-patterns, "
             f"{counts['upgrade_patterns']} upgrade-patterns, "
-            f"{counts['proposals_pending']} pending proposals)"
+            f"{counts['proposals_pending']} pending proposals, "
+            f"{counts['calibrations']} calibrations)"
         )
         return 0
 
@@ -1071,6 +1197,27 @@ def main() -> int:
             print(f"REJECTED: {entry['id']}")
             return 0
         parser.error("curate requires --list, --approve, or --reject")
+
+    if args.cmd == "diff":
+        res = diff_verdicts(args.before, args.after)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "calibrate":
+        if args.list:
+            cals = _load_calibrations()
+            if not cals:
+                print("No taste calibrations recorded yet.")
+                return 0
+            for c in cals:
+                print(f"  [{c['id']}] {c['dimension']} ({c['direction']}) @ {c['target']}: {c['note']}")
+            return 0
+        if not args.target or not args.dimension or not args.note:
+            parser.error("calibrate requires --target, --dimension, and --note (or --list)")
+        archs = [x.strip() for x in args.archetypes.split(",") if x.strip()]
+        rec = add_calibration(args.target, args.dimension, args.direction, args.note, archetypes=archs)
+        print(f"CALIBRATED: {rec['id']} ({rec['dimension']} {rec['direction']}) -> injected into future briefs")
+        return 0
     return 0
 
 

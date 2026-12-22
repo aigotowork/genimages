@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "source_url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "captured_at": "2026-12-21T22:32:52Z",
+  "title": "UI UX Walkthrough (zh)",
+  "document_height_px": 6515,
+  "nav_links": [
+    { "text": "01 对比", "href": "#compare" },
+    { "text": "02 证据", "href": "#evidence" },
+    { "text": "03 洁净室", "href": "#cleanroom" },
+    { "text": "04 图谱", "href": "#atlas" },
+    { "text": "05 快速开始", "href": "#quickstart" },
+    { "text": "EN", "href": "/en/" }
+  ],
+  "hero_ctas": [
+    { "tag": "a", "text": "快速开始", "href": "#quickstart", "y": 493 },
+    { "tag": "a", "text": "查看真实图谱", "href": "#atlas", "y": 493 }
+  ],
+  "flows": [
+    {
+      "id": "walkthrough-conversion-arc",
+      "kind": "conversion",
+      "title": "7-Band Editorial Technical Launch Arc",
+      "summary": "Guides developers from editorial thesis and 4-column value index into a zero-click Pass-vs-Gap comparison matrix, differential StateFrame evidence, clean-room protocol, live read-only Atlas embed, and 4-path quickstart.",
+      "steps": [
+        {
+          "order": 1,
+          "tag": "section",
+          "page_pct": 0,
+          "y": 65,
+          "height": 697,
+          "heading": "Hero Thesis + 4-Column Fine-Line Value Index",
+          "approx_words": 68,
+          "proof_media": { "images": 1, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["快速开始", "查看真实图谱"]
+        },
+        {
+          "order": 2,
+          "tag": "section",
+          "page_pct": 12,
+          "y": 762,
+          "height": 939,
+          "heading": "01 · 同一个产品，同一个任务，两种截然不同的结论。",
+          "approx_words": 180,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 3, "canvas_or_video": 0 },
+          "exit_ctas": ["查看参数并复制命令", "工具栏按钮热区遮挡", "提交无反馈导致重复点击"]
+        },
+        {
+          "order": 3,
+          "tag": "section",
+          "page_pct": 26,
+          "y": 1701,
+          "height": 1020,
+          "heading": "02 · Differential StateFrame Evidence Showcase",
+          "approx_words": 120,
+          "proof_media": { "images": 2, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": []
+        },
+        {
+          "order": 4,
+          "tag": "section",
+          "page_pct": 42,
+          "y": 2721,
+          "height": 1064,
+          "heading": "03 · Dual-Track Clean-Room Protocol Bento",
+          "approx_words": 140,
+          "proof_media": { "images": 1, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": []
+        },
+        {
+          "order": 5,
+          "tag": "section",
+          "page_pct": 58,
+          "y": 3785,
+          "height": 1036,
+          "heading": "04 · Read-Only Real Walkthrough Atlas Embed",
+          "approx_words": 75,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 4, "canvas_or_video": 1 },
+          "exit_ctas": ["Journeys", "Audit", "Studio", "Map"]
+        },
+        {
+          "order": 6,
+          "tag": "section",
+          "page_pct": 74,
+          "y": 4821,
+          "height": 1280,
+          "heading": "05 · 4-Path Quickstart + Single-Row CLI Cheat-Sheet",
+          "approx_words": 160,
+          "proof_media": { "images": 0, "code_blocks": 4, "tabs": 4, "canvas_or_video": 0 },
+          "exit_ctas": ["发给你的 AI 助手", "接入 Agent Skill", "本地运行最小样例", "安装 Python CLI", "复制"]
+        },
+        {
+          "order": 7,
+          "tag": "footer",
+          "page_pct": 94,
+          "y": 6101,
+          "height": 414,
+          "heading": "Version, License & Repository Footer",
+          "approx_words": 28,
+          "proof_media": { "images": 0, "code_blocks": 0, "tabs": 0, "canvas_or_video": 0 },
+          "exit_ctas": ["GitHub", "EN/中文"]
+        }
+      ]
+    },
+    {
+      "id": "walkthrough-core-task-adopt",
+      "kind": "core_task",
+      "title": "Evaluate Proof & Copy Agent Onboarding Prompt",
+      "summary": "Core developer evaluation path verified during live audit: compare Playwright vs Walkthrough output statically, inspect the read-only Atlas, then copy the 351-char AI assistant prompt in one click.",
+      "steps": [
+        { "order": 1, "heading": "Jump to #compare (scroll-margin-top: 81px)", "intent": "scroll_to", "target": "#compare", "summary": "Reads side-by-side Playwright green checks vs Walkthrough real UX break without clicking." },
+        { "order": 2, "heading": "Switch 3 Comparison Scenarios", "intent": "switch_tab", "target": "#compare-matrix", "summary": "Confirms generalization across metadata copy, toolbar hit-area overlap, and silent submit." },
+        { "order": 3, "heading": "Inspect Live Read-Only Atlas (#atlas)", "intent": "switch_tab", "target": "#atlas-embed-stage", "summary": "Switches 4 embed modes (#mode=journeys|audit|studio|map) over real Field Notes artifacts." },
+        { "order": 4, "heading": "Copy AI Assistant Prompt (#quickstart)", "intent": "copy", "target": "#quickstart-code-stage", "summary": "One-click copy writes 351-character prompt to clipboard and flips label to '已复制 ✓'." }
+      ]
+    }
+  ]
+}

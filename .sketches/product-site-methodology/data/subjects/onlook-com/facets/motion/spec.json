@@ -1,0 +1,3070 @@
+{
+  "schema_version": 1,
+  "source_url": "https://www.onlook.com/",
+  "mode": "choreography",
+  "captured_at": "2026-12-22T01:36:14Z",
+  "contact_sheet": "media/motion-contact-sheet.jpg",
+  "css_file": "motion.css",
+  "sandbox_file": "sandbox.html",
+  "reduced_motion_rules_detected": 8,
+  "css_stats": {
+    "keyframes_count": 36,
+    "motion_rules_count": 60,
+    "reduced_motion_blocks_count": 8
+  },
+  "choreography_groups": [
+    {
+      "id": "hero-intro",
+      "name": "hero-intro",
+      "kind": "CSSAnimation",
+      "role": "staggered-choreography",
+      "count": 16,
+      "duration_ms": 1000,
+      "raw_duration_ms": 1000,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "backwards",
+      "stagger_ms": 120,
+      "unique_delays_ms": [
+        0,
+        120,
+        240,
+        360,
+        720
+      ],
+      "sample_targets": [
+        "div.hero-intro.relative",
+        "h1.hero-intro.text-center",
+        "p.hero-intro.text-foreground-secondary",
+        "p.text-foreground-secondary.text-center"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes hero-intro { \n  0% { opacity: 0; filter: blur(8px); translate: 0px 24px; }\n  100% { opacity: 1; filter: none; translate: 0px; }\n}"
+    },
+    {
+      "id": "intro-choreography-module-mak-fq",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "kind": "CSSAnimation",
+      "role": "staggered-choreography",
+      "count": 93,
+      "duration_ms": 700,
+      "raw_duration_ms": 700,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 10,
+      "unique_delays_ms": [
+        450,
+        540,
+        550,
+        630,
+        640,
+        650,
+        720,
+        730,
+        740,
+        750,
+        810,
+        820,
+        830,
+        840,
+        850,
+        910,
+        920,
+        930,
+        940,
+        950,
+        1010,
+        1020,
+        1030,
+        1040
+      ],
+      "sample_targets": [
+        "div.group",
+        "div.w-full.bg-zinc-800/60",
+        "div.flex.w-full"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes intro-choreography-module__maK-Fq__tileIn { \n  0% { opacity: 0; transform: translateY(12px) scale(0.98); }\n  100% { opacity: 1; transform: translateY(0px) scale(1); }\n}"
+    },
+    {
+      "id": "intro-choreography-module-mak-fq",
+      "name": "intro-choreography-module__maK-Fq__msgIn",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 17,
+      "duration_ms": 350,
+      "raw_duration_ms": 350,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.relative.group",
+        "div.truncate.intro-choreography-module__maK-Fq__msgIn"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes intro-choreography-module__maK-Fq__msgIn { \n  0% { opacity: 0; transform: translateY(8px); }\n  100% { opacity: 1; transform: translateY(0px); }\n}"
+    },
+    {
+      "id": "intro-choreography-module-mak-fq",
+      "name": "intro-choreography-module__maK-Fq__sendPulse",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 6,
+      "duration_ms": 300,
+      "raw_duration_ms": 300,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "span.flex.items-center"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.455, 0.03, 0.515, 0.955)",
+          "composite": "auto",
+          "transform": "scale(1)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.4,
+          "easing": "cubic-bezier(0.455, 0.03, 0.515, 0.955)",
+          "composite": "auto",
+          "transform": "scale(0.88)",
+          "computedOffset": 0.4
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.455, 0.03, 0.515, 0.955)",
+          "composite": "auto",
+          "transform": "scale(1)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes intro-choreography-module__maK-Fq__sendPulse { \n  0% { transform: scale(1); }\n  40% { transform: scale(0.88); }\n  100% { transform: scale(1); }\n}"
+    },
+    {
+      "id": "intro-choreography-module-mak-fq",
+      "name": "intro-choreography-module__maK-Fq__rowFlash",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 4,
+      "duration_ms": 1300,
+      "raw_duration_ms": 1300,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        200
+      ],
+      "sample_targets": [
+        "div.intro-choreography-module__maK-Fq__rowRevealInner.intro-choreography-module__maK-Fq__rowFlash"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-out",
+          "composite": "auto",
+          "backgroundColor": "rgba(255, 255, 255, 0.1)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "ease-out",
+          "composite": "auto",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes intro-choreography-module__maK-Fq__rowFlash { \n  0% { background-color: rgba(255, 255, 255, 0.1); }\n  100% { background-color: rgba(0, 0, 0, 0); }\n}"
+    },
+    {
+      "id": "intro-choreography-module-mak-fq",
+      "name": "intro-choreography-module__maK-Fq__frameIn",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 3,
+      "duration_ms": 750,
+      "raw_duration_ms": 750,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.relative.flex"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(16px) scale(0.955)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes intro-choreography-module__maK-Fq__frameIn { \n  0% { opacity: 0; transform: translateY(16px) scale(0.955); }\n  100% { opacity: 1; transform: translateY(0px) scale(1); }\n}"
+    },
+    {
+      "id": "intro-choreography-module-mak-fq",
+      "name": "intro-choreography-module__maK-Fq__sheenSweep",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 3,
+      "duration_ms": 1100,
+      "raw_duration_ms": 1100,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        280
+      ],
+      "sample_targets": [
+        "span.intro-choreography-module__maK-Fq__sheen"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.645, 0.045, 0.355, 1)",
+          "composite": "auto",
+          "transform": "translate(-160%) skew(-18deg, 0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.645, 0.045, 0.355, 1)",
+          "composite": "auto",
+          "transform": "translate(320%) skew(-18deg, 0deg)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes intro-choreography-module__maK-Fq__sheenSweep { \n  0% { transform: translate(-160%) skew(-18deg); }\n  100% { transform: translate(320%) skew(-18deg); }\n}"
+    },
+    {
+      "id": "waapi-animation",
+      "name": "waapi-animation",
+      "kind": "WAAPI",
+      "role": "entrance-reveal",
+      "count": 1,
+      "duration_ms": 500,
+      "raw_duration_ms": 500,
+      "easing": "linear(0 0%, 0.0143 2.0408163265306123%, 0.0525 4.081632653061225%, 0.1082 6.122448979591837%, 0.1759 8.16326530612245%, 0.2509 10.204081632653061%, 0.3297 12.244897959183673%, 0.4092 14.285714285714285%, 0.487 16.3265306122449%, 0.5614 18.367346938775512%, 0.6311 20.408163265306126%, 0.6953 22.44897959183674%, 0.7534 24.48979591836735%, 0.8052 26.530612244897963%, 0.8507 28.571428571428577%, 0.89 30.612244897959187%, 0.9235 32.6530612244898%, 0.9516 34.69387755102041%, 0.9747 36.73469387755102%, 0.9933 38.77551020408163%, 1.0079 40.81632653061224%, 1.0189 42.85714285714285%, 1.027 44.89795918367346%, 1.0325 46.93877551020407%, 1.0359 48.97959183673468%, 1.0375 51.02040816326529%, 1.0377 53.0612244897959%, 1.0369 55.10204081632651%, 1.0352 57.14285714285712%, 1.0329 59.18367346938773%, 1.0303 61.224489795918345%, 1.0274 63.26530612244896%, 1.0244 65.30612244897958%, 1.0214 67.3469387755102%, 1.0185 69.38775510204081%, 1.0157 71.42857142857143%, 1.0131 73.46938775510205%, 1.0108 75.51020408163266%, 1.0087 77.55102040816328%, 1.0068 79.5918367346939%, 1.0051 81.63265306122452%, 1.0037 83.67346938775512%, 1.0025 85.71428571428572%, 1.0015 87.75510204081634%, 1.0007 89.79591836734696%, 1.0001 91.83673469387756%, 0.9996 93.87755102040816%, 0.9992 95.91836734693878%, 0.9989 97.9591836734694%, 1 100%)",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.pointer-events-auto.w-full"
+      ],
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": null
+    },
+    {
+      "id": "pulse",
+      "name": "pulse",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 9,
+      "duration_ms": 2000,
+      "raw_duration_ms": 2000,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "span.size-1.rounded-full"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.5,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "auto",
+          "opacity": "0.5",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes pulse { \n  50% { opacity: 0.5; }\n}"
+    },
+    {
+      "id": "studio-shimmer-sweep",
+      "name": "studio-shimmer-sweep",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 5,
+      "duration_ms": 1300,
+      "raw_duration_ms": 1300,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        -299
+      ],
+      "sample_targets": [
+        "span.studio-shimmer-clone"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "backgroundPositionX": "0px",
+          "backgroundPositionY": "0px",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "backgroundPositionX": "471.221px",
+          "backgroundPositionY": "0px",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes studio-shimmer-sweep { \n  0% { background-position: 0px 0px; }\n  100% { background-position: 73ch 0px; }\n}"
+    },
+    {
+      "id": "counter-spin",
+      "name": "counter-spin",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 39,
+      "duration_ms": 12000,
+      "raw_duration_ms": 280000,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.absolute.rounded-full"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes counter-spin { \n  0% { transform: rotate(0deg); }\n  100% { transform: rotate(-360deg); }\n}"
+    },
+    {
+      "id": "counter-spin-reverse",
+      "name": "counter-spin-reverse",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 54,
+      "duration_ms": 12000,
+      "raw_duration_ms": 290000,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.absolute.rounded-full"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes counter-spin-reverse { \n  0% { transform: rotate(0deg); }\n  100% { transform: rotate(360deg); }\n}"
+    }
+  ],
+  "animations_detected": [
+    {
+      "kind": "CSSAnimation",
+      "target": "div.hero-intro.relative",
+      "tag": "div",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 720,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "h1.hero-intro.text-center",
+      "tag": "h1",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "p.hero-intro.text-foreground-secondary",
+      "tag": "p",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 120,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "p.text-foreground-secondary.text-center",
+      "tag": "p",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 240,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.hero-intro.flex",
+      "tag": "div",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 360,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.hero-intro.relative",
+      "tag": "div",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 360,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 450,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 550,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 650,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 750,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 850,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 950,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 540,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 640,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 740,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 840,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 940,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1040,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 630,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 730,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 830,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 930,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1030,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1130,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 720,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 820,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 920,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1020,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1120,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1220,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 810,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.flex.w-full",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 910,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.group",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1010,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1110,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1210,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1310,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.w-full.bg-zinc-800/60",
+      "tag": "div",
+      "name": "intro-choreography-module__maK-Fq__tileIn",
+      "animationName": "intro-choreography-module__maK-Fq__tileIn",
+      "playState": "running",
+      "duration": 700,
+      "easing": "linear",
+      "delay": 1410,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(12px) scale(0.98)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.23, 1, 0.32, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px) scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.size-1.rounded-full",
+      "tag": "span",
+      "name": "pulse",
+      "animationName": "pulse",
+      "playState": "running",
+      "duration": 2000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.5,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "auto",
+          "opacity": "0.5",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.size-1.rounded-full",
+      "tag": "span",
+      "name": "pulse",
+      "animationName": "pulse",
+      "playState": "running",
+      "duration": 2000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.5,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "auto",
+          "opacity": "0.5",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.size-1.rounded-full",
+      "tag": "span",
+      "name": "pulse",
+      "animationName": "pulse",
+      "playState": "running",
+      "duration": 2000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.5,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "auto",
+          "opacity": "0.5",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.4, 0, 0.6, 1)",
+          "composite": "replace",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.studio-shimmer-clone",
+      "tag": "span",
+      "name": "studio-shimmer-sweep",
+      "animationName": "studio-shimmer-sweep",
+      "playState": "running",
+      "duration": 1300,
+      "easing": "linear",
+      "delay": -299,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "backgroundPositionX": "0px",
+          "backgroundPositionY": "0px",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "backgroundPositionX": "471.221px",
+          "backgroundPositionY": "0px",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.left-1/2",
+      "tag": "div",
+      "name": "spin-normal",
+      "animationName": "spin-normal",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(-50%, -50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(-50%, -50%) rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin",
+      "animationName": "counter-spin",
+      "playState": "running",
+      "duration": 280000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.left-1/2",
+      "tag": "div",
+      "name": "spin-reverse",
+      "animationName": "spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(-50%, -50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(-50%, -50%) rotate(-360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.absolute.rounded-full",
+      "tag": "div",
+      "name": "counter-spin-reverse",
+      "animationName": "counter-spin-reverse",
+      "playState": "running",
+      "duration": 290000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "h1.hero-intro.text-center",
+      "tag": "h1",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "finished",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "p.hero-intro.text-foreground-secondary",
+      "tag": "p",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "finished",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 120,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "p.text-foreground-secondary.text-center",
+      "tag": "p",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "finished",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 240,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.hero-intro.flex",
+      "tag": "div",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "finished",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 360,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.hero-intro.relative",
+      "tag": "div",
+      "name": "hero-intro",
+      "animationName": "hero-intro",
+      "playState": "finished",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 360,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "translate": "0px 24px",
+          "filter": "blur(8px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "translate": "0px",
+          "filter": "none",
+          "computedOffset": 1
+        }
+      ]
+    }
+  ],
+  "style_diffs": [],
+  "keyframes": [
+    {
+      "step": 0,
+      "progress_pct": 0,
+      "file": "media/motion-frame-0.jpg",
+      "scrollY": 0
+    },
+    {
+      "step": 1,
+      "progress_pct": 25,
+      "file": "media/motion-frame-1.jpg",
+      "scrollY": 700
+    },
+    {
+      "step": 2,
+      "progress_pct": 50,
+      "file": "media/motion-frame-2.jpg",
+      "scrollY": 1400
+    },
+    {
+      "step": 3,
+      "progress_pct": 75,
+      "file": "media/motion-frame-3.jpg",
+      "scrollY": 2100
+    },
+    {
+      "step": 4,
+      "progress_pct": 100,
+      "file": "media/motion-frame-4.jpg",
+      "scrollY": 2800
+    }
+  ]
+}

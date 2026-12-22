@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "source_url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "headline_formula": {
+    "pattern": "[Same Context, Same Task] -> [Two Sharp Divergent Verdicts]",
+    "example": "同一个产品，同一个任务，两种截然不同的结论。",
+    "why_it_works": "Frames the exact tension between green automated tests and broken human UX without attacking unit testing."
+  },
+  "value_claim": {
+    "primary_promise": "自动化测试验证的是你提前想到的代码逻辑；UI UX Walkthrough 系统性捕获真实用户的体验断点。",
+    "mechanism": "Pairs respectful boundary-setting ('两者互补') with concrete measurable failure evidence (8px overlap, raw JSON dump, missing copy action)."
+  },
+  "contrast_and_proof": [
+    {
+      "technique": "Non-Strawman Side-by-Side Comparison Matrix",
+      "example": "传统自动化测试 (4 项断言全部通过 0.6s) vs UI UX Walkthrough 洁净室走查 (捕获 1 处体验落差 · 2 项规范违背 · 根因代码路径)",
+      "why_it_works": "Gives traditional Playwright tests fair credit (0.6s pass) before contrasting the exact blind spot users hit."
+    },
+    {
+      "technique": "Plain-Language Closing Punchline",
+      "example": "代码一点报错都没有，但真实用户为了复制一行命令却要在滚动框里折腾半天。",
+      "why_it_works": "Translates technical root cause into a single relatable human frustration."
+    },
+    {
+      "technique": "Copy-to-Agent First Quickstart",
+      "example": "Tab 1: 发给你的 AI 助手 (351-char copyable instruction with '已复制 ✓' feedback)",
+      "why_it_works": "Prioritizes the lowest-friction onboarding path for AI-assisted developers while explicitly listing Python 3.10+ and PyYAML 6 prerequisites."
+    }
+  ],
+  "microcopy_highlights": [
+    { "location": "Section 01 kicker", "copy": "01 / 为什么测试全绿依然不好用", "role": "Diagnostic question hook" },
+    { "location": "Comparison matrix badge", "copy": "✓ 全部测试通过 vs ✗ 发现真实体验断点", "role": "Instant semantic polarity" },
+    { "location": "Quickstart primary tab", "copy": "发给你的 AI 助手", "role": "Agent-first adoption entry" },
+    { "location": "Copy confirmation", "copy": "已复制 ✓", "role": "Immediate tactile feedback" }
+  ],
+  "tone_markers": [
+    "Bilingual EN/中文 editorial clarity",
+    "Respectful complementarity over strawman bashing",
+    "Concrete engineering artifacts (file paths, timing, Python version)"
+  ],
+  "do_not_copy": [
+    "Do not leave untranslated English diagnostic strings inside a Chinese-locale embedded showcase",
+    "Do not repeat the exact 01–05 section header template across every band without structural rhythm contrast"
+  ]
+}

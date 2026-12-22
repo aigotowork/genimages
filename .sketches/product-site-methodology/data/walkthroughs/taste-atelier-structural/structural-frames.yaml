@@ -1,0 +1,344 @@
+version: 1
+schema: ui-journey-trace/v4
+run_id: taste-atelier-structural-20261222
+app_url: "http://192.168.10.10:8819/"
+ontology_ref: null
+audit_tier: "Tier 3 (Clean-Room Goal, IA & Structural Flow Walkthrough)"
+viewports: ["1440x900", "390x844"]
+
+frames:
+  # ================= JOB 1: Review -> Calibrate -> Verify (genimages Studio) =================
+  - frame_id: F-01
+    frame_type: keyframe
+    scene_id: verdicts_workspace
+    from_frame_id: null
+    via_ux_id: null
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/01_landing_1440.png"
+    viewport: "1440x900"
+    visual_focus: "Top bar exposes 4 backend-table-mirrored tabs (走查裁决 3 / 多模态参考切片 2 / 动效与转化流 2 / 评判大脑与账本 49) plus internal badge ServerDataSource; left rail lists 3 products above ~600px empty void; right pane shows genimages Studio 78.56/100 and 8-dim scale where all 8 bars look visually identical because score fill is missing and only the 85-line tick renders."
+    runtime_state:
+      active_tab: "走查裁决"
+      selected_verdict: "genimages Studio"
+      expanded_dim: null
+      calibration_form: "collapsed"
+      url_route: "/"
+    situated_cognition:
+      mindset: "Product owner opening a freshly completed audit for genimages Studio to diagnose the weakest dimension, inspect its upgrade pattern, and calibrate any score disagreement."
+      expectation: "Immediately spot the weakest dimension visually on the 8-dim bar chart and see top actionable blockers above the fold."
+      essence_need: "Identify the biggest score drag and jump straight to concrete visual fixes."
+      friction_delta: hesitation
+      next_intent: "Scan the right-hand numeric column to locate the lowest score (D3 = 72) and click D3 to read its physical evidence."
+    mental_model_gap: "Expected the 8-dim visual bars to encode score magnitude and surface top mediocrity findings at the top of the report; instead, all 8 bars render identically (only the 85 target tick is visible) forcing manual number scanning, and actionable mediocrity findings are buried below an 8-screenshot gallery and 8 passing contract rules."
+    root_cause_layer: L2_ia_flow
+    friction_target:
+      scope: scene
+      related_components: [top_nav_tabs, verdict_score_bars, verdict_section_order]
+    ontology_diff:
+      violated_invariants: ["S1_task_first_ia", "S3_cognitive_offloading"]
+      unregistered_elements: ["ServerDataSource internal badge"]
+      missing_affordances: ["verdicts_workspace.header.jump_to_mediocrity", "verdicts_workspace.header.compare_runs"]
+    assertions:
+      s1_ia.1__task_first_navigation: false
+      s3_offload.1__actionable_findings_above_fold: false
+      data_viz.1__score_bars_encode_value: false
+
+  - frame_id: F-02
+    frame_type: delta
+    base_frame_id: F-01
+    scene_id: verdicts_workspace.d3_evidence
+    from_frame_id: F-01
+    via_ux_id: verdicts_workspace.dim_row_d3.toggle
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/11_job1_d3_expanded.png"
+    focus_scope: "verdicts_workspace.d3_evidence"
+    visual_delta:
+      changed:
+        expanded_dim: "D3"
+      added:
+        d3_evidence_drawer: "Inline block showing physical DOM telemetry (92 visible buttons, 60 bordered cards, 5 layers per tile) and benchmark gap vs Mobbin/Cosmos."
+    cognition_delta:
+      expectation: "Click the referenced screenshot (desktop-view2.jpg) or the linked upgrade pattern right from D3's evidence drawer."
+      essence_need: "Bridge from D3 diagnosis directly to the visual evidence and recommended upgrade pattern."
+      friction_delta: hesitation
+      next_intent: "Scroll down past the 8-image gallery and 8 contract checks to locate UP-MEDIA-FIRST-GALLERY-TILE."
+    mental_model_gap: "D3 evidence cites desktop-view2.jpg and Mobbin/Cosmos as plain text, with no link to the screenshot lightbox and no inline preview of the linked UP-* pattern; user must scroll 2+ screens down to find which UP pattern addresses D3."
+    root_cause_layer: L2_ia_flow
+    friction_target:
+      scope: component
+      component_id: dim_evidence_drawer
+    ontology_diff:
+      violated_invariants: ["S2_co_located_evidence", "S4_entity_cohesion"]
+      missing_affordances: ["dim_evidence_drawer.open_cited_screenshot", "dim_evidence_drawer.linked_up_pattern_chip"]
+    assertions:
+      s2_colocate.1__evidence_links_to_screenshot: false
+      s4_cohesion.1__dim_links_to_upgrade_pattern: false
+
+  - frame_id: F-03
+    frame_type: delta
+    base_frame_id: F-01
+    scene_id: verdicts_workspace.mediocrity_list
+    from_frame_id: F-02
+    via_ux_id: verdicts_workspace.scroll_to_mediocrity
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/03_job1_up_pattern_visible.png"
+    focus_scope: "verdicts_workspace.mediocrity_list"
+    visual_delta:
+      added:
+        mediocrity_section: "5 mediocrity findings rendered at bottom of verdict; orange D3/D4/D5/D2 badges collide and overlap the bold finding titles on all 5 rows; UP-MEDIA-FIRST-GALLERY-TILE rendered as non-interactive blue mono span."
+    cognition_delta:
+      expectation: "Click UP-MEDIA-FIRST-GALLERY-TILE to inspect what 'better' looks like (visual example, layout anatomy, benchmark slice)."
+      essence_need: "Inspect the linked upgrade pattern without losing current audit context."
+      friction_delta: frustrated
+      next_intent: "Click UP-MEDIA-FIRST-GALLERY-TILE -> zero response (url_changed=false, dom_changed=false) -> memorize ID and manually navigate to Tab 4."
+    mental_model_gap: "UP-MEDIA-FIRST-GALLERY-TILE is styled in link-blue monospace inside a callout box, strongly signaling clickability, yet it is a dead <span> (cursor:auto, no href/onclick). Clicking it does nothing."
+    root_cause_layer: L1_goal_model
+    friction_target:
+      scope: control
+      component_id: mediocrity_finding_card
+      ux_id: verdicts_workspace.mediocrity_card.up_pattern_id
+    ontology_diff:
+      violated_invariants: ["S4_entity_cohesion", "S2_co_located_evidence"]
+      missing_affordances: ["verdicts_workspace.mediocrity_card.open_up_pattern_drawer"]
+    assertions:
+      s4_cohesion.2__up_pattern_id_clickable: false
+      l4_style.1__mediocrity_badge_no_text_overlap: false
+
+  - frame_id: F-04
+    frame_type: keyframe
+    scene_id: brain_ledger.upgrade_patterns
+    from_frame_id: F-03
+    via_ux_id: top_nav.tab_brain_ledger
+    transition_reversible: false
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/13_job1_brain_up_search.png"
+    viewport: "1440x900"
+    visual_focus: "After switching to Tab 4 (评判大脑与账本 49) -> clicking 升维模式 (21) -> typing UP-MEDIA-FIRST-GALLERY-TILE into search, a single card renders showing only the exact same 2-sentence text already shown in Tab 1, with zero visual examples and ~650px empty page below."
+    runtime_state:
+      active_tab: "评判大脑与账本"
+      active_subtab: "升维模式"
+      search_query: "UP-MEDIA-FIRST-GALLERY-TILE"
+      url_route: "/"
+    situated_cognition:
+      mindset: "Just performed a 4-step manual detour relying on short-term memory to see what 'better' actually looks like for UP-MEDIA-FIRST-GALLERY-TILE."
+      expectation: "See visual before/after specimens, linked benchmark slices, or concrete code/layout examples for UP-MEDIA-FIRST-GALLERY-TILE, plus a one-click return to genimages Studio."
+      essence_need: "See a visual concrete example of 'better' and return smoothly to the audit."
+      friction_delta: frustrated
+      next_intent: "Realize Tab 4 adds zero new visual information over Tab 1; hit browser Back (exits app to about:blank because URL never updated) or manually click Tab 1."
+    mental_model_gap: "Upgrade Pattern in the domain model is modeled as a text-only dictionary entry (mediocre_default + upgraded_expression + rationale) decoupled from Reference Slices; it cannot show what 'better' looks like visually, and tab transitions have no URL state or back-navigation."
+    root_cause_layer: L1_goal_model
+    friction_target:
+      scope: scene
+      related_components: [upgrade_pattern_card, top_nav_tabs]
+    ontology_diff:
+      violated_invariants: ["S4_entity_cohesion", "H3_user_control_reversibility"]
+      missing_affordances: ["upgrade_pattern_card.linked_reference_slices", "global.url_routing_back_stack"]
+    assertions:
+      s4_cohesion.3__up_pattern_has_visual_specimen: false
+      h3_control.1__browser_back_preserves_in_app_history: false
+
+  - frame_id: F-05
+    frame_type: delta
+    base_frame_id: F-02
+    scene_id: verdicts_workspace.calibration_form
+    from_frame_id: F-04
+    via_ux_id: verdicts_workspace.dim_row_d3.calibrate
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/12_job1_calibration_modal.png"
+    focus_scope: "verdicts_workspace.calibration_form"
+    visual_delta:
+      changed:
+        calibration_form: "expanded_inline_top"
+      added:
+        calibration_panel: "Inline blue-bordered panel pre-filled with D3 (72分) and Overestimate direction, textarea for rationale, and 写入校准账本 CTA. Esc closes panel."
+    cognition_delta:
+      expectation: "Record my target score (e.g. 65 instead of 72), see prior calibrations on this product, and know how to re-run verification."
+      essence_need: "Complete the Review -> Calibrate -> Verify loop with closed feedback."
+      friction_delta: mismatch
+      next_intent: "Look for a numeric target-score field and a Verify/Re-audit action (neither exists); note that submitted calibrations disappear into Tab 4 -> 人类校准 rather than showing inline."
+    mental_model_gap: "Calibration is modeled as a one-way prose note dumped into a separate ledger in Tab 4, rather than a structured score override + verification loop attached to the verdict."
+    root_cause_layer: L1_goal_model
+    friction_target:
+      scope: component
+      component_id: calibration_form
+    ontology_diff:
+      violated_invariants: ["S2_co_located_evidence"]
+      missing_affordances: ["calibration_form.target_score_input", "verdicts_workspace.inline_calibration_history", "verdicts_workspace.trigger_or_compare_reverify"]
+    assertions:
+      s2_colocate.2__calibration_prefills_clicked_dim: true
+      l3_modal.1__esc_closes_calibration_panel: true
+      l1_loop.1__calibration_supports_numeric_target_and_verify: false
+
+  # ================= JOB 2: Holistic Benchmark Study (resend.com) + Agent Handoff =================
+  - frame_id: F-06
+    frame_type: keyframe
+    scene_id: reference_slices
+    from_frame_id: F-05
+    via_ux_id: top_nav.tab_reference_slices
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/tab_01_多模态参考切片_2.png"
+    viewport: "1440x900"
+    visual_focus: "Left rail lists 2 slices (resend-sdk-stage, walkthrough-compare); right pane displays L1 Intent & Boundary (Why It Works, Tradeoffs, DO NOT COPY) and L2 Visual Anchor (Desktop/Mobile toggle)."
+    runtime_state:
+      active_tab: "多模态参考切片"
+      selected_slice: "resend-sdk-stage"
+      viewport_toggle: "Desktop"
+      url_route: "/"
+    situated_cognition:
+      mindset: "Designer studying resend.com holistically (block structure + motion choreography + conversion flow) to assemble a handoff package for an implementation Agent."
+      expectation: "Find a unified resend.com reference profile containing its slices, motion study, and page flow, plus a one-click Copy Agent Handoff / Export Spec action."
+      essence_need: "Understand resend.com end-to-end and export a machine-readable brief for an implementation Agent."
+      friction_delta: mismatch
+      next_intent: "Scroll to the bottom of resend-sdk-stage to look for Copy HTML / Copy Tokens / Copy Agent Brief buttons."
+    mental_model_gap: "User thinks in terms of a Benchmark Site ('resend.com'); the app fragments resend.com by backend storage folder into separate top-level tabs ('多模态参考切片' vs '动效与转化流') with zero cross-links between them."
+    root_cause_layer: L1_goal_model
+    friction_target:
+      scope: scene
+      related_components: [top_nav_tabs, slice_detail_header]
+    ontology_diff:
+      violated_invariants: ["S1_task_first_ia", "S4_entity_cohesion"]
+      missing_affordances: ["reference_slices.site_entity_hub", "reference_slices.cross_link_to_motion_flow"]
+    assertions:
+      s1_ia.2__site_benchmark_unified_within_1_hop: false
+      s4_cohesion.4__slice_links_to_same_site_motion_and_flow: false
+
+  - frame_id: F-07
+    frame_type: delta
+    base_frame_id: F-06
+    scene_id: reference_slices.tokens_and_transfer
+    from_frame_id: F-06
+    via_ux_id: reference_slices.scroll_bottom
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/14_job2_resend_slice_bottom.png"
+    focus_scope: "reference_slices.tokens_and_transfer"
+    visual_delta:
+      added:
+        l3_html_skeleton: "Dark code block of dehydrated HTML with zero Copy button."
+        l4_tokens: "Swatches, typography scale, border radii, gaps with zero Copy JSON/CSS button."
+        l5_transfer_guide: "References skeleton.html and tokens.json by filename, neither clickable nor downloadable."
+    cognition_delta:
+      expectation: "Click 'Copy Skeleton', 'Copy Tokens JSON', or 'Copy Agent Handoff Prompt' to hand off to an implementation Agent."
+      essence_need: "Extract structured reference artifacts for Agent consumption without manual text selection."
+      friction_delta: frustrated
+      next_intent: "Find zero copy/export buttons anywhere in <main> (only Desktop/Mobile exist); manually switch to Tab 3 (动效与转化流) to piece together the rest of resend.com."
+    mental_model_gap: "L5 explicitly instructs the user/Agent to use skeleton.html and tokens.json, yet the UI is a read-only museum display with zero copy, download, or Agent-brief export affordances."
+    root_cause_layer: L2_ia_flow
+    friction_target:
+      scope: component
+      component_id: slice_l3_l5_panels
+    ontology_diff:
+      violated_invariants: ["S2_co_located_evidence"]
+      missing_affordances: ["slice_detail.copy_html_skeleton", "slice_detail.copy_tokens_json", "slice_detail.copy_agent_handoff_bundle"]
+    assertions:
+      s2_colocate.3__agent_handoff_export_affordance_present: false
+
+  - frame_id: F-08
+    frame_type: keyframe
+    scene_id: motion_and_flow
+    from_frame_id: F-07
+    via_ux_id: top_nav.tab_motion_and_flow
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/tab_02_动效与转化流_2.png"
+    viewport: "1440x900"
+    visual_focus: "Top half shows resend-scroll motion keyframes TWICE in a row (a dark 5-frame contact sheet strip immediately followed by 5 identical white frame cards), consuming ~550px before the 13-section Single-Page Conversion Flow starts at the bottom edge."
+    runtime_state:
+      active_tab: "动效与转化流"
+      interactive_controls_in_main: 0
+      url_route: "/"
+    situated_cognition:
+      mindset: "Continuing the resend.com study to inspect motion choreography and the 13-section conversion narrative, then combine with Tab 2 slices for Agent handoff."
+      expectation: "See a non-redundant motion timeline, click any of the 13 blue dots on the narrative rail to jump to that section, click section #3 ('Integrate') to open its matching resend-sdk-stage slice, and export the combined site brief."
+      essence_need: "Connect page-level conversion narrative with block-level slices and export the complete study."
+      friction_delta: mismatch
+      next_intent: "Try clicking the 13 blue dots or section #3 ('Integrate') -> zero interactive buttons in <main>; cannot link section #3 back to resend-sdk-stage or export anything."
+    mental_model_gap: "Tab 3 renders two completely unrelated-feeling static dumps (duplicate 5-frame motion strip + non-interactive 13-section table) with zero interactive controls, zero link from Section #3 ('Integrate') to Tab 2's 'Integrate this morning' slice, and zero export."
+    root_cause_layer: L1_goal_model
+    friction_target:
+      scope: scene
+      related_components: [motion_contact_sheet_duplicate, flow_dot_timeline, flow_section_list]
+    ontology_diff:
+      violated_invariants: ["S1_task_first_ia", "S3_cognitive_offloading", "S4_entity_cohesion"]
+      missing_affordances: ["flow_section.open_linked_slice", "flow_dot_timeline.jump_to_section", "site_study.export_full_agent_pack"]
+    assertions:
+      s3_offload.2__no_duplicate_motion_keyframe_strip: false
+      s4_cohesion.5__flow_section_links_to_block_slice: false
+      l3_interaction.1__timeline_dots_clickable: false
+
+  # ================= JOB 3: Mobile Quick Triage (390x844) =================
+  - frame_id: F-09
+    frame_type: keyframe
+    scene_id: verdicts_workspace_mobile
+    from_frame_id: null
+    via_ux_id: null
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/07_job3_mobile_landing.png"
+    viewport: "390x844"
+    visual_focus: "Wrapped 4-row header (204px) + full desktop sidebar stacked above content (257px) consume 461px (54.6%) of the 844px viewport before main content even starts. Lowest score (Taste Atelier 74.55) is visible in the stacked list, but genimages Studio detail only begins at y=461px."
+    runtime_state:
+      active_tab: "走查裁决"
+      selected_verdict: "genimages Studio"
+      header_height_px: 204
+      aside_height_px: 257
+      main_start_y_px: 461
+    situated_cognition:
+      mindset: "Product owner on a phone wanting to quickly check which product scored lowest and read its top 2 mediocrity findings without fighting chrome."
+      expectation: "Compact mobile header (<64px), quick product switcher showing lowest score first, and immediate summary of top mediocrity blockers in the first viewport."
+      essence_need: "30-second mobile triage: identify worst product + read its top 2 problems."
+      friction_delta: mismatch
+      next_intent: "Tap 'Taste Atelier (Explorer UI) 74.55' in the stacked list."
+    mental_model_gap: "Mobile layout is a mechanical vertical stack of desktop chrome (header + full sidebar + full detail) rather than an adaptive triage view; 54.6% of the first screen is navigation/chrome."
+    root_cause_layer: L2_ia_flow
+    friction_target:
+      scope: scene
+      related_components: [mobile_header, mobile_stacked_sidebar]
+    ontology_diff:
+      violated_invariants: ["S5_adaptive_intent", "S3_cognitive_offloading"]
+      unregistered_elements: ["ServerDataSource pill on mobile header"]
+      missing_affordances: ["mobile_verdicts.compact_target_switcher", "mobile_verdicts.sort_by_lowest_score"]
+    assertions:
+      s5_mobile.1__core_content_starts_above_y450: false
+      s5_mobile.2__no_horizontal_overflow: true
+
+  - frame_id: F-10
+    frame_type: delta
+    base_frame_id: F-09
+    scene_id: verdicts_workspace_mobile.lowest_selected
+    from_frame_id: F-09
+    via_ux_id: verdicts_workspace_mobile.target_list.select_lowest
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/16_job3_mobile_lowest_selected.png"
+    focus_scope: "verdicts_workspace_mobile.detail_entry"
+    visual_delta:
+      changed:
+        selected_verdict: "Taste Atelier (Explorer UI) 74.55"
+        scroll_y: 0
+    cognition_delta:
+      expectation: "Tapping the lowest-scoring product either navigates into a focused detail screen or collapses the list and auto-scrolls to its top findings."
+      essence_need: "Read the top 2 mediocrity findings for Taste Atelier (74.55) immediately."
+      friction_delta: frustrated
+      next_intent: "Scroll down past the 8-dim scale, 5 stacked full-width screenshots (~1600px), and 8 contract checks (~1100px) to reach mediocrity findings."
+    mental_model_gap: "Selecting a target on mobile keeps the 461px chrome+list pinned in place without scrolling, and then forces scrolling 4.42 full screens (y=3730px) past raw screenshots and passing rules before showing the very first mediocrity finding."
+    root_cause_layer: L2_ia_flow
+    friction_target:
+      scope: scene
+      related_components: [mobile_stacked_sidebar, mobile_evidence_gallery, mobile_mediocrity_section]
+    ontology_diff:
+      violated_invariants: ["S5_adaptive_intent", "S3_cognitive_offloading"]
+      missing_affordances: ["mobile_verdicts.auto_focus_detail_on_select", "mobile_verdicts.top_findings_summary_first"]
+    assertions:
+      s5_mobile.3__select_item_focuses_detail: false
+      s5_mobile.4__top_mediocrity_within_2_screens: false
+
+  - frame_id: F-11
+    frame_type: delta
+    base_frame_id: F-10
+    scene_id: verdicts_workspace_mobile.mediocrity_findings
+    from_frame_id: F-10
+    via_ux_id: verdicts_workspace_mobile.scroll_to_y3730
+    image_path: ".sketches/product-site-methodology/data/walkthroughs/taste-atelier-structural/screens/17_job3_mobile_mediocrity_findings.png"
+    focus_scope: "verdicts_workspace_mobile.mediocrity_findings"
+    visual_delta:
+      added:
+        mediocrity_cards: "Finally reached at y=3730px (4.42 screens down out of 5417px total height). On mobile, badges wrap above titles cleanly (unlike desktop overlap), and each card explains the defect + linked UP pattern (still unclickable)."
+    cognition_delta:
+      expectation: "This exact concise list of top blockers should have been the first thing shown under 74.55 on mobile."
+      essence_need: "Triage top 2 defects quickly."
+      friction_delta: smooth
+      next_intent: "Done with triage — frustrated that the highest-signal 20% of the page was placed at 69% scroll depth."
+    mental_model_gap: "Information hierarchy is inverted for triage: low-signal passing checks and bulky raw screenshots precede high-signal failure diagnoses."
+    root_cause_layer: L2_ia_flow
+    friction_target:
+      scope: component
+      component_id: verdict_section_order
+    assertions:
+      s3_offload.3__failures_prioritized_over_passing_checks: false

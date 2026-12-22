@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "onlook-com",
+  "name": "Onlook",
+  "domain": "onlook.com",
+  "url": "https://www.onlook.com/",
+  "product_type": "product-launch-site",
+  "summary": "Local-first visual code editor launch site featuring 300-weight Inter display typography on deep obsidian dark, an interactive editor showcase peeking above the fold, and a 93-tile staggered intro choreography.",
+  "why_benchmark": "Demonstrates how a developer-designer hybrid tool can communicate 'real code, zero mockups' immediately via an above-the-fold live editor frame and orchestrated tileIn/hero-intro entrance choreography rather than static marketing illustrations.",
+  "do_not_copy": [
+    "Do not copy Onlook brand names, GitHub star counters (28.4k), or OS-specific download waitlist flows verbatim",
+    "Do not let third-party shader/embed scripts (e.g. UnicornStudio) fail visibly inside the primary CTA container without a graceful dark fallback"
+  ],
+  "tags": [
+    "developer-tools",
+    "visual-editor",
+    "dark-obsidian",
+    "stagger-choreography",
+    "open-source",
+    "product-launch-site"
+  ],
+  "facets": {
+    "layout": "facets/layout.json",
+    "visual": "facets/visual.json",
+    "motion": "facets/motion/spec.json",
+    "flows": "facets/flows.json",
+    "copy": "facets/copy.json",
+    "polish": "facets/polish.json"
+  }
+}

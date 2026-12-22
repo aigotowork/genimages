@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source_url": "https://www.onlook.com/",
+  "headline_formula": {
+    "pattern": "The [Tool Category] for [Named Identity]",
+    "example": "The Developer Tool for Visual Engineers",
+    "why_it_works": "Creates and claims a crisp hybrid persona ('Visual Engineers') instead of hedging between 'designers' and 'developers'."
+  },
+  "value_claim": {
+    "primary_promise": "Your product, your taste, real code. No mockups to rebuild, no creative limits.",
+    "mechanism": "Pairs positive craft ownership ('your taste, real code') with explicit elimination of the handoff tax ('no mockups to rebuild').",
+    "closing_echo": "Bring your team to Onlook today"
+  },
+  "contrast_and_proof": [
+    {
+      "technique": "AI Agent Ecosystem Compatibility Line",
+      "example": "Works with Claude and Codex – Others coming soon",
+      "why_it_works": "Immediately clarifies that the visual editor augments rather than replaces existing AI coding agents."
+    },
+    {
+      "technique": "Live Community Scale Anchor",
+      "example": "Supported by you & 28,435 other builders",
+      "why_it_works": "Uses an exact, non-rounded builder count paired with a direct GitHub contribution CTA instead of vague 'trusted by thousands' claims."
+    },
+    {
+      "technique": "OS-Aware Friction Reduction",
+      "example": "Also for Apple Silicon · Intel · Windows",
+      "why_it_works": "Reassures cross-platform visitors right beneath the primary button without cluttering the hero with 4 separate download buttons."
+    }
+  ],
+  "microcopy_highlights": [
+    { "location": "Hero announcement pill", "copy": "New Now available for Windows", "role": "Signals active shipping momentum" },
+    { "location": "Hero compatibility strip", "copy": "Works with Claude and Codex – Others coming soon", "role": "AI workflow interoperability proof" },
+    { "location": "Feature bento heading", "copy": "Your product, your taste, real code.", "role": "Anti-handoff thesis" },
+    { "location": "Footer manifesto link", "copy": "What is a Visual Engineer?", "role": "Category education anchor" }
+  ],
+  "tone_markers": [
+    "Calm, studio-grade declarations without exclamation marks",
+    "Explicitly local-first and open-source vocabulary",
+    "Short 2-line cadence with tight negative tracking on light-weight Inter"
+  ],
+  "do_not_copy": [
+    "Do not reuse 'The Developer Tool for Visual Engineers' or 'No mockups to rebuild' verbatim",
+    "Do not invent fake builder counts if you cannot back them with a live public repo or verified telemetry"
+  ]
+}

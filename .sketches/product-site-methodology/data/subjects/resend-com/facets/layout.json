@@ -1,0 +1,875 @@
+{
+  "schema_version": 1,
+  "id": "resend-com",
+  "source_url": "https://resend.com/",
+  "surface_archetype": "product-launch-site",
+  "title": "Resend · Email for developers · 1:1 Dissection Blueprint",
+  "layout_summary": "9-band 1:1 coordinate-bound layout (1440x7200px): StickyBar(Sticky Top Navigation Ba) -> SplitStage(Email for developers) -> StackSection(Band 3 (StackSection)) -> StackSection(Integrate this morning) -> StackSection(First-class developer ex) -> BentoGrid(Full email control throu) -> +3 bands",
+  "canvas": {
+    "width": 1440,
+    "height": 7200,
+    "full_image": "media/full-desktop.jpg",
+    "hero_image": "media/hero-desktop.jpg"
+  },
+  "navigation_graph": [
+    {
+      "from": "top-nav-features",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Features"
+    },
+    {
+      "from": "top-nav-company",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Company"
+    },
+    {
+      "from": "top-nav-enterprise",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Enterprise"
+    },
+    {
+      "from": "top-nav-help",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Help"
+    },
+    {
+      "from": "top-nav-docs",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Docs"
+    },
+    {
+      "from": "top-nav-ai",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "AI"
+    },
+    {
+      "from": "hero-stage-get-started",
+      "to": "/signup",
+      "intent": "navigate",
+      "label": "Get started"
+    },
+    {
+      "from": "hero-stage-copy-agent-prompt",
+      "to": "#hero-stage-copy-agent-prompt",
+      "intent": "copy",
+      "label": "Copy agent prompt"
+    },
+    {
+      "from": "band-3-stacksection-explore-ente",
+      "to": "/enterprise",
+      "intent": "navigate",
+      "label": "Explore Enterprise"
+    },
+    {
+      "from": "band-4-integrate-this-morning-ta",
+      "to": "#band-4-integrate-this-morning-co",
+      "intent": "switch_tab",
+      "label": "Switch view in Integrate this morning"
+    },
+    {
+      "from": "band-4-integrate-this-morning-co-2",
+      "to": "#band-4-integrate-this-morning-co-2",
+      "intent": "copy",
+      "label": "Copy to clipboard"
+    },
+    {
+      "from": "band-4-integrate-this-morning-vi",
+      "to": "https://github.com/resend/resend-node-example",
+      "intent": "navigate",
+      "label": "View on GitHub"
+    },
+    {
+      "from": "band-4-integrate-this-morning-do",
+      "to": "https://github.com/resend/resend-node-example/archive/refs/heads/main.zip",
+      "intent": "navigate",
+      "label": "Download ZIP"
+    },
+    {
+      "from": "band-5-first-class-developer-exp-3",
+      "to": "#band-5-first-class-developer-exp",
+      "intent": "scroll_to",
+      "label": "Delivered delivered@resend.dev"
+    },
+    {
+      "from": "band-5-first-class-developer-exp-4",
+      "to": "#band-5-first-class-developer-exp",
+      "intent": "scroll_to",
+      "label": "Send"
+    },
+    {
+      "from": "band-5-first-class-developer-exp-5",
+      "to": "https://resend.com/docs/dashboard/emails/send-test-emails",
+      "intent": "navigate",
+      "label": "Learn more"
+    },
+    {
+      "from": "band-5-first-class-developer-exp-6",
+      "to": "https://resend.com/docs/webhooks/introduction",
+      "intent": "navigate",
+      "label": "Learn more"
+    },
+    {
+      "from": "band-6-full-email-control-throug-3",
+      "to": "/mcp",
+      "intent": "navigate",
+      "label": "Connect your agent"
+    },
+    {
+      "from": "band-6-full-email-control-throug-4",
+      "to": "#band-6-full-email-control-throug-4",
+      "intent": "copy",
+      "label": "Copy MCP server URL"
+    },
+    {
+      "from": "band-6-full-email-control-throug-5",
+      "to": "/claude-code",
+      "intent": "navigate",
+      "label": "Claude Code"
+    },
+    {
+      "from": "band-6-full-email-control-throug-6",
+      "to": "/cursor",
+      "intent": "navigate",
+      "label": "Cursor"
+    },
+    {
+      "from": "band-6-full-email-control-throug-7",
+      "to": "/codex",
+      "intent": "navigate",
+      "label": "Codex"
+    },
+    {
+      "from": "band-8-go-beyond-editing-learn-m",
+      "to": "/features/audiences",
+      "intent": "navigate",
+      "label": "Learn more"
+    },
+    {
+      "from": "band-8-go-beyond-editing-learn-m-2",
+      "to": "/features/broadcasts",
+      "intent": "navigate",
+      "label": "Learn more"
+    }
+  ],
+  "root": {
+    "id": "page-root",
+    "role": "page",
+    "label": "Resend · Email for developers",
+    "children": [
+      {
+        "id": "top-nav",
+        "type": "StickyBar",
+        "role": "global-navigation",
+        "label": "Sticky Top Navigation Bar",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 58
+        },
+        "props": {
+          "sticky": true
+        },
+        "children": [
+          {
+            "id": "top-nav-features",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Features",
+            "bbox": {
+              "x": 420,
+              "y": 0,
+              "width": 100,
+              "height": 58
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Features"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-company",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Company",
+            "bbox": {
+              "x": 520,
+              "y": 0,
+              "width": 106,
+              "height": 58
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Company"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-enterprise",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Enterprise",
+            "bbox": {
+              "x": 626,
+              "y": 0,
+              "width": 111,
+              "height": 58
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Enterprise"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-help",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Help",
+            "bbox": {
+              "x": 737,
+              "y": 0,
+              "width": 73,
+              "height": 58
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Help"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-docs",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Docs",
+            "bbox": {
+              "x": 810,
+              "y": 0,
+              "width": 76,
+              "height": 58
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Docs"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-ai",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "AI",
+            "bbox": {
+              "x": 886,
+              "y": 0,
+              "width": 56,
+              "height": 58
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "AI"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hero-stage",
+        "type": "SplitStage",
+        "role": "hero-opening",
+        "label": "Email for developers",
+        "bbox": {
+          "x": 0,
+          "y": 58,
+          "width": 1440,
+          "height": 900
+        },
+        "children": [
+          {
+            "id": "hero-stage-email-for-developers",
+            "type": "ContentBlock",
+            "role": "hero-headline",
+            "label": "Email for developers",
+            "bbox": {
+              "x": 168,
+              "y": 295,
+              "width": 480,
+              "height": 204
+            }
+          },
+          {
+            "id": "hero-stage-get-started",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Get started",
+            "bbox": {
+              "x": 168,
+              "y": 593,
+              "width": 130,
+              "height": 48
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/signup",
+                "label": "Get started"
+              }
+            ]
+          },
+          {
+            "id": "hero-stage-copy-agent-prompt",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Copy agent prompt",
+            "bbox": {
+              "x": 314,
+              "y": 593,
+              "width": 206,
+              "height": 48
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#hero-stage-copy-agent-prompt",
+                "label": "Copy agent prompt"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-3-stacksection",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Band 3 (StackSection)",
+        "bbox": {
+          "x": 80,
+          "y": 1038,
+          "width": 1280,
+          "height": 567
+        },
+        "children": [
+          {
+            "id": "band-3-stacksection-explore-ente",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Explore Enterprise",
+            "bbox": {
+              "x": 621,
+              "y": 1461,
+              "width": 197,
+              "height": 48
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/enterprise",
+                "label": "Explore Enterprise"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-4-integrate-this-morning",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Integrate this morning",
+        "bbox": {
+          "x": 80,
+          "y": 1605,
+          "width": 1280,
+          "height": 1296
+        },
+        "children": [
+          {
+            "id": "band-4-integrate-this-morning-ta",
+            "type": "TabBar",
+            "role": "tab-switcher",
+            "label": "Tab Bar (13 tabs)",
+            "bbox": {
+              "x": 228,
+              "y": 2064,
+              "width": 982,
+              "height": 94
+            },
+            "props": {
+              "count": 13,
+              "orientation": "horizontal",
+              "linkedTo": "band-4-integrate-this-morning-co"
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "switch_tab",
+                "target": "#band-4-integrate-this-morning-co",
+                "label": "Switch view in Integrate this morning"
+              }
+            ]
+          },
+          {
+            "id": "band-4-integrate-this-morning-co",
+            "type": "CodeStage",
+            "role": "code-viewer",
+            "label": "Code Stage",
+            "bbox": {
+              "x": 209,
+              "y": 2272,
+              "width": 1022,
+              "height": 500
+            }
+          },
+          {
+            "id": "band-4-integrate-this-morning-in",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Integrate this morning",
+            "bbox": {
+              "x": 104,
+              "y": 1887,
+              "width": 1232,
+              "height": 67
+            }
+          },
+          {
+            "id": "band-4-integrate-this-morning-co-2",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Copy to clipboard",
+            "bbox": {
+              "x": 1183,
+              "y": 2223,
+              "width": 32,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#band-4-integrate-this-morning-co-2",
+                "label": "Copy to clipboard"
+              }
+            ]
+          },
+          {
+            "id": "band-4-integrate-this-morning-vi",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "View on GitHub",
+            "bbox": {
+              "x": 225,
+              "y": 2772,
+              "width": 112,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/resend/resend-node-example",
+                "label": "View on GitHub"
+              }
+            ]
+          },
+          {
+            "id": "band-4-integrate-this-morning-do",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Download ZIP",
+            "bbox": {
+              "x": 353,
+              "y": 2772,
+              "width": 103,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/resend/resend-node-example/archive/refs/heads/main.zip",
+                "label": "Download ZIP"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-5-first-class-developer-exp",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "First-class developer experience",
+        "bbox": {
+          "x": 80,
+          "y": 2901,
+          "width": 1280,
+          "height": 967
+        },
+        "children": [
+          {
+            "id": "band-5-first-class-developer-exp-2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "First-class developer experience",
+            "bbox": {
+              "x": 104,
+              "y": 2997,
+              "width": 1232,
+              "height": 134
+            }
+          },
+          {
+            "id": "band-5-first-class-developer-exp-3",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Delivered delivered@resend.dev",
+            "bbox": {
+              "x": 208,
+              "y": 3361,
+              "width": 247,
+              "height": 28
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#band-5-first-class-developer-exp",
+                "label": "Delivered delivered@resend.dev"
+              }
+            ]
+          },
+          {
+            "id": "band-5-first-class-developer-exp-4",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Send",
+            "bbox": {
+              "x": 518,
+              "y": 3359,
+              "width": 82,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#band-5-first-class-developer-exp",
+                "label": "Send"
+              }
+            ]
+          },
+          {
+            "id": "band-5-first-class-developer-exp-5",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Learn more",
+            "bbox": {
+              "x": 145,
+              "y": 3751,
+              "width": 302,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://resend.com/docs/dashboard/emails/send-test-emails",
+                "label": "Learn more"
+              }
+            ]
+          },
+          {
+            "id": "band-5-first-class-developer-exp-6",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Learn more",
+            "bbox": {
+              "x": 777,
+              "y": 3751,
+              "width": 322,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://resend.com/docs/webhooks/introduction",
+                "label": "Learn more"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-6-full-email-control-throug",
+        "type": "BentoGrid",
+        "role": "feature-bento",
+        "label": "Full email control through MCP",
+        "bbox": {
+          "x": 80,
+          "y": 3867,
+          "width": 1280,
+          "height": 1025
+        },
+        "children": [
+          {
+            "id": "band-6-full-email-control-throug-2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Full email control through MCP",
+            "bbox": {
+              "x": 384,
+              "y": 3963,
+              "width": 672,
+              "height": 134
+            }
+          },
+          {
+            "id": "band-6-full-email-control-throug-3",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Connect your agent",
+            "bbox": {
+              "x": 465,
+              "y": 4169,
+              "width": 212,
+              "height": 48
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/mcp",
+                "label": "Connect your agent"
+              }
+            ]
+          },
+          {
+            "id": "band-6-full-email-control-throug-4",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Copy MCP server URL",
+            "bbox": {
+              "x": 936,
+              "y": 4177,
+              "width": 32,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#band-6-full-email-control-throug-4",
+                "label": "Copy MCP server URL"
+              }
+            ]
+          },
+          {
+            "id": "band-6-full-email-control-throug-5",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Claude Code",
+            "bbox": {
+              "x": 592,
+              "y": 4765,
+              "width": 32,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/claude-code",
+                "label": "Claude Code"
+              }
+            ]
+          },
+          {
+            "id": "band-6-full-email-control-throug-6",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Cursor",
+            "bbox": {
+              "x": 648,
+              "y": 4765,
+              "width": 32,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/cursor",
+                "label": "Cursor"
+              }
+            ]
+          },
+          {
+            "id": "band-6-full-email-control-throug-7",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Codex",
+            "bbox": {
+              "x": 704,
+              "y": 4765,
+              "width": 32,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/codex",
+                "label": "Codex"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-7-write-using-a-delightful-",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Write using a delightful editor",
+        "bbox": {
+          "x": 80,
+          "y": 4893,
+          "width": 1280,
+          "height": 1358
+        },
+        "children": [
+          {
+            "id": "band-7-write-using-a-delightful--2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Write using a delightful editor",
+            "bbox": {
+              "x": 104,
+              "y": 5175,
+              "width": 1232,
+              "height": 67
+            }
+          }
+        ]
+      },
+      {
+        "id": "band-8-go-beyond-editing",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Go beyond editing",
+        "bbox": {
+          "x": 80,
+          "y": 6251,
+          "width": 1280,
+          "height": 899
+        },
+        "children": [
+          {
+            "id": "band-8-go-beyond-editing-img-vis",
+            "type": "MediaShowcase",
+            "role": "img-showcase",
+            "label": "IMG Visual Anchor",
+            "bbox": {
+              "x": 153,
+              "y": 6593,
+              "width": 534,
+              "height": 228
+            }
+          },
+          {
+            "id": "band-8-go-beyond-editing-go-beyo",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Go beyond editing",
+            "bbox": {
+              "x": 104,
+              "y": 6347,
+              "width": 1232,
+              "height": 67
+            }
+          },
+          {
+            "id": "band-8-go-beyond-editing-learn-m",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Learn more",
+            "bbox": {
+              "x": 145,
+              "y": 7034,
+              "width": 302,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/features/audiences",
+                "label": "Learn more"
+              }
+            ]
+          },
+          {
+            "id": "band-8-go-beyond-editing-learn-m-2",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Learn more",
+            "bbox": {
+              "x": 777,
+              "y": 7034,
+              "width": 322,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/features/broadcasts",
+                "label": "Learn more"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-9-develop-emails-using-reac",
+        "type": "ComparisonMatrix",
+        "role": "proof-comparison",
+        "label": "Develop emails using React",
+        "bbox": {
+          "x": 80,
+          "y": 7150,
+          "width": 1280,
+          "height": 50
+        }
+      }
+    ]
+  }
+}

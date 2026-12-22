@@ -1,0 +1,1025 @@
+{
+  "schema_version": 1,
+  "id": "walkthrough-site",
+  "source_url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "surface_archetype": "product-launch-site",
+  "title": "ui-ux-walkthrough — 让 AI 像真实用户一样使用产品，以状态帧留证，从根因验证每一次体验修复。 · 1:1 Dissection Blueprint",
+  "layout_summary": "9-band 1:1 coordinate-bound layout (1440x6515px): StickyBar(Sticky Top Navigation Ba) -> BentoGrid(让 AI 写完代码之后， 再像真实用户一样 把产) -> ComparisonMatrix(同一个产品，同一个任务，两种截然不同的结论。) -> StackSection(不是一句空泛的 AI 吐槽，而是一份可直接驱动修) -> StackSection(为什么不能直接让写代码的 AI，检查自己做得好不) -> StackSection(不用安装，现在就亲眼看看一次走查的完整成果。) -> +3 bands",
+  "canvas": {
+    "width": 1440,
+    "height": 6515,
+    "full_image": "media/full-desktop.jpg",
+    "hero_image": "media/hero-desktop.jpg"
+  },
+  "navigation_graph": [
+    {
+      "from": "top-nav-ui-ux-walkthrough-v4-2-0",
+      "to": "/zh/",
+      "intent": "navigate",
+      "label": "ui-ux-walkthrough v4.2.0"
+    },
+    {
+      "from": "top-nav-el-2",
+      "to": "#compare",
+      "intent": "scroll_to",
+      "label": "方案对比"
+    },
+    {
+      "from": "top-nav-el-3",
+      "to": "#evidence",
+      "intent": "scroll_to",
+      "label": "证据与修复"
+    },
+    {
+      "from": "top-nav-el-4",
+      "to": "#cleanroom",
+      "intent": "scroll_to",
+      "label": "洁净室机制"
+    },
+    {
+      "from": "top-nav-atlas",
+      "to": "#atlas",
+      "intent": "scroll_to",
+      "label": "在线体验 Atlas"
+    },
+    {
+      "from": "top-nav-el-6",
+      "to": "#quickstart",
+      "intent": "scroll_to",
+      "label": "快速接入"
+    },
+    {
+      "from": "hero-stage-ai-2",
+      "to": "#quickstart",
+      "intent": "scroll_to",
+      "label": "交给你的 AI 立刻走查 →"
+    },
+    {
+      "from": "hero-stage-el-4",
+      "to": "#compare",
+      "intent": "scroll_to",
+      "label": "看传统测试漏了什么"
+    },
+    {
+      "from": "compare-tab-bar-3-tabs",
+      "to": "#compare",
+      "intent": "switch_tab",
+      "label": "Switch view in 同一个产品，同一个任务，两种截然不同的结论。"
+    },
+    {
+      "from": "evidence-el-4",
+      "to": "#evidence-el-4",
+      "intent": "copy",
+      "label": "复制"
+    },
+    {
+      "from": "cleanroom-03",
+      "to": "#cleanroom",
+      "intent": "scroll_to",
+      "label": "03 从根因重构而非打补丁 结构修复 消灭一整类体验问题，而不是打局部补丁。"
+    },
+    {
+      "from": "cleanroom-04",
+      "to": "#cleanroom",
+      "intent": "scroll_to",
+      "label": "04 独立复验与跨轮对照 实证清零 没有修复后的复验轨迹，就不算真正修好。"
+    },
+    {
+      "from": "atlas-tab-bar-4-tabs",
+      "to": "#atlas-iframe-visual-anchor",
+      "intent": "switch_tab",
+      "label": "Switch view in 不用安装，现在就亲眼看看一次走查的完整成果。"
+    },
+    {
+      "from": "atlas-atlas",
+      "to": "/demo/index.html?data=./atlas-data.json&imgBase=./&lang=zh#mode=journeys&trace=onboarding-demo&frame=2",
+      "intent": "navigate",
+      "label": "新标签全屏体验 Atlas ↗"
+    },
+    {
+      "from": "atlas-el-5",
+      "to": "https://ui-ux-walkthrough.aigotowork.work/zh/?scenario=metadata&stage=1&atlas=journeys&qs=example#quickstart",
+      "intent": "navigate",
+      "label": "在我的项目里运行 →"
+    },
+    {
+      "from": "quickstart-tab-bar-4-tabs",
+      "to": "#quickstart-code-stage",
+      "intent": "switch_tab",
+      "label": "Switch view in 把用户体验走查能力，直接交给你的 AI。"
+    },
+    {
+      "from": "quickstart-el-4",
+      "to": "#quickstart-el-4",
+      "intent": "copy",
+      "label": "复制"
+    },
+    {
+      "from": "quickstart-el-5",
+      "to": "#quickstart-el-5",
+      "intent": "copy",
+      "label": "复制"
+    },
+    {
+      "from": "quickstart-el-6",
+      "to": "#quickstart-el-6",
+      "intent": "copy",
+      "label": "复制"
+    },
+    {
+      "from": "license-github",
+      "to": "https://github.com/aigotowork/ui-ux-walkthrough",
+      "intent": "navigate",
+      "label": "GitHub 仓库 ↗"
+    },
+    {
+      "from": "license-readme-zh-cn-md",
+      "to": "https://github.com/aigotowork/ui-ux-walkthrough/blob/main/README.zh-CN.md",
+      "intent": "navigate",
+      "label": "中文文档 (README.zh-CN.md)"
+    },
+    {
+      "from": "license-license",
+      "to": "https://github.com/aigotowork/ui-ux-walkthrough/blob/main/LICENSE",
+      "intent": "navigate",
+      "label": "查看 LICENSE"
+    },
+    {
+      "from": "license-agent-llms-full-txt",
+      "to": "/llms-full.txt",
+      "intent": "navigate",
+      "label": "Agent 索引 (llms-full.txt)"
+    },
+    {
+      "from": "site-footer-github",
+      "to": "https://github.com/aigotowork/ui-ux-walkthrough",
+      "intent": "navigate",
+      "label": "GitHub"
+    },
+    {
+      "from": "site-footer-llms-txt",
+      "to": "/llms.txt",
+      "intent": "navigate",
+      "label": "llms.txt"
+    },
+    {
+      "from": "site-footer-llms-full-txt",
+      "to": "/llms-full.txt",
+      "intent": "navigate",
+      "label": "llms-full.txt"
+    },
+    {
+      "from": "site-footer-polyform-noncommerci",
+      "to": "https://github.com/aigotowork/ui-ux-walkthrough/blob/main/LICENSE",
+      "intent": "navigate",
+      "label": "PolyForm Noncommercial 1.0.0"
+    }
+  ],
+  "root": {
+    "id": "page-root",
+    "role": "page",
+    "label": "ui-ux-walkthrough — 让 AI 像真实用户一样使用产品，以状态帧留证，从根因验证每一次体验修复。",
+    "children": [
+      {
+        "id": "top-nav",
+        "type": "StickyBar",
+        "role": "global-navigation",
+        "label": "Sticky Top Navigation Bar",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 65
+        },
+        "props": {
+          "sticky": true
+        },
+        "children": [
+          {
+            "id": "top-nav-ui-ux-walkthrough-v4-2-0",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "ui-ux-walkthrough v4.2.0",
+            "bbox": {
+              "x": 158,
+              "y": 10,
+              "width": 240,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/zh/",
+                "label": "ui-ux-walkthrough v4.2.0"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-el-2",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "方案对比",
+            "bbox": {
+              "x": 532,
+              "y": 10,
+              "width": 54,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#compare",
+                "label": "方案对比"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-el-3",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "证据与修复",
+            "bbox": {
+              "x": 609,
+              "y": 10,
+              "width": 68,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#evidence",
+                "label": "证据与修复"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-el-4",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "洁净室机制",
+            "bbox": {
+              "x": 701,
+              "y": 10,
+              "width": 68,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#cleanroom",
+                "label": "洁净室机制"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-atlas",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "在线体验 Atlas",
+            "bbox": {
+              "x": 792,
+              "y": 10,
+              "width": 88,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#atlas",
+                "label": "在线体验 Atlas"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-el-6",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "快速接入",
+            "bbox": {
+              "x": 904,
+              "y": 10,
+              "width": 54,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#quickstart",
+                "label": "快速接入"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hero-stage",
+        "type": "BentoGrid",
+        "role": "hero-opening",
+        "label": "让 AI 写完代码之后， 再像真实用户一样 把产品用一遍。",
+        "bbox": {
+          "x": 0,
+          "y": 65,
+          "width": 1440,
+          "height": 697
+        },
+        "children": [
+          {
+            "id": "hero-stage-img-visual-anchor",
+            "type": "MediaShowcase",
+            "role": "img-showcase",
+            "label": "IMG Visual Anchor",
+            "bbox": {
+              "x": 722,
+              "y": 155,
+              "width": 560,
+              "height": 315
+            }
+          },
+          {
+            "id": "hero-stage-ai",
+            "type": "ContentBlock",
+            "role": "hero-headline",
+            "label": "让 AI 写完代码之后， 再像真实用户一样 把产品用一遍。",
+            "bbox": {
+              "x": 158,
+              "y": 170,
+              "width": 528,
+              "height": 166
+            }
+          },
+          {
+            "id": "hero-stage-ai-2",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "交给你的 AI 立刻走查 →",
+            "bbox": {
+              "x": 158,
+              "y": 504,
+              "width": 176,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#quickstart",
+                "label": "交给你的 AI 立刻走查 →"
+              }
+            ]
+          },
+          {
+            "id": "hero-stage-el-4",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "看传统测试漏了什么",
+            "bbox": {
+              "x": 346,
+              "y": 504,
+              "width": 158,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#compare",
+                "label": "看传统测试漏了什么"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "compare",
+        "type": "ComparisonMatrix",
+        "role": "proof-comparison",
+        "label": "同一个产品，同一个任务，两种截然不同的结论。",
+        "bbox": {
+          "x": 0,
+          "y": 762,
+          "width": 1440,
+          "height": 939
+        },
+        "children": [
+          {
+            "id": "compare-tab-bar-3-tabs",
+            "type": "TabBar",
+            "role": "tab-switcher",
+            "label": "Tab Bar (3 tabs)",
+            "bbox": {
+              "x": 158,
+              "y": 986,
+              "width": 1124,
+              "height": 44
+            },
+            "props": {
+              "count": 3,
+              "orientation": "horizontal",
+              "linkedTo": "compare"
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "switch_tab",
+                "target": "#compare",
+                "label": "Switch view in 同一个产品，同一个任务，两种截然不同的结论。"
+              }
+            ]
+          },
+          {
+            "id": "compare-el-2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "同一个产品，同一个任务，两种截然不同的结论。",
+            "bbox": {
+              "x": 158,
+              "y": 865,
+              "width": 687,
+              "height": 87
+            }
+          }
+        ]
+      },
+      {
+        "id": "evidence",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "不是一句空泛的 AI 吐槽，而是一份可直接驱动修复的证据单。",
+        "bbox": {
+          "x": 0,
+          "y": 1701,
+          "width": 1440,
+          "height": 1058
+        },
+        "children": [
+          {
+            "id": "evidence-code-stage",
+            "type": "CodeStage",
+            "role": "code-viewer",
+            "label": "Code Stage",
+            "bbox": {
+              "x": 158,
+              "y": 2763,
+              "width": 1124,
+              "height": 898
+            }
+          },
+          {
+            "id": "evidence-img-visual-anchor",
+            "type": "MediaShowcase",
+            "role": "img-showcase",
+            "label": "IMG Visual Anchor",
+            "bbox": {
+              "x": 159,
+              "y": 2202,
+              "width": 548,
+              "height": 343
+            }
+          },
+          {
+            "id": "evidence-ai",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "不是一句空泛的 AI 吐槽，而是一份可直接驱动修复的证据单。",
+            "bbox": {
+              "x": 158,
+              "y": 1804,
+              "width": 687,
+              "height": 87
+            }
+          },
+          {
+            "id": "evidence-el-4",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "复制",
+            "bbox": {
+              "x": 1211,
+              "y": 2706,
+              "width": 55,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#evidence-el-4",
+                "label": "复制"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cleanroom",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "为什么不能直接让写代码的 AI，检查自己做得好不好？",
+        "bbox": {
+          "x": 0,
+          "y": 2758,
+          "width": 1440,
+          "height": 1027
+        },
+        "children": [
+          {
+            "id": "cleanroom-img-visual-anchor",
+            "type": "MediaShowcase",
+            "role": "img-showcase",
+            "label": "IMG Visual Anchor",
+            "bbox": {
+              "x": 820,
+              "y": 3362,
+              "width": 462,
+              "height": 260
+            }
+          },
+          {
+            "id": "cleanroom-ai",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "为什么不能直接让写代码的 AI，检查自己做得好不好？",
+            "bbox": {
+              "x": 158,
+              "y": 2861,
+              "width": 687,
+              "height": 87
+            }
+          },
+          {
+            "id": "cleanroom-03",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "03 从根因重构而非打补丁 结构修复 消灭一整类体验问题，而不是打局部补丁。",
+            "bbox": {
+              "x": 158,
+              "y": 3541,
+              "width": 626,
+              "height": 84
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#cleanroom",
+                "label": "03 从根因重构而非打补丁 结构修复 消灭一整类体验问题，而不是打局部补丁。"
+              }
+            ]
+          },
+          {
+            "id": "cleanroom-04",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "04 独立复验与跨轮对照 实证清零 没有修复后的复验轨迹，就不算真正修好。",
+            "bbox": {
+              "x": 158,
+              "y": 3625,
+              "width": 626,
+              "height": 84
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#cleanroom",
+                "label": "04 独立复验与跨轮对照 实证清零 没有修复后的复验轨迹，就不算真正修好。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "atlas",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "不用安装，现在就亲眼看看一次走查的完整成果。",
+        "bbox": {
+          "x": 0,
+          "y": 3785,
+          "width": 1440,
+          "height": 1036
+        },
+        "children": [
+          {
+            "id": "atlas-tab-bar-4-tabs",
+            "type": "TabBar",
+            "role": "tab-switcher",
+            "label": "Tab Bar (4 tabs)",
+            "bbox": {
+              "x": 158,
+              "y": 4009,
+              "width": 577,
+              "height": 44
+            },
+            "props": {
+              "count": 4,
+              "orientation": "horizontal",
+              "linkedTo": "atlas-iframe-visual-anchor"
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "switch_tab",
+                "target": "#atlas-iframe-visual-anchor",
+                "label": "Switch view in 不用安装，现在就亲眼看看一次走查的完整成果。"
+              }
+            ]
+          },
+          {
+            "id": "atlas-iframe-visual-anchor",
+            "type": "MediaShowcase",
+            "role": "iframe-showcase",
+            "label": "IFRAME Visual Anchor",
+            "bbox": {
+              "x": 159,
+              "y": 4104,
+              "width": 1122,
+              "height": 640
+            }
+          },
+          {
+            "id": "atlas-el-3",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "不用安装，现在就亲眼看看一次走查的完整成果。",
+            "bbox": {
+              "x": 158,
+              "y": 3888,
+              "width": 687,
+              "height": 87
+            }
+          },
+          {
+            "id": "atlas-atlas",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "新标签全屏体验 Atlas ↗",
+            "bbox": {
+              "x": 972,
+              "y": 4009,
+              "width": 161,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/demo/index.html?data=./atlas-data.json&imgBase=./&lang=zh#mode=journeys&trace=onboarding-demo&frame=2",
+                "label": "新标签全屏体验 Atlas ↗"
+              }
+            ]
+          },
+          {
+            "id": "atlas-el-5",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "在我的项目里运行 →",
+            "bbox": {
+              "x": 1143,
+              "y": 4009,
+              "width": 139,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://ui-ux-walkthrough.aigotowork.work/zh/?scenario=metadata&stage=1&atlas=journeys&qs=example#quickstart",
+                "label": "在我的项目里运行 →"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "quickstart",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "把用户体验走查能力，直接交给你的 AI。",
+        "bbox": {
+          "x": 0,
+          "y": 4821,
+          "width": 1440,
+          "height": 1255
+        },
+        "children": [
+          {
+            "id": "quickstart-tab-bar-4-tabs",
+            "type": "TabBar",
+            "role": "tab-switcher",
+            "label": "Tab Bar (4 tabs)",
+            "bbox": {
+              "x": 158,
+              "y": 5002,
+              "width": 1124,
+              "height": 44
+            },
+            "props": {
+              "count": 4,
+              "orientation": "horizontal",
+              "linkedTo": "quickstart-code-stage"
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "switch_tab",
+                "target": "#quickstart-code-stage",
+                "label": "Switch view in 把用户体验走查能力，直接交给你的 AI。"
+              }
+            ]
+          },
+          {
+            "id": "quickstart-code-stage",
+            "type": "CodeStage",
+            "role": "code-viewer",
+            "label": "Code Stage",
+            "bbox": {
+              "x": 158,
+              "y": 5141,
+              "width": 1124,
+              "height": 218
+            }
+          },
+          {
+            "id": "quickstart-ai",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "把用户体验走查能力，直接交给你的 AI。",
+            "bbox": {
+              "x": 158,
+              "y": 4925,
+              "width": 687,
+              "height": 43
+            }
+          },
+          {
+            "id": "quickstart-el-4",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "复制",
+            "bbox": {
+              "x": 1209,
+              "y": 5082,
+              "width": 55,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#quickstart-el-4",
+                "label": "复制"
+              }
+            ]
+          },
+          {
+            "id": "quickstart-el-5",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "复制",
+            "bbox": {
+              "x": 1231,
+              "y": 5449,
+              "width": 51,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#quickstart-el-5",
+                "label": "复制"
+              }
+            ]
+          },
+          {
+            "id": "quickstart-el-6",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "复制",
+            "bbox": {
+              "x": 1231,
+              "y": 5526,
+              "width": 51,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "copy",
+                "target": "#quickstart-el-6",
+                "label": "复制"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "license",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "个人、学术与开源非商业项目免费使用。",
+        "bbox": {
+          "x": 0,
+          "y": 6076,
+          "width": 1440,
+          "height": 301
+        },
+        "children": [
+          {
+            "id": "license-el-1",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "个人、学术与开源非商业项目免费使用。",
+            "bbox": {
+              "x": 158,
+              "y": 6179,
+              "width": 687,
+              "height": 43
+            }
+          },
+          {
+            "id": "license-github",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "GitHub 仓库 ↗",
+            "bbox": {
+              "x": 158,
+              "y": 6256,
+              "width": 126,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/aigotowork/ui-ux-walkthrough",
+                "label": "GitHub 仓库 ↗"
+              }
+            ]
+          },
+          {
+            "id": "license-readme-zh-cn-md",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "中文文档 (README.zh-CN.md)",
+            "bbox": {
+              "x": 296,
+              "y": 6256,
+              "width": 230,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/aigotowork/ui-ux-walkthrough/blob/main/README.zh-CN.md",
+                "label": "中文文档 (README.zh-CN.md)"
+              }
+            ]
+          },
+          {
+            "id": "license-license",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "查看 LICENSE",
+            "bbox": {
+              "x": 539,
+              "y": 6256,
+              "width": 122,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/aigotowork/ui-ux-walkthrough/blob/main/LICENSE",
+                "label": "查看 LICENSE"
+              }
+            ]
+          },
+          {
+            "id": "license-agent-llms-full-txt",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Agent 索引 (llms-full.txt)",
+            "bbox": {
+              "x": 673,
+              "y": 6256,
+              "width": 192,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/llms-full.txt",
+                "label": "Agent 索引 (llms-full.txt)"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "site-footer",
+        "type": "FooterBand",
+        "role": "global-footer",
+        "label": "Global Footer Band",
+        "bbox": {
+          "x": 0,
+          "y": 6376,
+          "width": 1440,
+          "height": 138
+        },
+        "children": [
+          {
+            "id": "site-footer-github",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "GitHub",
+            "bbox": {
+              "x": 869,
+              "y": 6413,
+              "width": 46,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/aigotowork/ui-ux-walkthrough",
+                "label": "GitHub"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-llms-txt",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "llms.txt",
+            "bbox": {
+              "x": 931,
+              "y": 6413,
+              "width": 46,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/llms.txt",
+                "label": "llms.txt"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-llms-full-txt",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "llms-full.txt",
+            "bbox": {
+              "x": 993,
+              "y": 6413,
+              "width": 72,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/llms-full.txt",
+                "label": "llms-full.txt"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-polyform-noncommerci",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "PolyForm Noncommercial 1.0.0",
+            "bbox": {
+              "x": 1081,
+              "y": 6413,
+              "width": 201,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/aigotowork/ui-ux-walkthrough/blob/main/LICENSE",
+                "label": "PolyForm Noncommercial 1.0.0"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

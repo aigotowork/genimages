@@ -1,0 +1,212 @@
+{
+  "schema_version": 2,
+  "target": "Taste Atelier v3",
+  "mode": "audit",
+  "archetypes": [
+    "operational-workbench",
+    "creation-studio"
+  ],
+  "expectation_id": "editorial-light-craft",
+  "benchmark_refs": [
+    "Linear Issue Triage",
+    "Superhuman",
+    "Figma",
+    "Apple Photos / Lightroom"
+  ],
+  "evidence_artifacts": {
+    "url": "http://192.168.10.10:8819/",
+    "viewports": [
+      "1440x900",
+      "390x844"
+    ],
+    "screenshots": [
+      "screens/01-home-desktop.png",
+      "screens/02-home-mobile.png",
+      "screens/03-benchmark-wireframe-click.png",
+      "screens/04-benchmark-visuals.png",
+      "screens/05-benchmark-motion.png",
+      "screens/06-benchmark-flows.png",
+      "screens/07-benchmark-copy.png",
+      "screens/08-benchmark-polish.png",
+      "screens/09-agent-drawer.png",
+      "screens/10-verdicts-desktop.png",
+      "screens/11-brain-desktop.png",
+      "screens/12-motion-scrolled.png",
+      "screens/13-verdicts-compare.png",
+      "screens/14-pattern-drawer.png",
+      "screens/15-verdicts-calibration-modal.png",
+      "screens/16-brain-empty-calibration.png",
+      "screens/17-verdicts-mobile.png"
+    ],
+    "interactive_checks": [
+      "Desktop 1440x900: clicked wireframe node 'Primary Start Action' -> revealed dark highlight bar 'Action · #hero-primary-cta click -> navigate -> /signup' with '清除高亮' reset (03-benchmark-wireframe-click.png).",
+      "Desktop 1440x900: pressed keyboard 'j' and 'k' on 标杆透视 -> H1 switched Resend -> ui-ux-walkthrough -> Resend smoothly.",
+      "Desktop 1440x900: traversed all 6 benchmark tabs (灰屏骨架/实景与材质/活体动效/流程与转化/文案解剖/细节完成度) -> 0 raw <pre>/<code> blocks in human canvas; 活体动效 mounted sandboxed 1318x520px iframe with Replay/0.5x-2x/Scrub/Reduced-Motion controls.",
+      "Desktop 1440x900: opened 'Agent 载荷与源码' drawer -> displayed 5 machine payload tabs (交付 Brief .md / React JSX / motion.css / skeleton.html / tokens.json) and closed via Esc (09-agent-drawer.png).",
+      "Desktop 1440x900: clicked '复制 Agent 交付包' on LAN HTTP -> popped '已复制 Agent 标杆交付包' toast without HTTP clipboard capability check.",
+      "Desktop 1440x900: opened 走查与整改 -> clicked '并排对比' to compare Taste Atelier vs genimages Studio with per-dimension delta badges (13-verdicts-compare.png); clicked 'UP-DISTRIBUTION-HEATBAR' pill -> opened Pattern Drawer with benchmark jump links (14-pattern-drawer.png); clicked '校准分歧' -> opened calibration drawer where input[name='targetScore'] stretched vertically to ~220px (15-verdicts-calibration-modal.png).",
+      "Desktop 1440x900: inspected 评判大脑 empty states -> 人类校准 (0) renders '前往走查记录校准' CTA (16-brain-empty-calibration.png); unmatched search renders '清空筛选' recovery button.",
+      "Mobile 390x844: inspected 标杆透视 (02-home-mobile.png, overflowX=false, blueprint H2 pushed to y=680px) and 走查与整改 (17-verdicts-mobile.png, overflowX=false, H1 at y=342px, 9 buttons under 40px height)."
+    ]
+  },
+  "dimension_scores": [
+    {
+      "id": "D1",
+      "score": 82,
+      "band": "crafted",
+      "evidence": "01-home-desktop.png: 1440x900 首屏使用 #FAF7F2 暖白底色、28px Newsreader 衬线标题 Resend、3 空间顶部段控栏与全宽 1320px 灰屏骨架主舞台，无需点击即可识别工具定位与对象；02-home-mobile.png: 390x844 首屏上方堆叠双对象胶囊、双 Agent 按钮、摘要框与两行子标签，将核心骨架标题挤至 y=680px。",
+      "gap_or_signature": "桌面端首屏识别度与编辑台气质清晰（接近 Figma 取消冗余侧栏后的主画布聚焦感），但移动端首屏前 680px 几乎全被导航与元信息占满。"
+    },
+    {
+      "id": "D2",
+      "score": 83,
+      "band": "crafted",
+      "evidence": "01-home-desktop.png / 03-benchmark-wireframe-click.png / 05-benchmark-motion.png: 通过遮标测试，具备 3 个辨识度签名——暖纸底色上的可点击 ⚡ 灰屏交互骨架、内嵌 1318x520px 活体动效沙盒（含变速/拖拽/Reduced Motion 开关）以及首屏显式的 DO NOT COPY 红色边界声明。",
+      "gap_or_signature": "设计签名直接长在标杆解构核心任务上，而非装饰贴纸；若能将灰屏骨架与真实切片/文案建立同屏联动，品牌记忆点将更强。"
+    },
+    {
+      "id": "D3",
+      "score": 78,
+      "band": "mediocre",
+      "evidence": "01-home-desktop.png ~ 08-benchmark-polish.png: 桌面首页仅 26 个可见交互控件且主画布零原始代码块；但单个标杆被拆入 6 个互斥水平子标签（灰屏骨架/实景与材质/活体动效/流程与转化/文案解剖/细节完成度），无法同屏对照同一版块的骨架、实景与文案。06-benchmark-flows.png 中 13 个段落标题在顶部胶囊轨与下方卡片流重复出现；04-benchmark-visuals.png 右栏平铺原始 rgb() 字符串且重复列出两项 button · 14px。",
+      "gap_or_signature": "对照 Linear/Figma 的同屏上下文聚合，当前 6 互斥子标签仍存在跨 Tab 记忆负担（AP-TAB-PINGPONG），且流程页与材质页存在重复信息与底层 rgb 噪音。"
+    },
+    {
+      "id": "D4",
+      "score": 81,
+      "band": "crafted",
+      "evidence": "实测 标杆透视 支持 J/K 键盘快切（Resend <-> ui-ux-walkthrough）；09-agent-drawer.png 一键拉出 5 标签机器交付抽屉并支持 Esc 关闭；13-verdicts-compare.png 一键进入双产品并排对照并显示每维分差；14-pattern-drawer.png 点击 UP-* 胶囊不离场滑出模式说明、修复指令复制及标杆跳转入口。短板在于 04-benchmark-visuals.png 仅展示单张截图无多段落切换，且 LAN HTTP 下点击「复制 Agent 交付包」直接播报成功未做剪贴板能力降级。",
+      "gap_or_signature": "走查分诊与模式穿透的闭环手感接近 Linear Issue Triage；但标杆研究的跨视图切换与 HTTP 剪贴板降级反馈仍有打磨空间。"
+    },
+    {
+      "id": "D5",
+      "score": 76,
+      "band": "mediocre",
+      "evidence": "桌面端取消冗余左侧栏，1320px 主舞台留白与分区层次清晰；但 02-home-mobile.png（390x844）将 2 个标杆按钮与 2 个 Agent 按钮纵向堆叠至 y=221px，叠加摘要框与两行 6 标签后，主骨架标题被压至 y=680px（占掉首屏 80% 高度）；17-verdicts-mobile.png 3 个产品胶囊同样纵向堆叠至 y=220px，H1 位于 y=342px；06-benchmark-flows.png 13 节点水平胶囊轨右端硬截断且无滚动提示。",
+      "gap_or_signature": "桌面端空间利用率达标，但 390px 窄屏未按 S5 公理重构为紧凑顶部横向选择条，导致首屏有效内容占比偏低。"
+    },
+    {
+      "id": "D6",
+      "score": 75,
+      "band": "mediocre",
+      "evidence": "暖纸基底 #FAF7F2、1px 细线与 Newsreader/Inter 字体层级整体克制；但存在 3 处明显工艺断层：15-verdicts-calibration-modal.png 中 input[name='targetScore'] 数字输入框被异常拉伸至约 220px 高（高于下方多行文本域）；走查页底部证据条对 780x1688 竖屏截图 mobile-verdicts.jpg 使用 object-fit: cover 强行裁入 210x118px 横框；04-benchmark-visuals.png 排版标本 p · 18px 文本截断为 'A simple, elegant interface so you can s'，12-motion-scrolled.png 在人类阅读区直接露出 CSS matrix(1, 0, 0, 1, 0, -16) 原始字符串。",
+      "gap_or_signature": "对照 Apple Photos / Lightroom 的中性精工细节，异常拉伸的表单输入框与被 object-cover 裁坏的竖屏证据缩略图直接削弱专业可信度。"
+    },
+    {
+      "id": "D7",
+      "score": 76,
+      "band": "mediocre",
+      "evidence": "16-brain-empty-calibration.png 人类校准空态提供「前往走查记录校准」按钮，评判大脑无匹配搜索提供「清空筛选」按钮，双端 overflowX=false 且无 JS 控制台报错。但存在 4 处边缘态缺口：15-verdicts-calibration-modal.png 数字输入框高度塌陷/拉伸异常；17-verdicts-mobile.png 顶栏 3 个 Tab 高度 36px、6 个 UP/AP 芯片高度 26px 低于 44px 触控规范；活体动效折叠区内 5 张 motion-frame-0..4.jpg 处于未加载态（nw=0）且切换标签触发 sandbox.html ERR_ABORTED；LAN HTTP 环境下复制按钮未按 UP-CAPABILITY-CLIPBOARD 做降级提示。",
+      "gap_or_signature": "空状态与无横向溢出处理到位，但表单极值样式、窄屏触控热区高度与 HTTP 剪贴板能力感知尚未达到商业完备度。"
+    },
+    {
+      "id": "D8",
+      "score": 84,
+      "band": "crafted",
+      "evidence": "01-home-desktop.png、05-benchmark-motion.png、10-verdicts-desktop.png 与 13-verdicts-compare.png 中所有灰屏交互节点、活体动效沙盒、八维分值条及并排分差均承载真实结构与数据语义，人类主阅读流 0 个原始代码块（codeBlocks=0），代码载荷完全隔离在 Agent 抽屉内。仅 12-motion-scrolled.png 滚动差分带残留少量原始 CSS matrix 字符串。",
+      "gap_or_signature": "成功落地 Human Surface vs. Agent Payload 架构分离，用可交互沙盒与真实数据条取代静态代码倾倒。"
+    }
+  ],
+  "expectation_checks": [
+    {
+      "clause_id": "ELC-MH1",
+      "clause": "浅色纸张或柔和暖白基底，绝非刺眼纯白与默认灰框",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "实测 document.body backgroundColor 为 rgb(250, 247, 242)（#FAF7F2 暖纸基底），搭配 rgb(20, 25, 35) 深墨文字（01-home-desktop.png）。"
+    },
+    {
+      "clause_id": "ELC-MH2",
+      "clause": "靠细线、留白与排版层级分区，零笨重大卡片堆砌",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "01-home-desktop.png、10-verdicts-desktop.png 与 13-verdicts-compare.png 均采用 1px 细线与浅色表面分区，无厚重阴影大卡片嵌套。"
+    },
+    {
+      "clause_id": "ELC-MH3",
+      "clause": "至少 1–2 处克制但令人愉悦的微交互或视觉签名（如不漂移热区反馈、精致图形化状态或平滑状态切变）",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "03-benchmark-wireframe-click.png 点击灰屏 ⚡ 节点即时浮现深色路由联动条；05-benchmark-motion.png 提供可交互变速/拖拽活体动效沙盒；14-pattern-drawer.png 点击 UP 芯片不离场滑出模式抽屉。"
+    },
+    {
+      "clause_id": "ELC-MH4",
+      "clause": "视觉素材/截图与页面底色自然融合，无生硬贴图割裂感",
+      "kind": "must_have",
+      "passed": false,
+      "evidence": "05-benchmark-motion.png 中 1318x520px 纯黑动效沙盒直接贴在暖纸底色上对比突兀，且走查页底部证据条用 object-fit: cover 强行裁切 780x1688 竖屏截图 mobile-verdicts.jpg 为 210x118px 横条。"
+    },
+    {
+      "clause_id": "ELC-HT1",
+      "clause": "大段厚重卡片套小卡片堆砌",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "全站 3 个核心空间（01/10/11 截图）均采用平铺细线与轻量容器，未见厚重卡片嵌套。"
+    },
+    {
+      "clause_id": "ELC-HT2",
+      "clause": "啰嗦的段落式功能解释文本",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "各视图主干以结构化标签、摘要句、数据条和交互控件为主，无长段教学式说明文案。"
+    },
+    {
+      "clause_id": "ELC-HT3",
+      "clause": "一眼看穿的 AI 默认蓝紫渐变模板感",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "全站使用暖白纸底 + 深墨 + 钴蓝/翠绿/琥珀语义色，零蓝紫渐变模板元素。"
+    },
+    {
+      "clause_id": "ELC-HT4",
+      "clause": "强制必须点击/拖动才能看懂核心结论",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "01-home-desktop.png 首屏静态呈现为何值得借鉴、DO NOT COPY 与完整骨架；10-verdicts-desktop.png 首屏静态呈现 74.55 分、八维条与 6 条首要平庸项。"
+    }
+  ],
+  "mediocrity_findings": [
+    {
+      "dimension": "D3",
+      "symptom": "标杆透视将同一页面的骨架、实景截图、动效、流程与文案拆散在 6 个互斥子标签中（01~08 截图），研究单个版块需跨 3–4 个 Tab 往返对照；流程页 13 节点标题在胶囊轨与卡片流重复铺陈，材质页平铺原始 rgb() 且重复输出 button · 14px。",
+      "upgrade_ref": "AP-TAB-PINGPONG",
+      "upgrade_direction": "将「灰屏骨架 + 实景切片」合并为可同屏同步滚动或一键透视叠加的 X-Ray 画布，选中任意版块时在右侧上下文检视器同步显示该版块的文案公式、动效曲线与转化意图，减少 6 个互斥子标签切换。"
+    },
+    {
+      "dimension": "D5",
+      "symptom": "390x844 移动端（02-home-mobile.png）将标杆选择胶囊、Agent 按钮、摘要卡与两行子标签纵向堆叠，把核心灰屏骨架标题推至 y=680px（占掉首屏 80% 高度）；走查页移动端（17-verdicts-mobile.png）3 个产品胶囊也纵向占去 150px。",
+      "upgrade_ref": "UP-PROGRESSIVE-DRAWER",
+      "upgrade_direction": "在 390px 窄屏将对象切换条收紧为单行横向滚动胶囊，将「为何值得借鉴 / DO NOT COPY」与 Agent 交付按钮折叠进顶部可展开摘要条，确保核心骨架或总分条在 y < 220px 内首屏直达。"
+    },
+    {
+      "dimension": "D6",
+      "symptom": "校准抽屉（15-verdicts-calibration-modal.png）的期望目标分数字输入框异常拉伸至 ~220px 高；走查证据条对 780x1688 竖屏截图使用 object-fit: cover 裁切为 210x118px 横框；材质页排版样本截断半个单词，动效页下方直接露出 CSS matrix(...) 字符串。",
+      "upgrade_ref": "AP-CROPPED-SPECIMEN-THUMB",
+      "upgrade_direction": "修复校准抽屉 input[type='number'] 的 flex/height 约束使其固定 38–42px；证据缩略图按横/竖屏原始比例采用 object-fit: contain 配暖灰底框防裁切；将滚动差分带的 CSS matrix 转译为人类可读的位移/透明度图示（如 'Y -16px · 不透明度 1→0'）。"
+    },
+    {
+      "dimension": "D7",
+      "symptom": "移动端顶栏 Tab（36px）与 UP/AP 芯片（26px）低于 44px 触控标准；LAN HTTP 环境下点击「复制 Agent 交付包」未检测安全上下文便直接弹出绿色成功提示且提示条长时间滞留跨页；动效页折叠区 5 张关键帧图片保持 nw=0 未加载态。",
+      "upgrade_ref": "UP-CAPABILITY-CLIPBOARD",
+      "upgrade_direction": "将移动端顶栏与可点芯片触控热区提升至 ≥44px；按 UP-CAPABILITY-CLIPBOARD 在 HTTP/拒权环境自动切换为「选中交付包」并校验写入结果再播报短时 Toast；为折叠区关键帧提供展开时显式加载态与失败占位。"
+    }
+  ],
+  "upgrade_opportunities": [
+    {
+      "pattern_id": "UP-SPLIT-COMPARE",
+      "location": "标杆透视主舞台（灰屏骨架 × 实景与材质）",
+      "rationale": "当前灰屏骨架与实景截图互斥分列在两个 Tab；提供同屏并排或透明滑尺（X-Ray Overlay）让设计总监一眼对照「真实页面像素」与「抽象结构骨架」。"
+    },
+    {
+      "pattern_id": "UP-CONTEXTUAL-INSPECTOR",
+      "location": "标杆透视右侧上下文面板",
+      "rationale": "将文案解剖、动效参数与细节完成度绑定到当前选中的页面 Band，实现点哪一块看哪一块的完整解剖，替代 6 个平级全局 Tab。"
+    },
+    {
+      "pattern_id": "UP-CAPABILITY-CLIPBOARD",
+      "location": "复制 Agent 交付包 / 复制整改 Brief 按钮",
+      "rationale": "在局域网 HTTP 环境下诚实感知剪贴板权限，避免假成功提示并缩短 Toast 滞留时间。"
+    }
+  ],
+  "ledger_proposals": []
+}

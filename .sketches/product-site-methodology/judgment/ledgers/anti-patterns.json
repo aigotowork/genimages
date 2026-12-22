@@ -5,8 +5,15 @@
     {
       "id": "AP-ARCH-MIRROR",
       "title": "架构映射页面（由内向外写产品）",
-      "archetypes": ["product-launch-site", "docs-editorial"],
-      "dimensions": ["D1", "D3", "D8"],
+      "archetypes": [
+        "product-launch-site",
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -18,8 +25,16 @@
     {
       "id": "AP-INTERACTION-GATED",
       "title": "交互绑架理解（不点/不拖看不懂结论）",
-      "archetypes": ["product-launch-site", "profile-portfolio", "analytics-dashboard"],
-      "dimensions": ["D1", "D3", "D8"],
+      "archetypes": [
+        "product-launch-site",
+        "profile-portfolio",
+        "analytics-dashboard"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -31,8 +46,19 @@
     {
       "id": "AP-CARD-SOUP",
       "title": "大卡片汤（无主次的等权卡片堆砌）",
-      "archetypes": ["product-launch-site", "analytics-dashboard", "catalog-gallery", "profile-portfolio", "feed-collaboration"],
-      "dimensions": ["D1", "D3", "D5", "D6"],
+      "archetypes": [
+        "product-launch-site",
+        "analytics-dashboard",
+        "catalog-gallery",
+        "profile-portfolio",
+        "feed-collaboration"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D5",
+        "D6"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -44,8 +70,15 @@
     {
       "id": "AP-TEMPLATE-SLOP",
       "title": "AI 模板味与遮标即隐身",
-      "archetypes": ["product-launch-site", "profile-portfolio"],
-      "dimensions": ["D1", "D2", "D6"],
+      "archetypes": [
+        "product-launch-site",
+        "profile-portfolio"
+      ],
+      "dimensions": [
+        "D1",
+        "D2",
+        "D6"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -57,8 +90,16 @@
     {
       "id": "AP-DB-FORM-DUMP",
       "title": "数据库表单平铺（把存储结构直接塞给用户）",
-      "archetypes": ["operational-workbench", "form-onboarding", "creation-studio"],
-      "dimensions": ["D3", "D4", "D5"],
+      "archetypes": [
+        "operational-workbench",
+        "form-onboarding",
+        "creation-studio"
+      ],
+      "dimensions": [
+        "D3",
+        "D4",
+        "D5"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -70,8 +111,15 @@
     {
       "id": "AP-TAB-PINGPONG",
       "title": "互斥 Tab 乒乓（迫使人来回切屏对照）",
-      "archetypes": ["operational-workbench", "feed-collaboration", "analytics-dashboard"],
-      "dimensions": ["D3", "D4"],
+      "archetypes": [
+        "operational-workbench",
+        "feed-collaboration",
+        "analytics-dashboard"
+      ],
+      "dimensions": [
+        "D3",
+        "D4"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -83,8 +131,15 @@
     {
       "id": "AP-RAW-NUMBER-WALL",
       "title": "纯数字 KPI 墙（偷懒用孤立数字代替图形化状态）",
-      "archetypes": ["analytics-dashboard", "operational-workbench"],
-      "dimensions": ["D1", "D3", "D8"],
+      "archetypes": [
+        "analytics-dashboard",
+        "operational-workbench"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -96,8 +151,13 @@
     {
       "id": "AP-DECORATIVE-CHART",
       "title": "装饰性死图表（只看不交互、缺基线与下钻）",
-      "archetypes": ["analytics-dashboard"],
-      "dimensions": ["D4", "D8"],
+      "archetypes": [
+        "analytics-dashboard"
+      ],
+      "dimensions": [
+        "D4",
+        "D8"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -109,8 +169,17 @@
     {
       "id": "AP-NOISE-BORDERS",
       "title": "视觉噪音地板（处处画线与同权徽章）",
-      "archetypes": ["operational-workbench", "analytics-dashboard", "docs-editorial", "feed-collaboration"],
-      "dimensions": ["D3", "D5", "D6"],
+      "archetypes": [
+        "operational-workbench",
+        "analytics-dashboard",
+        "docs-editorial",
+        "feed-collaboration"
+      ],
+      "dimensions": [
+        "D3",
+        "D5",
+        "D6"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -122,8 +191,17 @@
     {
       "id": "AP-EMPTY-DEADEND",
       "title": "死胡同空状态（只报暂无数据，不给起手动作）",
-      "archetypes": ["operational-workbench", "creation-studio", "catalog-gallery", "form-onboarding", "ai-copilot-workspace"],
-      "dimensions": ["D4", "D7"],
+      "archetypes": [
+        "operational-workbench",
+        "creation-studio",
+        "catalog-gallery",
+        "form-onboarding",
+        "ai-copilot-workspace"
+      ],
+      "dimensions": [
+        "D4",
+        "D7"
+      ],
       "severity_or_impact": "medium",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -135,8 +213,14 @@
     {
       "id": "AP-CHROME-CROWDING",
       "title": "工具栏反客为主（挤压创作画布）",
-      "archetypes": ["creation-studio"],
-      "dimensions": ["D3", "D4", "D5"],
+      "archetypes": [
+        "creation-studio"
+      ],
+      "dimensions": [
+        "D3",
+        "D4",
+        "D5"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -148,8 +232,15 @@
     {
       "id": "AP-FILTER-WALL",
       "title": "筛选墙（列表未见先占半屏控件）",
-      "archetypes": ["catalog-gallery", "operational-workbench"],
-      "dimensions": ["D1", "D3", "D5"],
+      "archetypes": [
+        "catalog-gallery",
+        "operational-workbench"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D5"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -161,8 +252,16 @@
     {
       "id": "AP-WALL-OF-PROSE",
       "title": "纯文本瀑布墙（缺乏层级、行宽过宽与缺少结构化产物）",
-      "archetypes": ["docs-editorial", "ai-copilot-workspace"],
-      "dimensions": ["D3", "D5", "D6", "D8"],
+      "archetypes": [
+        "docs-editorial",
+        "ai-copilot-workspace"
+      ],
+      "dimensions": [
+        "D3",
+        "D5",
+        "D6",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -174,8 +273,14 @@
     {
       "id": "AP-UNVERIFIED-CLIPBOARD",
       "title": "不可靠复制承诺（HTTP 静默失败或选区失效仍显示已选）",
-      "archetypes": ["docs-editorial", "product-launch-site"],
-      "dimensions": ["D4", "D7"],
+      "archetypes": [
+        "docs-editorial",
+        "product-launch-site"
+      ],
+      "dimensions": [
+        "D4",
+        "D7"
+      ],
       "severity_or_impact": "medium",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -187,8 +292,15 @@
     {
       "id": "AP-UNHELPFUL-ERROR",
       "title": "甩锅式报错（只抛技术错误码，不保留现场与出路）",
-      "archetypes": ["form-onboarding", "ai-copilot-workspace", "operational-workbench"],
-      "dimensions": ["D4", "D7"],
+      "archetypes": [
+        "form-onboarding",
+        "ai-copilot-workspace",
+        "operational-workbench"
+      ],
+      "dimensions": [
+        "D4",
+        "D7"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -200,8 +312,18 @@
     {
       "id": "AP-LAYOUT-JUMP",
       "title": "加载跳动与热区漂移（CLS 与动效位移陷阱）",
-      "archetypes": ["creation-studio", "catalog-gallery", "feed-collaboration", "ai-copilot-workspace", "product-launch-site"],
-      "dimensions": ["D4", "D6", "D7"],
+      "archetypes": [
+        "creation-studio",
+        "catalog-gallery",
+        "feed-collaboration",
+        "ai-copilot-workspace",
+        "product-launch-site"
+      ],
+      "dimensions": [
+        "D4",
+        "D6",
+        "D7"
+      ],
       "severity_or_impact": "medium",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -209,6 +331,65 @@
       "observable_signal": "图片/异步块加载后把下方按钮顶跑导致误点，或磁吸/悬停动画直接平移按钮外框引起指针边缘反复抖动。",
       "root_cause": "未预留媒体纵横比尺寸，或把动画挂在触发热区外框上。",
       "fix_direction": "为所有异步内容与图片预留固定比例占位；磁吸反馈仅位移内层视觉元素，外层热区绝对静止。"
+    },
+    {
+      "id": "AP-NESTED-EMBED-CHROME",
+      "title": "嵌入产物双层导航套娃与窄宽截断",
+      "archetypes": [
+        "product-launch-site",
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D3",
+        "D7"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "audit:ui-ux-walkthrough-site",
+      "observable_signal": "外层落地页提供模式 Tab 后，内层 iframe 产物仍保留完整顶栏与同义导航，加载期无静态首帧海报，窄宽下标题截断。",
+      "root_cause": "直接以完整应用模式嵌入窄宽演示容器，未提供 embed=1 精简顶栏与静态降级海报。",
+      "fix_direction": "embed=1 模式剥离冗余一级导航，外层配真实首帧静态海报，并做嵌入式窄宽排版适配。"
+    },
+    {
+      "id": "AP-CROPPED-SPECIMEN-THUMB",
+      "title": "盲目裁切作品标本缩略图（切坏被审阅对象本身）",
+      "archetypes": [
+        "creation-studio",
+        "catalog-gallery"
+      ],
+      "dimensions": [
+        "D1",
+        "D6"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "audit:genimages-studio",
+      "observable_signal": "对 UI 设计稿或 4K 标本盲目使用 object-cover 居中裁切，导致首屏主标题字母被切掉，破坏审稿可信度。",
+      "root_cause": "套用通用照片墙裁切规则，忽视了设计稿边缘与顶部的关键排版信息。",
+      "fix_direction": "设计作品缩略图按画幅完整装裱（contain 或顶部对齐智能裁切），确保标题与核心构图完整可见。"
+    },
+    {
+      "id": "AP-HUMAN-AGENT-MIXUP",
+      "title": "人机界面错位：在人类主阅读流中直接倾倒原始代码/JSON",
+      "archetypes": [
+        "operational-workbench",
+        "creation-studio",
+        "analytics-dashboard"
+      ],
+      "dimensions": [
+        "D3",
+        "D4",
+        "D8"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "retrospective:taste-atelier-v2",
+      "observable_signal": "面对人类设计师/产品负责人的主画布中直接平铺大段 CSS、HTML 或 JSON 源码，而不是渲染可交互的活态预览（如 iframe 动效沙盒或视觉标本）。",
+      "root_cause": "混淆了人类消费的感官界面（Human Surface）与机器消费的代码载荷（Agent Payload）。",
+      "fix_direction": "主画布 100% 呈现可交互、可感知的活态预览，将所有原始源码与结构化 JSON 收纳进右上角二级「Agent 交付抽屉」按需查看或一键复制。"
     }
   ]
 }

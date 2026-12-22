@@ -1,0 +1,806 @@
+{
+  "schema_version": 1,
+  "id": "onlook-com",
+  "source_url": "https://www.onlook.com/",
+  "surface_archetype": "product-launch-site",
+  "title": "Onlook — The Developer Tool for Visual Engineers · 1:1 Dissection Blueprint",
+  "layout_summary": "9-band 1:1 coordinate-bound layout (1440x7200px): StickyBar(Sticky Top Navigation Ba) -> StackSection(The Developer Tool for V) -> StackSection(Villainterest - Product ) -> BentoGrid(Your product, your taste) -> StackSection(Supported by you & 28,43) -> StackSection(Tens of thousands of bui) -> +3 bands",
+  "canvas": {
+    "width": 1440,
+    "height": 7200,
+    "full_image": "media/full-desktop.jpg",
+    "hero_image": "media/hero-desktop.jpg"
+  },
+  "navigation_graph": [
+    {
+      "from": "top-nav-product",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Product"
+    },
+    {
+      "from": "top-nav-resources",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "Resources"
+    },
+    {
+      "from": "top-nav-about",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "About"
+    },
+    {
+      "from": "top-nav-28-4k",
+      "to": "https://github.com/onlook-dev/onlook",
+      "intent": "navigate",
+      "label": "28.4k"
+    },
+    {
+      "from": "top-nav-en",
+      "to": "#top-nav",
+      "intent": "scroll_to",
+      "label": "EN"
+    },
+    {
+      "from": "top-nav-join-the-linux-waitlist",
+      "to": "/waitlist?os=linux",
+      "intent": "navigate",
+      "label": "Join the Linux waitlist"
+    },
+    {
+      "from": "hero-new-now-available-for-windo",
+      "to": "/install",
+      "intent": "navigate",
+      "label": "New Now available for Windows"
+    },
+    {
+      "from": "hero-join-the-linux-waitlist",
+      "to": "/waitlist?os=linux",
+      "intent": "navigate",
+      "label": "Join the Linux waitlist"
+    },
+    {
+      "from": "hero-other-platforms",
+      "to": "#hero",
+      "intent": "scroll_to",
+      "label": "Other platforms"
+    },
+    {
+      "from": "hero-also-for-apple-silicon-inte",
+      "to": "#hero",
+      "intent": "scroll_to",
+      "label": "Also for Apple Silicon · Intel · Windows"
+    },
+    {
+      "from": "band-5-supported-by-you-28-435-o-3",
+      "to": "https://github.com/onlook-dev/onlook",
+      "intent": "navigate",
+      "label": "Contribute to Onlook"
+    },
+    {
+      "from": "faq-read-our-faqs",
+      "to": "/faq",
+      "intent": "navigate",
+      "label": "Read our FAQs"
+    },
+    {
+      "from": "faq-is-there-a-free-version-of-o",
+      "to": "#faq",
+      "intent": "scroll_to",
+      "label": "Is there a free version of Onlook?"
+    },
+    {
+      "from": "faq-why-would-i-use-onlook",
+      "to": "#faq",
+      "intent": "scroll_to",
+      "label": "Why would I use Onlook?"
+    },
+    {
+      "from": "faq-why-is-onlook-open-source",
+      "to": "#faq",
+      "intent": "scroll_to",
+      "label": "Why is Onlook open-source?"
+    },
+    {
+      "from": "band-8-bring-your-team-to-onlook-3",
+      "to": "/waitlist?os=linux",
+      "intent": "navigate",
+      "label": "Join the Linux waitlist"
+    },
+    {
+      "from": "band-8-bring-your-team-to-onlook-4",
+      "to": "#band-8-bring-your-team-to-onlook",
+      "intent": "scroll_to",
+      "label": "Other platforms"
+    },
+    {
+      "from": "site-footer-about",
+      "to": "/about",
+      "intent": "navigate",
+      "label": "About"
+    },
+    {
+      "from": "site-footer-why-onlook",
+      "to": "/why-onlook",
+      "intent": "navigate",
+      "label": "Why Onlook"
+    },
+    {
+      "from": "site-footer-what-is-a-visual-eng",
+      "to": "/visual-engineer",
+      "intent": "navigate",
+      "label": "What is a Visual Engineer?"
+    },
+    {
+      "from": "site-footer-faq",
+      "to": "/faq",
+      "intent": "navigate",
+      "label": "FAQ"
+    },
+    {
+      "from": "site-footer-blog",
+      "to": "https://onlook.substack.com",
+      "intent": "navigate",
+      "label": "Blog"
+    }
+  ],
+  "root": {
+    "id": "page-root",
+    "role": "page",
+    "label": "Onlook — The Developer Tool for Visual Engineers",
+    "children": [
+      {
+        "id": "top-nav",
+        "type": "StickyBar",
+        "role": "global-navigation",
+        "label": "Sticky Top Navigation Bar",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 48
+        },
+        "props": {
+          "sticky": true
+        },
+        "children": [
+          {
+            "id": "top-nav-product",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Product",
+            "bbox": {
+              "x": 290,
+              "y": 8,
+              "width": 72,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Product"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-resources",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Resources",
+            "bbox": {
+              "x": 378,
+              "y": 8,
+              "width": 90,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "Resources"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-about",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "About",
+            "bbox": {
+              "x": 484,
+              "y": 8,
+              "width": 59,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "About"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-28-4k",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "28.4k",
+            "bbox": {
+              "x": 559,
+              "y": 8,
+              "width": 64,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/onlook-dev/onlook",
+                "label": "28.4k"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-en",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "EN",
+            "bbox": {
+              "x": 980,
+              "y": 8,
+              "width": 63,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#top-nav",
+                "label": "EN"
+              }
+            ]
+          },
+          {
+            "id": "top-nav-join-the-linux-waitlist",
+            "type": "Action",
+            "role": "nav-action",
+            "label": "Join the Linux waitlist",
+            "bbox": {
+              "x": 1059,
+              "y": 8,
+              "width": 192,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/waitlist?os=linux",
+                "label": "Join the Linux waitlist"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hero",
+        "type": "StackSection",
+        "role": "hero-opening",
+        "label": "The Developer Tool for Visual Engineers",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 720
+        },
+        "children": [
+          {
+            "id": "hero-the-developer-tool-for-visu",
+            "type": "ContentBlock",
+            "role": "hero-headline",
+            "label": "The Developer Tool for Visual Engineers",
+            "bbox": {
+              "x": 427,
+              "y": 213,
+              "width": 587,
+              "height": 125
+            }
+          },
+          {
+            "id": "hero-new-now-available-for-windo",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "New Now available for Windows",
+            "bbox": {
+              "x": 597,
+              "y": 179,
+              "width": 246,
+              "height": 30
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/install",
+                "label": "New Now available for Windows"
+              }
+            ]
+          },
+          {
+            "id": "hero-join-the-linux-waitlist",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Join the Linux waitlist",
+            "bbox": {
+              "x": 604,
+              "y": 488,
+              "width": 198,
+              "height": 36
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/waitlist?os=linux",
+                "label": "Join the Linux waitlist"
+              }
+            ]
+          },
+          {
+            "id": "hero-other-platforms",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Other platforms",
+            "bbox": {
+              "x": 803,
+              "y": 488,
+              "width": 33,
+              "height": 36
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#hero",
+                "label": "Other platforms"
+              }
+            ]
+          },
+          {
+            "id": "hero-also-for-apple-silicon-inte",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Also for Apple Silicon · Intel · Windows",
+            "bbox": {
+              "x": 595,
+              "y": 536,
+              "width": 250,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#hero",
+                "label": "Also for Apple Silicon · Intel · Windows"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "features",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Villainterest - Product Notes",
+        "bbox": {
+          "x": 0,
+          "y": 720,
+          "width": 1440,
+          "height": 808
+        }
+      },
+      {
+        "id": "what-you-can-do",
+        "type": "BentoGrid",
+        "role": "feature-bento",
+        "label": "Your product, your taste, real code. No mockups to rebuild, no creative limits.",
+        "bbox": {
+          "x": 272,
+          "y": 1528,
+          "width": 896,
+          "height": 1379
+        },
+        "children": [
+          {
+            "id": "what-you-can-do-your-product-you",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Your product, your taste, real code. No mockups to rebuild, no c",
+            "bbox": {
+              "x": 296,
+              "y": 1656,
+              "width": 848,
+              "height": 83
+            }
+          }
+        ]
+      },
+      {
+        "id": "band-5-supported-by-you-28-435-o",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Supported by you & 28,435 other builders",
+        "bbox": {
+          "x": 0,
+          "y": 2939,
+          "width": 1440,
+          "height": 692
+        },
+        "children": [
+          {
+            "id": "band-5-supported-by-you-28-435-o-2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Supported by you & 28,435 other builders",
+            "bbox": {
+              "x": 555,
+              "y": 3195,
+              "width": 330,
+              "height": 80
+            }
+          },
+          {
+            "id": "band-5-supported-by-you-28-435-o-3",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Contribute to Onlook",
+            "bbox": {
+              "x": 622,
+              "y": 3339,
+              "width": 197,
+              "height": 36
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://github.com/onlook-dev/onlook",
+                "label": "Contribute to Onlook"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-6-tens-of-thousands-of-buil",
+        "type": "StackSection",
+        "role": "content-section",
+        "label": "Tens of thousands of builders love Onlook",
+        "bbox": {
+          "x": 144,
+          "y": 3631,
+          "width": 1152,
+          "height": 1340
+        },
+        "children": [
+          {
+            "id": "band-6-tens-of-thousands-of-buil-2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Tens of thousands of builders love Onlook",
+            "bbox": {
+              "x": 176,
+              "y": 3823,
+              "width": 896,
+              "height": 132
+            }
+          }
+        ]
+      },
+      {
+        "id": "faq",
+        "type": "SplitStage",
+        "role": "content-section",
+        "label": "Frequently asked questions",
+        "bbox": {
+          "x": 0,
+          "y": 4971,
+          "width": 1440,
+          "height": 984
+        },
+        "children": [
+          {
+            "id": "faq-frequently-asked-questions",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Frequently asked questions",
+            "bbox": {
+              "x": 144,
+              "y": 5179,
+              "width": 417,
+              "height": 132
+            }
+          },
+          {
+            "id": "faq-read-our-faqs",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Read our FAQs",
+            "bbox": {
+              "x": 144,
+              "y": 5359,
+              "width": 148,
+              "height": 32
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/faq",
+                "label": "Read our FAQs"
+              }
+            ]
+          },
+          {
+            "id": "faq-is-there-a-free-version-of-o",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Is there a free version of Onlook?",
+            "bbox": {
+              "x": 744,
+              "y": 5187,
+              "width": 552,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#faq",
+                "label": "Is there a free version of Onlook?"
+              }
+            ]
+          },
+          {
+            "id": "faq-why-would-i-use-onlook",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Why would I use Onlook?",
+            "bbox": {
+              "x": 744,
+              "y": 5379,
+              "width": 552,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#faq",
+                "label": "Why would I use Onlook?"
+              }
+            ]
+          },
+          {
+            "id": "faq-why-is-onlook-open-source",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Why is Onlook open-source?",
+            "bbox": {
+              "x": 744,
+              "y": 5695,
+              "width": 552,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#faq",
+                "label": "Why is Onlook open-source?"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "band-8-bring-your-team-to-onlook",
+        "type": "SplitStage",
+        "role": "content-section",
+        "label": "Bring your team to Onlook today",
+        "bbox": {
+          "x": 144,
+          "y": 5955,
+          "width": 1152,
+          "height": 450
+        },
+        "children": [
+          {
+            "id": "band-8-bring-your-team-to-onlook-2",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Bring your team to Onlook today",
+            "bbox": {
+              "x": 857,
+              "y": 6083,
+              "width": 407,
+              "height": 126
+            }
+          },
+          {
+            "id": "band-8-bring-your-team-to-onlook-3",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Join the Linux waitlist",
+            "bbox": {
+              "x": 1033,
+              "y": 6241,
+              "width": 198,
+              "height": 36
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/waitlist?os=linux",
+                "label": "Join the Linux waitlist"
+              }
+            ]
+          },
+          {
+            "id": "band-8-bring-your-team-to-onlook-4",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Other platforms",
+            "bbox": {
+              "x": 1231,
+              "y": 6241,
+              "width": 33,
+              "height": 36
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "scroll_to",
+                "target": "#band-8-bring-your-team-to-onlook",
+                "label": "Other platforms"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "site-footer",
+        "type": "FooterBand",
+        "role": "global-footer",
+        "label": "Company",
+        "bbox": {
+          "x": 0,
+          "y": 6501,
+          "width": 1440,
+          "height": 699
+        },
+        "children": [
+          {
+            "id": "site-footer-company",
+            "type": "ContentBlock",
+            "role": "section-heading",
+            "label": "Company",
+            "bbox": {
+              "x": 400,
+              "y": 6566,
+              "width": 180,
+              "height": 24
+            }
+          },
+          {
+            "id": "site-footer-about",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "About",
+            "bbox": {
+              "x": 400,
+              "y": 6608,
+              "width": 45,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/about",
+                "label": "About"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-why-onlook",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Why Onlook",
+            "bbox": {
+              "x": 400,
+              "y": 6648,
+              "width": 92,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/why-onlook",
+                "label": "Why Onlook"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-what-is-a-visual-eng",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "What is a Visual Engineer?",
+            "bbox": {
+              "x": 400,
+              "y": 6688,
+              "width": 120,
+              "height": 44
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/visual-engineer",
+                "label": "What is a Visual Engineer?"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-faq",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "FAQ",
+            "bbox": {
+              "x": 400,
+              "y": 6752,
+              "width": 31,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "/faq",
+                "label": "FAQ"
+              }
+            ]
+          },
+          {
+            "id": "site-footer-blog",
+            "type": "Action",
+            "role": "interactive-action",
+            "label": "Blog",
+            "bbox": {
+              "x": 400,
+              "y": 6792,
+              "width": 34,
+              "height": 20
+            },
+            "interactions": [
+              {
+                "trigger": "click",
+                "intent": "navigate",
+                "target": "https://onlook.substack.com",
+                "label": "Blog"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

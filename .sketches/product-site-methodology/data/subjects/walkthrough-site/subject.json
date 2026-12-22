@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "walkthrough-site",
+  "name": "ui-ux-walkthrough",
+  "domain": "ui-ux-walkthrough.aigotowork.work",
+  "url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "product_type": "product-launch-site",
+  "summary": "Editorial warm-paper technical launch site for UI UX Walkthrough, featuring a static-readable Playwright-vs-Walkthrough comparison matrix, embedded live atlas, and 4-path AI/CLI quickstart.",
+  "why_benchmark": "Demonstrates high signal-to-noise editorial light craft (#FAF7F2 warm paper, 1px hairlines, zero card bloat) where visitors grasp the core product differentiation statically without clicking.",
+  "do_not_copy": [
+    "Do not copy ui-ux-walkthrough's specific Field Notes meta_body case copy or badge wording",
+    "Do not replicate the nested embed chrome overlap inside #atlas (hide inner nav bar when embed=1)"
+  ],
+  "tags": [
+    "editorial-light",
+    "warm-paper",
+    "comparison-matrix",
+    "static-html",
+    "bilingual",
+    "product-launch-site"
+  ],
+  "facets": {
+    "layout": "facets/layout.json",
+    "visual": "facets/visual.json",
+    "motion": "facets/motion/spec.json",
+    "flows": "facets/flows.json",
+    "copy": "facets/copy.json",
+    "polish": "facets/polish.json"
+  }
+}

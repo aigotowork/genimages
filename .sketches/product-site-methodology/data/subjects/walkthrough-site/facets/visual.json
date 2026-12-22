@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "id": "walkthrough-compare",
+  "source_url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "captured_at": "2026-12-21T22:32:52Z",
+  "locator": {
+    "strategy": "selector",
+    "query": "#compare",
+    "resolved_tag": "section",
+    "heading_text": "同一个产品，同一个任务，两种截然不同的结论。"
+  },
+  "intent_and_boundary": {
+    "focus_lens": "structure",
+    "serves_archetypes": [
+      "product-launch-site"
+    ],
+    "why_it_works": "同一界面、同一任务下左右并排呈现‘传统测试通过’与‘走查发现 8px 遮挡并定位根因’，静态零点击即可读懂核心差异；顶部 3 场景切换胶囊证明能力可泛化，不局限于单个案例。",
+    "tradeoffs": "板块高度达 939px，若上方首屏未能快速交代品类，访客需向下滚动才能看到最核心的价值证明。",
+    "do_not_copy": [
+      "禁止直接照搬 ui-ux-walkthrough 的按钮遮挡案例文案与绿色/红色徽章措辞",
+      "禁止脱离目标产品的明暗极性与色板契约硬套暖白纸张底色"
+    ]
+  },
+  "visual_anchor": {
+    "desktop_crop": "media/visual-desktop.jpg",
+    "mobile_crop": "media/visual-mobile.jpg",
+    "desktop_bbox": {
+      "x": 0,
+      "y": 81,
+      "width": 1440,
+      "height": 939
+    },
+    "mobile_bbox": {
+      "x": 0,
+      "y": -293,
+      "width": 390,
+      "height": 1510
+    },
+    "states": []
+  },
+  "structure_skeleton": {
+    "skeleton_file": "skeleton.html",
+    "node_count": 59,
+    "max_depth": 7,
+    "layout_primitives": [
+      "grid(2c)",
+      "flex-row",
+      "flex-column",
+      "grid(1c)"
+    ],
+    "interactive_roles": [
+      "tablist",
+      "tab",
+      "tabpanel"
+    ]
+  },
+  "style_and_tokens": {
+    "tokens_file": "tokens.json",
+    "summary": {
+      "polarity": "light",
+      "container_display": "block",
+      "font_families": [
+        "Plus Jakarta Sans",
+        "JetBrains Mono"
+      ],
+      "heading_px": 38,
+      "body_px": 14.5,
+      "surface_colors": [
+        "rgba(5, 150, 105, 0.1)",
+        "rgba(225, 29, 72, 0.09)",
+        "rgba(255, 255, 255, 0.65)",
+        "rgba(15, 23, 42, 0.05)"
+      ],
+      "border_radii": [
+        "999px",
+        "16px",
+        "10px"
+      ],
+      "gaps": [
+        "10px",
+        "8px",
+        "14px",
+        "32px"
+      ]
+    }
+  },
+  "transfer_guide": {
+    "adaptation_rules": [
+      "保留 skeleton.html 中的网格/分栏拓扑与主次信息密度比例",
+      "将 tokens.json 中的表面色、强调色映射到目标项目的 DesignSystemSpec"
+    ],
+    "motion_spec_ref": null
+  },
+  "tokens": {
+    "polarity": "light",
+    "container": {
+      "display": "block",
+      "padding": "76px 0px",
+      "gap": "normal",
+      "max_width": "none",
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border": "1px solid rgba(15, 23, 42, 0.1)",
+      "border_radius": "0px"
+    },
+    "font_families": [
+      "Plus Jakarta Sans",
+      "JetBrains Mono"
+    ],
+    "surface_colors": [
+      "rgba(5, 150, 105, 0.1)",
+      "rgba(225, 29, 72, 0.09)",
+      "rgba(255, 255, 255, 0.65)",
+      "rgba(15, 23, 42, 0.05)",
+      "rgb(15, 23, 42)",
+      "rgb(255, 255, 255)"
+    ],
+    "text_colors": [
+      "rgb(15, 23, 42)",
+      "rgb(51, 65, 85)",
+      "rgb(4, 115, 84)",
+      "rgb(183, 19, 61)",
+      "rgb(71, 85, 105)",
+      "rgb(23, 75, 192)"
+    ],
+    "borders": [
+      "1px solid rgba(15, 23, 42, 0.1)",
+      "1px solid rgba(15, 23, 42, 0.18)",
+      "1px solid rgba(183, 19, 61, 0.24)",
+      "1px solid rgb(15, 23, 42)",
+      "1px solid rgba(4, 115, 84, 0.25)"
+    ],
+    "border_radii": [
+      "999px",
+      "16px",
+      "10px"
+    ],
+    "gaps": [
+      "10px",
+      "8px",
+      "14px",
+      "32px",
+      "12px",
+      "28px"
+    ],
+    "shadows": [],
+    "transitions": [
+      "background-color, border-color, color 0.18s, 0.18s, 0.18s cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1)"
+    ],
+    "typography_scale": [
+      {
+        "tag": "h2",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "38px",
+        "font_weight": "800",
+        "line_height": "43.32px",
+        "letter_spacing": "-1.064px",
+        "color": "rgb(15, 23, 42)",
+        "sample": "同一个产品，同一个任务，两种截然不同的结论。"
+      },
+      {
+        "tag": "p",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "14.5px",
+        "font_weight": "400",
+        "line_height": "23.925px",
+        "letter_spacing": "normal",
+        "color": "rgb(51, 65, 85)",
+        "sample": "自动化测试验证的是你提前想到的代码逻辑；UI UX Walkthrough 系统"
+      },
+      {
+        "tag": "button",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "13.5px",
+        "font_weight": "600",
+        "line_height": "21.6px",
+        "letter_spacing": "normal",
+        "color": "rgb(255, 255, 255)",
+        "sample": "查看参数并复制命令"
+      },
+      {
+        "tag": "button",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "13.5px",
+        "font_weight": "600",
+        "line_height": "21.6px",
+        "letter_spacing": "normal",
+        "color": "rgb(51, 65, 85)",
+        "sample": "工具栏按钮热区遮挡"
+      },
+      {
+        "tag": "button",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "13.5px",
+        "font_weight": "600",
+        "line_height": "21.6px",
+        "letter_spacing": "normal",
+        "color": "rgb(51, 65, 85)",
+        "sample": "提交无反馈导致重复点击"
+      },
+      {
+        "tag": "p",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "15px",
+        "font_weight": "600",
+        "line_height": "24px",
+        "letter_spacing": "normal",
+        "color": "rgb(15, 23, 42)",
+        "sample": "在 Field Notes 中打开作品详情，展开元信息面板，并复制导出 CLI "
+      },
+      {
+        "tag": "h3",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "19px",
+        "font_weight": "700",
+        "line_height": "24.7px",
+        "letter_spacing": "-0.38px",
+        "color": "rgb(15, 23, 42)",
+        "sample": "Playwright / 单元测试"
+      },
+      {
+        "tag": "h3",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "19px",
+        "font_weight": "700",
+        "line_height": "24.7px",
+        "letter_spacing": "-0.38px",
+        "color": "rgb(15, 23, 42)",
+        "sample": "UI UX Walkthrough 洁净室走查"
+      },
+      {
+        "tag": "p",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "13.5px",
+        "font_weight": "400",
+        "line_height": "20.925px",
+        "letter_spacing": "normal",
+        "color": "rgb(15, 23, 42)",
+        "sample": "meta_body 组件直接倾倒原始 JSON 且缺失 item_detail."
+      },
+      {
+        "tag": "p",
+        "font_family": "Plus Jakarta Sans",
+        "font_size": "14.5px",
+        "font_weight": "400",
+        "line_height": "23.925px",
+        "letter_spacing": "normal",
+        "color": "rgb(51, 65, 85)",
+        "sample": "代码一点报错都没有，但真实用户为了复制一行命令却要在滚动框里折腾半天。 两者互补"
+      }
+    ]
+  },
+  "skeleton_html": "<section>\n  <div>\n    <div data-layout=\"grid\">\n      <div>\n        <div>01 / 为什么测试全绿依然不好用</div>\n        <h2>同一个产品，同一个任务，两种截然不同的结论。</h2>\n      </div>\n      <p>自动化测试验证的是你提前想到的代码逻辑；UI UX Walkthrough 系统性...</p>\n    </div>\n    <div role=\"tablist\" aria-label=\"方案对比\" data-layout=\"flex-row\">\n      <button type=\"button\" role=\"tab\" aria-selected=\"true\" data-layout=\"flex-row\">查看参数并复制命令</button>\n      <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-row\">工具栏按钮热区遮挡</button>\n      <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-layout=\"flex-row\">提交无反馈导致重复点击</button>\n    </div>\n    <div role=\"tabpanel\">\n      <div data-layout=\"flex-row\">\n        <span data-layout=\"flex-row\">同一用户任务</span>\n        <p>在 Field Notes 中打开作品详情，展开元信息面板，并复制导出 CLI 命令。</p>\n      </div>\n      <div data-layout=\"grid\">\n        <div data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>传统自动化测试 (E2E / 单测)</span>\n            <span data-layout=\"flex-row\">✓ 全部测试通过</span>\n          </div>\n          <h3>Playwright / 单元测试</h3>\n          <ul data-layout=\"grid\">\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">✓</span>\n              <span>点击作品卡片 → 详情页正常渲染</span>\n            </li>\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">✓</span>\n              <span>点击 Metadata 按钮 → aria-expanded=\"true\"</span>\n            </li>\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">✓</span>\n              <span>断言 #meta_body 可见 → 通过</span>\n            </li>\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">✓</span>\n              <span>断言文本包含 \"field-notes export\" → 通过</span>\n            </li>\n          </ul>\n          <div>4 项断言全部通过（0.6s），判定可以合并上线。</div>\n        </div>\n        <div data-layout=\"flex-column\">\n          <div data-layout=\"flex-row\">\n            <span>UI UX WALKTHROUGH 走查</span>\n            <span data-layout=\"flex-row\">✗ 发现真实体验断点</span>\n          </div>\n          <h3>UI UX Walkthrough 洁净室走查</h3>\n          <ul data-layout=\"grid\">\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">!</span>\n              <span>用户展开元信息，预期看到清晰字段与一键复制。</span>\n            </li>\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">!</span>\n              <span>实际看到固定高度滚动框里的整段原始 JSON。</span>\n            </li>\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">!</span>\n              <span>必须在内层滚动框里翻找并手动拖选命令。</span>\n            </li>\n            <li data-layout=\"grid\">\n              <span data-layout=\"grid\">!</span>\n              <span>记录状态帧 F-03（预期落差），附实拍截图与组件热区。</span>\n            </li>\n          </ul>\n          <div>捕获 1 处体验落差 · 2 项违反体验规范 · 缺失 1 个核心操作（copy_...</div>\n          <div>\n            <span data-layout=\"flex-row\">定位到的根因</span>\n            <p>meta_body 组件直接倾倒原始 JSON 且缺失 item_detail.m...</p>\n          </div>\n        </div>\n      </div>\n      <p>\n        <strong>代码一点报错都没有，但真实用户为了复制一行命令却要在滚动框里折腾半天。</strong>\n      </p>\n    </div>\n  </div>\n</section>\n"
+}

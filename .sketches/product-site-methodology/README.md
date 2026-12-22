@@ -51,6 +51,8 @@
 
 ## 三、目录索引
 
+- **项目内 PM 治理（哲学 / 路线 / 架构图 / 任务）**：[.pm/charter.md](.pm/charter.md) · [.pm/roadmap.md](.pm/roadmap.md) · [.pm/map.md](.pm/map.md) · [.pm/tasks.md](.pm/tasks.md)
+- **原子多模态采集工具箱（块切片 / 动效 / 转化流）**：[scripts/extract_block.mjs](scripts/extract_block.mjs)（遵守 [packet-schema.json](patterns/packet-schema.json)） · [scripts/capture_motion.mjs](scripts/capture_motion.mjs) · [scripts/inspect_sitemap.mjs](scripts/inspect_sitemap.mjs)
 - **产品品位与评判大脑（全形态通用）**：[judgment/README.md](judgment/README.md) · [judgment/charter.md](judgment/charter.md)（四层八维品位模型、三档标尺把“平庸”列为缺陷、10 大可扩展场景原型 `archetypes.json`、4 套用户期望契约 `expectations/presets.json`、双活账本 `ledgers/` 与自维护引擎 `judgment/engine.py`）
 - **体系架构与契约**：[ARCHITECTURE.md](ARCHITECTURE.md)（工具即技能、技能即工具的三层嵌套架构） · [pipeline.json](pipeline.json)（机器可读 6 阶段 DAG 与回退清单）
 - **全局基线**：[00-principles-and-antipatterns.md](00-principles-and-antipatterns.md)（6 条公理、7 大反模式、L0–L3 术语分级）

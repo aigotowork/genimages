@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "source_url": "https://resend.com/",
+  "highlights": [
+    {
+      "title": "Monochrome-to-Color Ecosystem Icon Activation",
+      "category": "visual-restraint",
+      "evidence": "All 13 primary SDK language tabs render as monochrome fine-line icons by default; only the active tab illuminates in its native brand color while dynamically filtering the secondary framework tabs below.",
+      "why_it_matters": "Eliminates multi-logo color soup while preserving instant scanability across 22 ecosystem combinations."
+    },
+    {
+      "title": "Comprehensive prefers-reduced-motion Discipline",
+      "category": "accessibility",
+      "evidence": "13 distinct @media (prefers-reduced-motion) blocks detected in motion.css: pauses marquee/spin loops (.animate-scroll-x, .animate-globe-spin), downgrades slide/scale entrances to clean opacity fade-in, and zeros out view-transition durations.",
+      "why_it_matters": "Motion degrades intentionally to subtle opacity fades rather than breaking layout or leaving elements invisible."
+    },
+    {
+      "title": "Keyboard & ARIA Tablist Semantics",
+      "category": "interaction-craft",
+      "evidence": "SDK stage uses nested role='tablist', role='tab' with aria-selected, role='tabpanel', and explicit aria-label='Copy to clipboard' with data-state feedback.",
+      "why_it_matters": "Complex multi-tier code switchers stay keyboard-operable and screen-reader legible."
+    },
+    {
+      "title": "Hairline Dark Surface Hierarchy Without Neon Glow",
+      "category": "surface-craft",
+      "evidence": "Uses 1px translucent hairline borders (rgba(214,235,253,0.19) and rgb(33,38,41)) and restrained text contrast (#F0F0F0 primary, #A1A4A5 muted) with zero heavy box-shadows.",
+      "why_it_matters": "Creates precision instrument depth on OLED black without generic purple-blue AI glow."
+    }
+  ],
+  "accessibility_and_motion": {
+    "reduced_motion_rules_detected": 13,
+    "focus_and_aria": "Explicit role='tablist'/tab/tabpanel hierarchy and aria-label on icon-only copy controls.",
+    "transition_curve": "150ms–200ms cubic-bezier(0.4, 0, 0.2, 1) across interactive controls; 1000ms ease-in-out for sticky header reveal."
+  },
+  "tradeoffs": [
+    "3D WebGL hero cube adds ~3.5s initial load and visual weight before interactive proof appears below the fold.",
+    "Unselected monochrome language icons reduce instant brand recognition for visitors scanning passively without clicking.",
+    "13,198px total document height relies heavily on scroll stamina to reach deliverability and telemetry proof."
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "resend-com",
+  "name": "Resend",
+  "domain": "resend.com",
+  "url": "https://resend.com/",
+  "product_type": "product-launch-site",
+  "summary": "Developer-first email API launch site combining a monochrome-to-color 22-tab SDK stage, interactive test sandbox, MCP agent setup, and restrained OLED dark craft.",
+  "why_benchmark": "Proves how a technical infrastructure launch page can show real multi-language SDK integration, AI agent MCP setup, and deliverability depth without visual clutter or SaaS card bloat.",
+  "do_not_copy": [
+    "Do not copy Resend brand names, email-sending sample payloads, or bespoke 3D WebGL hero cube assets",
+    "Do not blindly transplant pure #000000 OLED surfaces onto light-mode or editorial products"
+  ],
+  "tags": [
+    "developer-tools",
+    "dark-oled",
+    "sdk-tabs",
+    "mcp-ready",
+    "product-launch-site"
+  ],
+  "facets": {
+    "layout": "facets/layout.json",
+    "visual": "facets/visual.json",
+    "motion": "facets/motion/spec.json",
+    "flows": "facets/flows.json",
+    "copy": "facets/copy.json",
+    "polish": "facets/polish.json"
+  }
+}

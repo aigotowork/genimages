@@ -1,0 +1,321 @@
+{
+  "schema_version": 1,
+  "source_url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+  "mode": "choreography",
+  "captured_at": "2026-12-22T01:36:13Z",
+  "contact_sheet": "media/motion-contact-sheet.jpg",
+  "css_file": "motion.css",
+  "sandbox_file": "sandbox.html",
+  "reduced_motion_rules_detected": 4,
+  "css_stats": {
+    "keyframes_count": 1,
+    "motion_rules_count": 13,
+    "reduced_motion_blocks_count": 4
+  },
+  "choreography_groups": [
+    {
+      "id": "reveal",
+      "name": "reveal",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 5,
+      "duration_ms": 380,
+      "raw_duration_ms": 380,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div#compare-panel",
+        "div.evidence-brief.reveal",
+        "div.before-after-grid.reveal",
+        "div.bias-table.reveal"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": null
+    },
+    {
+      "id": "pulsedot",
+      "name": "pulseDot",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 1,
+      "duration_ms": 2400,
+      "raw_duration_ms": 2400,
+      "easing": "linear",
+      "iterations": 2,
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "span.status-dot"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "boxShadow": "rgba(5, 150, 105, 0.16) 0px 0px 0px 3px",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "boxShadow": "rgba(5, 150, 105, 0.05) 0px 0px 0px 6px",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "boxShadow": "rgba(5, 150, 105, 0.16) 0px 0px 0px 3px",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes pulseDot { \n  0%, 100% { box-shadow: rgba(5, 150, 105, 0.16) 0px 0px 0px 3px; }\n  50% { box-shadow: rgba(5, 150, 105, 0.05) 0px 0px 0px 6px; }\n}"
+    }
+  ],
+  "animations_detected": [
+    {
+      "kind": "CSSAnimation",
+      "target": "span.status-dot",
+      "tag": "span",
+      "name": "pulseDot",
+      "animationName": "pulseDot",
+      "playState": "running",
+      "duration": 2400,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 2,
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "boxShadow": "rgba(5, 150, 105, 0.16) 0px 0px 0px 3px",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "boxShadow": "rgba(5, 150, 105, 0.05) 0px 0px 0px 6px",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "boxShadow": "rgba(5, 150, 105, 0.16) 0px 0px 0px 3px",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div#compare-panel",
+      "tag": "div",
+      "name": "reveal",
+      "animationName": "reveal",
+      "playState": "running",
+      "duration": 380,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-650",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.evidence-brief.reveal",
+      "tag": "div",
+      "name": "reveal",
+      "animationName": "reveal",
+      "playState": "running",
+      "duration": 380,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-1300",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.before-after-grid.reveal",
+      "tag": "div",
+      "name": "reveal",
+      "animationName": "reveal",
+      "playState": "running",
+      "duration": 380,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-1300",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.bias-table.reveal",
+      "tag": "div",
+      "name": "reveal",
+      "animationName": "reveal",
+      "playState": "running",
+      "duration": 380,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-2600",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div#atlas-stage",
+      "tag": "div",
+      "name": "reveal",
+      "animationName": "reveal",
+      "playState": "running",
+      "duration": 380,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-3250",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    }
+  ],
+  "style_diffs": [],
+  "keyframes": [
+    {
+      "step": 0,
+      "progress_pct": 0,
+      "file": "media/motion-frame-0.jpg",
+      "scrollY": 0
+    },
+    {
+      "step": 1,
+      "progress_pct": 25,
+      "file": "media/motion-frame-1.jpg",
+      "scrollY": 700
+    },
+    {
+      "step": 2,
+      "progress_pct": 50,
+      "file": "media/motion-frame-2.jpg",
+      "scrollY": 1400
+    },
+    {
+      "step": 3,
+      "progress_pct": 75,
+      "file": "media/motion-frame-3.jpg",
+      "scrollY": 2100
+    },
+    {
+      "step": 4,
+      "progress_pct": 100,
+      "file": "media/motion-frame-4.jpg",
+      "scrollY": 2800
+    }
+  ]
+}

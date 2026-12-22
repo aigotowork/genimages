@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en" data-reduced-motion="false">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Real Choreography Sandbox · onlook.com</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-2: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --ink: #18181b;
+      --muted: #71717a;
+      --accent: #18181b;
+      --accent-blue: #2563eb;
+      --accent-soft: #eff6ff;
+      --speed: 1;
+      --tr-dur: 150ms;
+      --tr-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn:active { transform: scale(0.97); }
+    .btn.is-primary {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+    .btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+    .btn.is-warn {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg .btn { border: none; background: transparent; padding: 4px 8px; color: var(--muted); }
+    .seg .btn.is-active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .scrub-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 200px;
+      min-width: 170px;
+    }
+    .scrub-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    input[type="range"] { flex: 1; accent-color: var(--ink); cursor: pointer; }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .stage {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-title { font-size: 12px; font-weight: 600; color: var(--ink); }
+    .pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Staggered Choreography Stage */
+    .stagger-stage {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 10px;
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #111216;
+      min-height: 164px;
+      align-content: center;
+    }
+    .stagger-tile {
+      height: 68px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: linear-gradient(155deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px;
+      color: #f4f4f5;
+      will-change: transform, opacity;
+    }
+    .stagger-tile .idx {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: rgba(255,255,255,0.65);
+    }
+    .stagger-tile .delay-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: #93c5fd;
+    }
+
+    /* Multi-Track Choreography Timeline */
+    .tracks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .track-row {
+      display: grid;
+      grid-template-columns: 185px 1fr 110px;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .track-row:hover { border-color: var(--border-strong); background: var(--surface-2); }
+    @media (max-width: 640px) {
+      .track-row { grid-template-columns: 1fr; }
+    }
+    .track-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .track-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-sub { font-size: 11px; color: var(--muted); }
+    .track-lane {
+      position: relative;
+      height: 36px;
+      border-radius: 6px;
+      background: #14161b;
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+    }
+    .track-specimen {
+      height: 20px;
+      min-width: 56px;
+      padding: 0 10px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #e4e4e7, #a1a1aa);
+      color: #09090b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform, opacity;
+    }
+    .track-timing {
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Tactile Transition Probe */
+    .probe-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .probe-card {
+      flex: 1 1 160px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      user-select: none;
+      transition: transform calc(var(--tr-dur) / var(--speed)) var(--tr-ease),
+                  border-color calc(var(--tr-dur) / var(--speed)) var(--tr-ease),
+                  background-color calc(var(--tr-dur) / var(--speed)) var(--tr-ease);
+    }
+    .probe-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--ink);
+      background: var(--surface);
+    }
+    .probe-card:active { transform: translateY(0) scale(0.98); }
+
+    html[data-reduced-motion="true"] *,
+    html[data-reduced-motion="true"] *::before,
+    html[data-reduced-motion="true"] *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    /* Extracted @keyframes from onlook.com */
+@keyframes hero-intro { 
+  0% { opacity: 0; filter: blur(8px); translate: 0px 24px; }
+  100% { opacity: 1; filter: none; translate: 0px; }
+}
+
+@keyframes intro-choreography-module__maK-Fq__tileIn { 
+  0% { opacity: 0; transform: translateY(12px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0px) scale(1); }
+}
+
+@keyframes intro-choreography-module__maK-Fq__msgIn { 
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0px); }
+}
+
+@keyframes intro-choreography-module__maK-Fq__sendPulse { 
+  0% { transform: scale(1); }
+  40% { transform: scale(0.88); }
+  100% { transform: scale(1); }
+}
+
+@keyframes intro-choreography-module__maK-Fq__rowFlash { 
+  0% { background-color: rgba(255, 255, 255, 0.1); }
+  100% { background-color: rgba(0, 0, 0, 0); }
+}
+
+@keyframes intro-choreography-module__maK-Fq__frameIn { 
+  0% { opacity: 0; transform: translateY(16px) scale(0.955); }
+  100% { opacity: 1; transform: translateY(0px) scale(1); }
+}
+
+@keyframes intro-choreography-module__maK-Fq__sheenSweep { 
+  0% { transform: translate(-160%) skew(-18deg); }
+  100% { transform: translate(320%) skew(-18deg); }
+}
+
+@keyframes shimmer-spin { 
+  0% { --shimmer-angle: 0deg; opacity: 0.9; }
+  12% { --shimmer-angle: 43.2deg; opacity: 0; }
+  38% { --shimmer-angle: 136.8deg; opacity: 0; }
+  50% { --shimmer-angle: 180deg; opacity: 0.9; }
+  62% { --shimmer-angle: 223.2deg; opacity: 0; }
+  88% { --shimmer-angle: 316.8deg; opacity: 0; }
+  100% { --shimmer-angle: 360deg; opacity: 0.9; }
+}
+
+@keyframes waitlist-bar-fade-in { 
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0px); }
+}
+
+@keyframes waitlist-bar-flicker { 
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  30% { opacity: 0.2; }
+  50% { opacity: 1; }
+  75% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+@keyframes download-dock-shelf-in { 
+  0% { opacity: 0; translate: 0px 18px; scale: 0.98; }
+  100% { opacity: 1; translate: 0px; scale: 1; }
+}
+
+@keyframes download-dock-glow-in { 
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes download-dock-icon-in { 
+  0% { opacity: 0; translate: 0px 16px; scale: 0.88; }
+  100% { opacity: 1; translate: 0px; scale: 1; }
+}
+
+@keyframes download-rise-in { 
+  0% { opacity: 0; translate: 0px 14px; }
+  100% { opacity: 1; translate: 0px; }
+}
+
+@keyframes download-desk-settle { 
+  0%, 100% { transform: translate(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes install-cursor-arrive { 
+  0% { opacity: 0; translate: 10px 16px; }
+  8% { opacity: 1; }
+  12%, 94% { opacity: 1; translate: 0px; }
+  100% { opacity: 0; translate: 10px 16px; }
+}
+
+@keyframes install-tooltip-pop { 
+  0%, 12% { opacity: 0; translate: -50% 8px; scale: 0.9; }
+  19%, 94% { opacity: 1; translate: -50%; scale: 1; }
+  100% { opacity: 0; translate: -50% 8px; scale: 0.9; }
+}
+
+@keyframes install-drag-move { 
+  0%, 30% { translate: -6px; }
+  48% { translate: 16px -2px; }
+  56%, 88% { translate: 12px; }
+  100% { translate: -6px; }
+}
+
+@keyframes install-drag-tilt { 
+  0%, 30% { rotate: none; }
+  48% { rotate: 9deg; }
+  56%, 88% { rotate: 6deg; }
+  100% { rotate: none; }
+}
+
+@keyframes install-cursor-walk { 
+  0%, 60% { translate: 10px 80px; scale: 1; }
+  80% { translate: 0px; scale: 1; }
+  82% { translate: 0px; scale: 0.85; }
+  85%, 96% { translate: 0px; scale: 1; }
+  100% { translate: 10px 80px; scale: 1; }
+}
+
+@keyframes install-row-select { 
+  0%, 82% { color: var(--color-neutral-800); background-color: rgba(229, 229, 229, 0.7); }
+  85%, 96% { background-color: var(--color-blue-600); color: var(--color-white); }
+  100% { color: var(--color-neutral-800); background-color: rgba(229, 229, 229, 0.7); }
+}
+  </style>
+</head>
+<body>
+  <div class="toolbar" role="toolbar" aria-label="Choreography Playback Controls">
+    <button type="button" class="btn is-primary" id="btn-replay">Replay All</button>
+    <button type="button" class="btn" id="btn-pause">Pause</button>
+    <div class="seg" role="group" aria-label="Playback Speed">
+      <button type="button" class="btn" data-speed="0.5">0.5x</button>
+      <button type="button" class="btn is-active" data-speed="1">1x</button>
+      <button type="button" class="btn" data-speed="2">2x</button>
+    </div>
+    <label class="scrub-wrap">
+      <span class="scrub-label">Timeline</span>
+      <input type="range" id="scrub" min="0" max="100" value="0" step="1" />
+      <span class="mono" id="scrub-val">0% · 0ms</span>
+    </label>
+    <button type="button" class="btn" id="btn-reduced" aria-pressed="false">Reduced Motion: Off</button>
+  </div>
+
+  <main class="stage">
+    <section class="panel" id="stagger-panel" style="display:none;">
+      <div class="panel-head">
+        <span class="panel-title" id="stagger-title">Staggered Entrance Choreography</span>
+        <span class="pill" id="stagger-pill"></span>
+      </div>
+      <div class="stagger-stage" id="stagger-stage"></div>
+      <div class="mono" id="stagger-meta"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Extracted Live Animations &amp; Keyframes (onlook.com)</span>
+        <span class="pill" id="tracks-pill"></span>
+      </div>
+      <div class="tracks-list" id="tracks-list"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Interactive Transition Probe</span>
+        <span class="pill">150ms · cubic-bezier(0.4, 0, 0.2, 1)</span>
+      </div>
+      <div class="probe-row">
+        <div class="probe-card" tabindex="0"><strong>Hover Lift</strong><div class="mono">Extracted curve &amp; timing</div></div>
+        <div class="probe-card" tabindex="0"><strong>Press Detent</strong><div class="mono">Click &amp; hold to feel response</div></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const SPEC = {"sourceUrl":"https://www.onlook.com/","hostLabel":"onlook.com","primaryStagger":{"id":"hero-intro","name":"hero-intro","kind":"CSSAnimation","role":"staggered-choreography","count":16,"duration_ms":1000,"raw_duration_ms":1000,"easing":"linear","iterations":1,"fill":"backwards","stagger_ms":120,"unique_delays_ms":[0,120,240,360,720],"sample_targets":["div.hero-intro.relative","h1.hero-intro.text-center","p.hero-intro.text-foreground-secondary","p.text-foreground-secondary.text-center"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.16, 1, 0.3, 1)","composite":"auto","opacity":"0","translate":"0px 24px","filter":"blur(8px)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.16, 1, 0.3, 1)","composite":"auto","opacity":"1","translate":"0px","filter":"none","computedOffset":1}],"css_keyframes":"@keyframes hero-intro { \n  0% { opacity: 0; filter: blur(8px); translate: 0px 24px; }\n  100% { opacity: 1; filter: none; translate: 0px; }\n}"},"entranceTracks":[{"id":"hero-intro","name":"hero-intro","kind":"CSSAnimation","role":"staggered-choreography","count":16,"duration_ms":1000,"raw_duration_ms":1000,"easing":"linear","iterations":1,"fill":"backwards","stagger_ms":120,"unique_delays_ms":[0,120,240,360,720],"sample_targets":["div.hero-intro.relative","h1.hero-intro.text-center","p.hero-intro.text-foreground-secondary","p.text-foreground-secondary.text-center"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.16, 1, 0.3, 1)","composite":"auto","opacity":"0","translate":"0px 24px","filter":"blur(8px)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.16, 1, 0.3, 1)","composite":"auto","opacity":"1","translate":"0px","filter":"none","computedOffset":1}],"css_keyframes":"@keyframes hero-intro { \n  0% { opacity: 0; filter: blur(8px); translate: 0px 24px; }\n  100% { opacity: 1; filter: none; translate: 0px; }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__tileIn","kind":"CSSAnimation","role":"staggered-choreography","count":93,"duration_ms":700,"raw_duration_ms":700,"easing":"linear","iterations":1,"fill":"both","stagger_ms":10,"unique_delays_ms":[450,540,550,630,640,650,720,730,740,750,810,820,830,840,850,910,920,930,940,950,1010,1020,1030,1040],"sample_targets":["div.group","div.w-full.bg-zinc-800/60","div.flex.w-full"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"0","transform":"translateY(12px) scale(0.98)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"1","transform":"translateY(0px) scale(1)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__tileIn { \n  0% { opacity: 0; transform: translateY(12px) scale(0.98); }\n  100% { opacity: 1; transform: translateY(0px) scale(1); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__msgIn","kind":"CSSAnimation","role":"entrance-reveal","count":17,"duration_ms":350,"raw_duration_ms":350,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[0],"sample_targets":["div.relative.group","div.truncate.intro-choreography-module__maK-Fq__msgIn"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"0","transform":"translateY(8px)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"1","transform":"translateY(0px)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__msgIn { \n  0% { opacity: 0; transform: translateY(8px); }\n  100% { opacity: 1; transform: translateY(0px); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__sendPulse","kind":"CSSAnimation","role":"entrance-reveal","count":6,"duration_ms":300,"raw_duration_ms":300,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[0],"sample_targets":["span.flex.items-center"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.455, 0.03, 0.515, 0.955)","composite":"auto","transform":"scale(1)","computedOffset":0},{"offset":0.4,"easing":"cubic-bezier(0.455, 0.03, 0.515, 0.955)","composite":"auto","transform":"scale(0.88)","computedOffset":0.4},{"offset":1,"easing":"cubic-bezier(0.455, 0.03, 0.515, 0.955)","composite":"auto","transform":"scale(1)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__sendPulse { \n  0% { transform: scale(1); }\n  40% { transform: scale(0.88); }\n  100% { transform: scale(1); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__rowFlash","kind":"CSSAnimation","role":"entrance-reveal","count":4,"duration_ms":1300,"raw_duration_ms":1300,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[200],"sample_targets":["div.intro-choreography-module__maK-Fq__rowRevealInner.intro-choreography-module__maK-Fq__rowFlash"],"keyframes":[{"offset":0,"easing":"ease-out","composite":"auto","backgroundColor":"rgba(255, 255, 255, 0.1)","computedOffset":0},{"offset":1,"easing":"ease-out","composite":"auto","backgroundColor":"rgba(0, 0, 0, 0)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__rowFlash { \n  0% { background-color: rgba(255, 255, 255, 0.1); }\n  100% { background-color: rgba(0, 0, 0, 0); }\n}"}],"loopTracks":[],"allTracks":[{"id":"hero-intro","name":"hero-intro","kind":"CSSAnimation","role":"staggered-choreography","count":16,"duration_ms":1000,"raw_duration_ms":1000,"easing":"linear","iterations":1,"fill":"backwards","stagger_ms":120,"unique_delays_ms":[0,120,240,360,720],"sample_targets":["div.hero-intro.relative","h1.hero-intro.text-center","p.hero-intro.text-foreground-secondary","p.text-foreground-secondary.text-center"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.16, 1, 0.3, 1)","composite":"auto","opacity":"0","translate":"0px 24px","filter":"blur(8px)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.16, 1, 0.3, 1)","composite":"auto","opacity":"1","translate":"0px","filter":"none","computedOffset":1}],"css_keyframes":"@keyframes hero-intro { \n  0% { opacity: 0; filter: blur(8px); translate: 0px 24px; }\n  100% { opacity: 1; filter: none; translate: 0px; }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__tileIn","kind":"CSSAnimation","role":"staggered-choreography","count":93,"duration_ms":700,"raw_duration_ms":700,"easing":"linear","iterations":1,"fill":"both","stagger_ms":10,"unique_delays_ms":[450,540,550,630,640,650,720,730,740,750,810,820,830,840,850,910,920,930,940,950,1010,1020,1030,1040],"sample_targets":["div.group","div.w-full.bg-zinc-800/60","div.flex.w-full"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"0","transform":"translateY(12px) scale(0.98)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"1","transform":"translateY(0px) scale(1)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__tileIn { \n  0% { opacity: 0; transform: translateY(12px) scale(0.98); }\n  100% { opacity: 1; transform: translateY(0px) scale(1); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__msgIn","kind":"CSSAnimation","role":"entrance-reveal","count":17,"duration_ms":350,"raw_duration_ms":350,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[0],"sample_targets":["div.relative.group","div.truncate.intro-choreography-module__maK-Fq__msgIn"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"0","transform":"translateY(8px)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"1","transform":"translateY(0px)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__msgIn { \n  0% { opacity: 0; transform: translateY(8px); }\n  100% { opacity: 1; transform: translateY(0px); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__sendPulse","kind":"CSSAnimation","role":"entrance-reveal","count":6,"duration_ms":300,"raw_duration_ms":300,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[0],"sample_targets":["span.flex.items-center"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.455, 0.03, 0.515, 0.955)","composite":"auto","transform":"scale(1)","computedOffset":0},{"offset":0.4,"easing":"cubic-bezier(0.455, 0.03, 0.515, 0.955)","composite":"auto","transform":"scale(0.88)","computedOffset":0.4},{"offset":1,"easing":"cubic-bezier(0.455, 0.03, 0.515, 0.955)","composite":"auto","transform":"scale(1)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__sendPulse { \n  0% { transform: scale(1); }\n  40% { transform: scale(0.88); }\n  100% { transform: scale(1); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__rowFlash","kind":"CSSAnimation","role":"entrance-reveal","count":4,"duration_ms":1300,"raw_duration_ms":1300,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[200],"sample_targets":["div.intro-choreography-module__maK-Fq__rowRevealInner.intro-choreography-module__maK-Fq__rowFlash"],"keyframes":[{"offset":0,"easing":"ease-out","composite":"auto","backgroundColor":"rgba(255, 255, 255, 0.1)","computedOffset":0},{"offset":1,"easing":"ease-out","composite":"auto","backgroundColor":"rgba(0, 0, 0, 0)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__rowFlash { \n  0% { background-color: rgba(255, 255, 255, 0.1); }\n  100% { background-color: rgba(0, 0, 0, 0); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__frameIn","kind":"CSSAnimation","role":"entrance-reveal","count":3,"duration_ms":750,"raw_duration_ms":750,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[0],"sample_targets":["div.relative.flex"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"0","transform":"translateY(16px) scale(0.955)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.23, 1, 0.32, 1)","composite":"auto","opacity":"1","transform":"translateY(0px) scale(1)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__frameIn { \n  0% { opacity: 0; transform: translateY(16px) scale(0.955); }\n  100% { opacity: 1; transform: translateY(0px) scale(1); }\n}"},{"id":"intro-choreography-module-mak-fq","name":"intro-choreography-module__maK-Fq__sheenSweep","kind":"CSSAnimation","role":"entrance-reveal","count":3,"duration_ms":1100,"raw_duration_ms":1100,"easing":"linear","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[280],"sample_targets":["span.intro-choreography-module__maK-Fq__sheen"],"keyframes":[{"offset":0,"easing":"cubic-bezier(0.645, 0.045, 0.355, 1)","composite":"auto","transform":"translate(-160%) skew(-18deg, 0deg)","computedOffset":0},{"offset":1,"easing":"cubic-bezier(0.645, 0.045, 0.355, 1)","composite":"auto","transform":"translate(320%) skew(-18deg, 0deg)","computedOffset":1}],"css_keyframes":"@keyframes intro-choreography-module__maK-Fq__sheenSweep { \n  0% { transform: translate(-160%) skew(-18deg); }\n  100% { transform: translate(320%) skew(-18deg); }\n}"},{"id":"waapi-animation","name":"waapi-animation","kind":"WAAPI","role":"entrance-reveal","count":1,"duration_ms":500,"raw_duration_ms":500,"easing":"linear(0 0%, 0.0143 2.0408163265306123%, 0.0525 4.081632653061225%, 0.1082 6.122448979591837%, 0.1759 8.16326530612245%, 0.2509 10.204081632653061%, 0.3297 12.244897959183673%, 0.4092 14.285714285714285%, 0.487 16.3265306122449%, 0.5614 18.367346938775512%, 0.6311 20.408163265306126%, 0.6953 22.44897959183674%, 0.7534 24.48979591836735%, 0.8052 26.530612244897963%, 0.8507 28.571428571428577%, 0.89 30.612244897959187%, 0.9235 32.6530612244898%, 0.9516 34.69387755102041%, 0.9747 36.73469387755102%, 0.9933 38.77551020408163%, 1.0079 40.81632653061224%, 1.0189 42.85714285714285%, 1.027 44.89795918367346%, 1.0325 46.93877551020407%, 1.0359 48.97959183673468%, 1.0375 51.02040816326529%, 1.0377 53.0612244897959%, 1.0369 55.10204081632651%, 1.0352 57.14285714285712%, 1.0329 59.18367346938773%, 1.0303 61.224489795918345%, 1.0274 63.26530612244896%, 1.0244 65.30612244897958%, 1.0214 67.3469387755102%, 1.0185 69.38775510204081%, 1.0157 71.42857142857143%, 1.0131 73.46938775510205%, 1.0108 75.51020408163266%, 1.0087 77.55102040816328%, 1.0068 79.5918367346939%, 1.0051 81.63265306122452%, 1.0037 83.67346938775512%, 1.0025 85.71428571428572%, 1.0015 87.75510204081634%, 1.0007 89.79591836734696%, 1.0001 91.83673469387756%, 0.9996 93.87755102040816%, 0.9992 95.91836734693878%, 0.9989 97.9591836734694%, 1 100%)","iterations":1,"fill":"both","stagger_ms":0,"unique_delays_ms":[0],"sample_targets":["div.pointer-events-auto.w-full"],"keyframes":[{"easing":"linear","composite":"auto","opacity":"1","computedOffset":0},{"easing":"linear","composite":"auto","opacity":"0","computedOffset":1}],"css_keyframes":null}],"primaryTransition":{"durationMs":150,"easing":"cubic-bezier(0.4, 0, 0.2, 1)"},"reducedMotionRulesCount":8};
+      const root = document.documentElement;
+      const btnReplay = document.getElementById('btn-replay');
+      const btnPause = document.getElementById('btn-pause');
+      const btnReduced = document.getElementById('btn-reduced');
+      const speedBtns = Array.from(document.querySelectorAll('[data-speed]'));
+      const scrub = document.getElementById('scrub');
+      const scrubVal = document.getElementById('scrub-val');
+      const staggerPanel = document.getElementById('stagger-panel');
+      const staggerTitle = document.getElementById('stagger-title');
+      const staggerPill = document.getElementById('stagger-pill');
+      const staggerStage = document.getElementById('stagger-stage');
+      const staggerMeta = document.getElementById('stagger-meta');
+      const tracksList = document.getElementById('tracks-list');
+      const tracksPill = document.getElementById('tracks-pill');
+
+      let speed = 1;
+      let reduced = false;
+      let paused = false;
+      let activeAnims = [];
+      let totalTimelineMs = 1600;
+      let rafId = null;
+
+      function cleanKeyframes(kfs) {
+        if (!Array.isArray(kfs) || kfs.length < 2) return null;
+        const mapped = kfs.map((kf) => {
+          const out = {};
+          for (const [k, v] of Object.entries(kf)) {
+            if (['offset', 'computedOffset', 'easing', 'composite'].includes(k)) {
+              if (k === 'offset' && typeof v === 'number') out.offset = v;
+              continue;
+            }
+            if (typeof v === 'string' || typeof v === 'number') out[k] = v;
+          }
+          return out;
+        }).filter((o) => Object.keys(o).some((k) => k !== 'offset'));
+        return mapped.length >= 2 ? mapped : null;
+      }
+
+      function animateSpecimen(el, track, delayMs) {
+        const dur = Math.max(120, Math.min(track.duration_ms || 600, 6000));
+        const iter = track.iterations === 'infinite' ? Infinity : (Number(track.iterations) || 1);
+        const ease = (track.easing && !String(track.easing).startsWith('linear(')) ? track.easing : 'cubic-bezier(0.22, 1, 0.36, 1)';
+        const waapiKfs = cleanKeyframes(track.keyframes);
+
+        if (waapiKfs && typeof el.animate === 'function') {
+          const anim = el.animate(waapiKfs, {
+            duration: dur,
+            delay: delayMs,
+            easing: ease,
+            iterations: iter,
+            fill: 'both',
+          });
+          anim.playbackRate = speed;
+          if (paused) anim.pause();
+          activeAnims.push(anim);
+          return dur + delayMs;
+        }
+
+        // Fallback to real extracted CSS @keyframes animation
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        const iterStr = iter === Infinity ? 'infinite' : String(iter);
+        el.style.animation = track.name + ' ' + dur + 'ms ' + ease + ' ' + delayMs + 'ms ' + iterStr + ' both';
+        const elAnims = el.getAnimations ? el.getAnimations() : [];
+        for (const a of elAnims) {
+          a.playbackRate = speed;
+          if (paused) a.pause();
+          activeAnims.push(a);
+        }
+        return dur + delayMs;
+      }
+
+      function buildStage() {
+        activeAnims.forEach((a) => { try { a.cancel(); } catch {} });
+        activeAnims = [];
+        let maxEnd = 1200;
+
+        // 1. Primary Staggered Choreography Stage (e.g. tileIn / hero-intro)
+        if (SPEC.primaryStagger) {
+          const g = SPEC.primaryStagger;
+          staggerPanel.style.display = 'flex';
+          staggerTitle.textContent = 'Staggered Choreography · ' + g.name;
+          staggerPill.textContent = g.count + ' elements · +' + g.stagger_ms + 'ms stagger · ' + g.duration_ms + 'ms';
+          staggerMeta.textContent = 'easing: ' + g.easing + ' | delays: ' + g.unique_delays_ms.slice(0, 8).map((d) => d + 'ms').join(', ') + (g.unique_delays_ms.length > 8 ? ' ...' : '');
+          staggerStage.innerHTML = '';
+          const delays = g.unique_delays_ms.length >= 2
+            ? g.unique_delays_ms.slice(0, 12)
+            : Array.from({ length: 8 }, (_, i) => i * (g.stagger_ms || 60));
+          delays.forEach((d, idx) => {
+            const tile = document.createElement('div');
+            tile.className = 'stagger-tile';
+            tile.innerHTML = '<span class="idx">#' + String(idx + 1).padStart(2, '0') + '</span><span class="delay-tag">+' + d + 'ms</span>';
+            staggerStage.appendChild(tile);
+            const end = animateSpecimen(tile, g, d);
+            if (end > maxEnd && g.iterations !== 'infinite') maxEnd = end;
+          });
+        } else {
+          staggerPanel.style.display = 'none';
+        }
+
+        // 2. All Extracted Live Tracks
+        tracksList.innerHTML = '';
+        const tracks = SPEC.allTracks || [];
+        tracksPill.textContent = tracks.length + ' extracted tracks';
+        if (!tracks.length) {
+          const empty = document.createElement('div');
+          empty.className = 'mono';
+          empty.textContent = 'Transition-only surface (no @keyframes or WAAPI tracks active).';
+          tracksList.appendChild(empty);
+        } else {
+          tracks.forEach((track) => {
+            const row = document.createElement('div');
+            row.className = 'track-row';
+            row.title = 'Click to replay ' + track.name;
+
+            const meta = document.createElement('div');
+            meta.className = 'track-meta';
+            const nm = document.createElement('div');
+            nm.className = 'track-name';
+            nm.textContent = track.name;
+            const sub = document.createElement('div');
+            sub.className = 'track-sub';
+            sub.textContent = track.role + ' · ' + track.count + 'x · ' + track.kind;
+            meta.appendChild(nm);
+            meta.appendChild(sub);
+
+            const lane = document.createElement('div');
+            lane.className = 'track-lane';
+            const specimenCount = track.role === 'staggered-choreography' ? Math.min(5, Math.max(3, track.unique_delays_ms.length)) : 1;
+            const rowSpecimens = [];
+            for (let i = 0; i < specimenCount; i++) {
+              const sp = document.createElement('div');
+              sp.className = 'track-specimen';
+              sp.textContent = specimenCount > 1 ? ('+' + (track.unique_delays_ms[i] ?? i * (track.stagger_ms || 50)) + 'ms') : track.name.slice(0, 14);
+              lane.appendChild(sp);
+              rowSpecimens.push({ el: sp, delay: track.unique_delays_ms[i] ?? (i * (track.stagger_ms || 50)) });
+            }
+
+            const timing = document.createElement('div');
+            timing.className = 'track-timing';
+            timing.textContent = track.duration_ms + 'ms' + (track.iterations === 'infinite' ? ' · loop' : '');
+
+            row.appendChild(meta);
+            row.appendChild(lane);
+            row.appendChild(timing);
+            tracksList.appendChild(row);
+
+            rowSpecimens.forEach(({ el, delay }) => {
+              const end = animateSpecimen(el, track, delay);
+              if (end > maxEnd && track.iterations !== 'infinite') maxEnd = end;
+            });
+
+            row.addEventListener('click', () => {
+              rowSpecimens.forEach(({ el, delay }) => animateSpecimen(el, track, delay));
+            });
+          });
+        }
+
+        totalTimelineMs = Math.max(800, Math.min(maxEnd, 6000));
+        startScrubTracker();
+      }
+
+      function startScrubTracker() {
+        if (rafId) cancelAnimationFrame(rafId);
+        const tick = () => {
+          if (!paused && activeAnims.length > 0) {
+            const sample = activeAnims.find((a) => typeof a.currentTime === 'number');
+            if (sample && typeof sample.currentTime === 'number') {
+              const ms = Math.min(totalTimelineMs, Math.max(0, Math.round(sample.currentTime)));
+              const pct = Math.round((ms / totalTimelineMs) * 100);
+              scrub.value = String(pct);
+              scrubVal.textContent = pct + '% · ' + ms + 'ms';
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+
+      scrub.addEventListener('input', () => {
+        const pct = Number(scrub.value);
+        const ms = Math.round((pct / 100) * totalTimelineMs);
+        scrubVal.textContent = pct + '% · ' + ms + 'ms';
+        paused = true;
+        btnPause.textContent = 'Play';
+        activeAnims.forEach((a) => {
+          try { a.pause(); a.currentTime = ms; } catch {}
+        });
+      });
+
+      btnReplay.addEventListener('click', () => {
+        paused = false;
+        btnPause.textContent = 'Pause';
+        buildStage();
+      });
+
+      btnPause.addEventListener('click', () => {
+        paused = !paused;
+        btnPause.textContent = paused ? 'Play' : 'Pause';
+        activeAnims.forEach((a) => {
+          try { paused ? a.pause() : a.play(); } catch {}
+        });
+      });
+
+      speedBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          speed = Number(btn.getAttribute('data-speed')) || 1;
+          root.style.setProperty('--speed', String(speed));
+          speedBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+          activeAnims.forEach((a) => { try { a.playbackRate = speed; } catch {} });
+        });
+      });
+
+      btnReduced.addEventListener('click', () => {
+        reduced = !reduced;
+        root.setAttribute('data-reduced-motion', String(reduced));
+        btnReduced.setAttribute('aria-pressed', String(reduced));
+        btnReduced.classList.toggle('is-warn', reduced);
+        btnReduced.textContent = reduced ? 'Reduced Motion: On' : 'Reduced Motion: Off';
+        if (reduced) {
+          activeAnims.forEach((a) => { try { a.finish(); } catch {} });
+        } else {
+          buildStage();
+        }
+      });
+
+      buildStage();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2116 @@
+{
+  "schema_version": 1,
+  "source_url": "https://resend.com/",
+  "mode": "choreography",
+  "captured_at": "2026-12-22T01:36:33Z",
+  "contact_sheet": "media/motion-contact-sheet.jpg",
+  "css_file": "motion.css",
+  "sandbox_file": "sandbox.html",
+  "reduced_motion_rules_detected": 13,
+  "css_stats": {
+    "keyframes_count": 32,
+    "motion_rules_count": 60,
+    "reduced_motion_blocks_count": 13
+  },
+  "choreography_groups": [
+    {
+      "id": "plop",
+      "name": "plop",
+      "kind": "CSSAnimation",
+      "role": "staggered-choreography",
+      "count": 12,
+      "duration_ms": 1000,
+      "raw_duration_ms": 1000,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 200,
+      "unique_delays_ms": [
+        100,
+        200,
+        400
+      ],
+      "sample_targets": [
+        "span.h-1.w-1"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes plop { \n  0%, 100% { opacity: 0.2; }\n  20% { opacity: 1; }\n}"
+    },
+    {
+      "id": "waapi-animation",
+      "name": "waapi-animation",
+      "kind": "WAAPI",
+      "role": "entrance-reveal",
+      "count": 3,
+      "duration_ms": 1050,
+      "raw_duration_ms": 1050,
+      "easing": "linear(0 0%, 0.0089 0.9615384615384616%, 0.0315 1.923076923076923%, 0.0628 2.8846153846153846%, 0.0994 3.8461538461538463%, 0.1389 4.8076923076923075%, 0.1797 5.769230769230769%, 0.2206 6.730769230769231%, 0.2611 7.6923076923076925%, 0.3004 8.653846153846153%, 0.3384 9.615384615384615%, 0.3749 10.576923076923077%, 0.4097 11.538461538461538%, 0.4428 12.5%, 0.4742 13.461538461538462%, 0.504 14.423076923076923%, 0.5323 15.384615384615385%, 0.5589 16.346153846153847%, 0.5841 17.307692307692307%, 0.6079 18.269230769230766%, 0.6303 19.230769230769226%, 0.6515 20.192307692307686%, 0.6715 21.153846153846146%, 0.6903 22.115384615384606%, 0.7081 23.076923076923066%, 0.7249 24.038461538461526%, 0.7406 24.99999999999999%, 0.7555 25.961538461538453%, 0.7696 26.923076923076913%, 0.7828 27.884615384615376%, 0.7953 28.84615384615384%, 0.807 29.8076923076923%, 0.8181 30.769230769230763%, 0.8286 31.730769230769226%, 0.8384 32.692307692307686%, 0.8477 33.653846153846146%, 0.8564 34.615384615384606%, 0.8647 35.576923076923066%, 0.8724 36.538461538461526%, 0.8798 37.499999999999986%, 0.8867 38.461538461538446%, 0.8932 39.423076923076906%, 0.8993 40.384615384615365%, 0.9051 41.346153846153825%, 0.9105 42.307692307692285%, 0.9157 43.269230769230745%, 0.9205 44.230769230769205%, 0.9251 45.192307692307665%, 0.9294 46.153846153846125%, 0.9334 47.115384615384585%, 0.9373 48.076923076923045%, 0.9409 49.038461538461505%, 0.9443 49.999999999999964%, 0.9475 50.961538461538424%, 0.9505 51.923076923076884%, 0.9533 52.884615384615344%, 0.956 53.846153846153804%, 0.9585 54.807692307692264%, 0.9609 55.769230769230724%, 0.9632 56.730769230769184%, 0.9653 57.692307692307644%, 0.9673 58.653846153846104%, 0.9691 59.61538461538456%, 0.9709 60.57692307692302%, 0.9726 61.53846153846148%, 0.9742 62.49999999999994%, 0.9756 63.4615384615384%, 0.977 64.42307692307686%, 0.9784 65.38461538461533%, 0.9796 66.3461538461538%, 0.9808 67.30769230769226%, 0.9819 68.26923076923073%, 0.9829 69.2307692307692%, 0.9839 70.19230769230766%, 0.9848 71.15384615384613%, 0.9857 72.1153846153846%, 0.9865 73.07692307692307%, 0.9873 74.03846153846153%, 0.988 75%, 0.9887 75.96153846153847%, 0.9894 76.92307692307693%, 0.99 77.8846153846154%, 0.9905 78.84615384615387%, 0.9911 79.80769230769234%, 0.9916 80.7692307692308%, 0.9921 81.73076923076925%, 0.9925 82.69230769230772%, 0.993 83.65384615384619%, 0.9934 84.61538461538464%, 0.9938 85.5769230769231%, 0.9941 86.53846153846156%, 0.9944 87.50000000000003%, 0.9948 88.46153846153848%, 0.9951 89.42307692307693%, 0.9954 90.3846153846154%, 0.9956 91.34615384615387%, 0.9959 92.30769230769232%, 0.9961 93.26923076923077%, 0.9963 94.23076923076924%, 0.9965 95.19230769230771%, 1 96.15384615384616%, 1 97.11538461538461%, 1 98.07692307692308%, 1 99.03846153846155%, 1 100%)",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        100
+      ],
+      "sample_targets": [
+        "div"
+      ],
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": null
+    },
+    {
+      "id": "header-slide-down-fade",
+      "name": "header-slide-down-fade",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 2,
+      "duration_ms": 1000,
+      "raw_duration_ms": 1000,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "header.sticky.top-0"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(-16px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes header-slide-down-fade { \n  0% { opacity: 0; transform: translateY(-16px); }\n  100% { opacity: 1; transform: translateY(0px); }\n}"
+    },
+    {
+      "id": "waapi-animation",
+      "name": "waapi-animation",
+      "kind": "WAAPI",
+      "role": "entrance-reveal",
+      "count": 2,
+      "duration_ms": 650,
+      "raw_duration_ms": 650,
+      "easing": "linear(0 0%, 0.0144 1.5625%, 0.0538 3.125%, 0.1123 4.6875%, 0.1848 6.25%, 0.2668 7.8125%, 0.3542 9.375%, 0.4436 10.9375%, 0.5321 12.5%, 0.6174 14.0625%, 0.6977 15.625%, 0.7716 17.1875%, 0.8384 18.75%, 0.8974 20.3125%, 0.9484 21.875%, 0.9915 23.4375%, 1.0269 25%, 1.0551 26.5625%, 1.0765 28.125%, 1.0918 29.6875%, 1.1018 31.25%, 1.1071 32.8125%, 1.1084 34.375%, 1.1065 35.9375%, 1.1019 37.5%, 1.0953 39.0625%, 1.0873 40.625%, 1.0783 42.1875%, 1.0688 43.75%, 1.0591 45.3125%, 1.0495 46.875%, 1.0404 48.4375%, 1.0317 50%, 1.0238 51.5625%, 1.0167 53.125%, 1.0104 54.6875%, 1.005 56.25%, 1.0004 57.8125%, 0.9967 59.375%, 0.9937 60.9375%, 0.9915 62.5%, 0.9899 64.0625%, 0.9889 65.625%, 0.9883 67.1875%, 0.9882 68.75%, 0.9885 70.3125%, 0.989 71.875%, 0.9898 73.4375%, 0.9906 75%, 0.9916 76.5625%, 0.9927 78.125%, 0.9937 79.6875%, 0.9948 81.25%, 0.9957 82.8125%, 0.9967 84.375%, 0.9975 85.9375%, 0.9983 87.5%, 0.999 89.0625%, 0.9995 90.625%, 1 92.1875%, 1.0004 93.75%, 1.0007 95.3125%, 1 96.875%, 1 98.4375%, 1 100%)",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.mb-2.flex"
+      ],
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": null
+    },
+    {
+      "id": "webgl-scale-in-fade",
+      "name": "webgl-scale-in-fade",
+      "kind": "CSSAnimation",
+      "role": "entrance-reveal",
+      "count": 1,
+      "duration_ms": 1000,
+      "raw_duration_ms": 1000,
+      "easing": "linear",
+      "iterations": 1,
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.relative.animate-webgl-scale-in-fade"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "scale(0.7)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "scale(1)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes webgl-scale-in-fade { \n  0% { opacity: 0; transform: scale(0.7); }\n  100% { opacity: 1; transform: scale(1); }\n}"
+    },
+    {
+      "id": "waapi-animation",
+      "name": "waapi-animation",
+      "kind": "WAAPI",
+      "role": "ambient-loop",
+      "count": 5,
+      "duration_ms": 1500,
+      "raw_duration_ms": 1500,
+      "easing": "cubic-bezier(0.36, 0.66, 0.6, 1)",
+      "iterations": "infinite",
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "div.absolute.inset-0"
+      ],
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0.4",
+          "computedOffset": 0.5
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": null
+    },
+    {
+      "id": "caret-blink",
+      "name": "caret-blink",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 4,
+      "duration_ms": 1200,
+      "raw_duration_ms": 1200,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "span.animate-caret-blink.ml-0.5"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 0.7,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.7
+        },
+        {
+          "offset": 1,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes caret-blink { \n  0% { opacity: 1; }\n  20% { opacity: 0; }\n  50% { opacity: 0; }\n  70% { opacity: 1; }\n  100% { opacity: 1; }\n}"
+    },
+    {
+      "id": "disco",
+      "name": "disco",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 4,
+      "duration_ms": 6000,
+      "raw_duration_ms": 6000,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "span.absolute.inset-0"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(360deg)",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes disco { \n  0% { transform: translateY(-50%) rotate(0deg); }\n  100% { transform: translateY(-50%) rotate(360deg); }\n}"
+    },
+    {
+      "id": "scroll-x",
+      "name": "scroll-x",
+      "kind": "CSSAnimation",
+      "role": "ambient-loop",
+      "count": 6,
+      "duration_ms": 12000,
+      "raw_duration_ms": 180000,
+      "easing": "linear",
+      "iterations": "infinite",
+      "fill": "none",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "ul.flex.shrink-0"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": "@keyframes scroll-x { \n  0% { transform: translate(0px); }\n  100% { transform: translate(calc(-100% - 32px)); }\n}"
+    },
+    {
+      "id": "opacity",
+      "name": "opacity",
+      "kind": "CSSTransition",
+      "role": "entrance-reveal",
+      "count": 1,
+      "duration_ms": 150,
+      "raw_duration_ms": 150,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "iterations": 1,
+      "fill": "backwards",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "header.sticky.top-0"
+      ],
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ],
+      "css_keyframes": null
+    },
+    {
+      "id": "ping",
+      "name": "ping",
+      "kind": "CSSKeyframes",
+      "role": "entrance-reveal",
+      "count": 1,
+      "duration_ms": 700,
+      "raw_duration_ms": 700,
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "stylesheet @keyframes"
+      ],
+      "keyframes": [],
+      "css_keyframes": "@keyframes ping { \n  75%, 100% { opacity: 0; transform: scale(2); }\n}"
+    },
+    {
+      "id": "rejected-shake",
+      "name": "rejected-shake",
+      "kind": "CSSKeyframes",
+      "role": "entrance-reveal",
+      "count": 1,
+      "duration_ms": 700,
+      "raw_duration_ms": 700,
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "iterations": 1,
+      "fill": "both",
+      "stagger_ms": 0,
+      "unique_delays_ms": [
+        0
+      ],
+      "sample_targets": [
+        "stylesheet @keyframes"
+      ],
+      "keyframes": [],
+      "css_keyframes": "@keyframes rejected-shake { \n  0%, 100% { transform: translate(0px); }\n  15% { transform: translate(-6px); }\n  30% { transform: translate(5px); }\n  45% { transform: translate(-4px); }\n  60% { transform: translate(3px); }\n  75% { transform: translate(-2px); }\n  90% { transform: translate(1px); }\n}"
+    }
+  ],
+  "animations_detected": [
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 100,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 200,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 400,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.animate-caret-blink.ml-0.5",
+      "tag": "span",
+      "name": "caret-blink",
+      "animationName": "caret-blink",
+      "playState": "running",
+      "duration": 1200,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 0.7,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.7
+        },
+        {
+          "offset": 1,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.absolute.inset-0",
+      "tag": "span",
+      "name": "disco",
+      "animationName": "disco",
+      "playState": "running",
+      "duration": 6000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "ul.flex.shrink-0",
+      "tag": "ul",
+      "name": "scroll-x",
+      "animationName": "scroll-x",
+      "playState": "running",
+      "duration": 180000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "ul.flex.shrink-0",
+      "tag": "ul",
+      "name": "scroll-x",
+      "animationName": "scroll-x",
+      "playState": "running",
+      "duration": 180000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "ul.flex.shrink-0",
+      "tag": "ul",
+      "name": "scroll-x",
+      "animationName": "scroll-x",
+      "playState": "running",
+      "duration": 180000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "initial-load",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.absolute.inset-0",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1500,
+      "easing": "cubic-bezier(0.36, 0.66, 0.6, 1)",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "both",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0.4",
+          "computedOffset": 0.5
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.absolute.inset-0",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1500,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "forwards",
+      "first_seen_step": "after-settle",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.03333333333333333,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.09672)",
+          "computedOffset": 0.03333333333333333
+        },
+        {
+          "offset": 0.06666666666666667,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.1907)",
+          "computedOffset": 0.06666666666666667
+        },
+        {
+          "offset": 0.1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.28089)",
+          "computedOffset": 0.1
+        },
+        {
+          "offset": 0.13333333333333333,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.36619)",
+          "computedOffset": 0.13333333333333333
+        },
+        {
+          "offset": 0.16666666666666666,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.44545)",
+          "computedOffset": 0.16666666666666666
+        },
+        {
+          "offset": 0.2,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.51762)",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.21666666666666667,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.55076)",
+          "computedOffset": 0.21666666666666667
+        },
+        {
+          "offset": 0.23333333333333334,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.58182)",
+          "computedOffset": 0.23333333333333334
+        },
+        {
+          "offset": 0.25,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.61075)",
+          "computedOffset": 0.25
+        }
+      ]
+    },
+    {
+      "kind": "CSSTransition",
+      "target": "a.relative.inline-flex",
+      "tag": "a",
+      "name": "scrollbar-color",
+      "transitionProperty": "scrollbar-color",
+      "playState": "running",
+      "duration": 200,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSTransition",
+      "target": "span.transition-all.opacity-100",
+      "tag": "span",
+      "name": "scrollbar-color",
+      "transitionProperty": "scrollbar-color",
+      "playState": "running",
+      "duration": 150,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 100,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 200,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 400,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "div.relative.animate-webgl-scale-in-fade",
+      "tag": "div",
+      "name": "webgl-scale-in-fade",
+      "animationName": "webgl-scale-in-fade",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "scale(0.7)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "scale(1)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.animate-caret-blink.ml-0.5",
+      "tag": "span",
+      "name": "caret-blink",
+      "animationName": "caret-blink",
+      "playState": "running",
+      "duration": 1200,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 0.7,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.7
+        },
+        {
+          "offset": 1,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.absolute.inset-0",
+      "tag": "span",
+      "name": "disco",
+      "animationName": "disco",
+      "playState": "running",
+      "duration": 6000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "ul.flex.shrink-0",
+      "tag": "ul",
+      "name": "scroll-x",
+      "animationName": "scroll-x",
+      "playState": "running",
+      "duration": 180000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "ul.flex.shrink-0",
+      "tag": "ul",
+      "name": "scroll-x",
+      "animationName": "scroll-x",
+      "playState": "running",
+      "duration": 180000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "ul.flex.shrink-0",
+      "tag": "ul",
+      "name": "scroll-x",
+      "animationName": "scroll-x",
+      "playState": "running",
+      "duration": 180000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(0px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translate(calc(-100% - 32px))",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.absolute.inset-0",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1500,
+      "easing": "cubic-bezier(0.36, 0.66, 0.6, 1)",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "both",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0.4",
+          "computedOffset": 0.5
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.absolute.inset-0",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1500,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "forwards",
+      "first_seen_step": "scroll-0",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.03333333333333333,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.09672)",
+          "computedOffset": 0.03333333333333333
+        },
+        {
+          "offset": 0.06666666666666667,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.1907)",
+          "computedOffset": 0.06666666666666667
+        },
+        {
+          "offset": 0.1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.28089)",
+          "computedOffset": 0.1
+        },
+        {
+          "offset": 0.13333333333333333,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.36619)",
+          "computedOffset": 0.13333333333333333
+        },
+        {
+          "offset": 0.16666666666666666,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.44545)",
+          "computedOffset": 0.16666666666666666
+        },
+        {
+          "offset": 0.2,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.51762)",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.21666666666666667,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.55076)",
+          "computedOffset": 0.21666666666666667
+        },
+        {
+          "offset": 0.23333333333333334,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.58182)",
+          "computedOffset": 0.23333333333333334
+        },
+        {
+          "offset": 0.25,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "scale(1.61075)",
+          "computedOffset": 0.25
+        }
+      ]
+    },
+    {
+      "kind": "CSSTransition",
+      "target": "header.sticky.top-0",
+      "tag": "header",
+      "name": "opacity",
+      "transitionProperty": "opacity",
+      "playState": "running",
+      "duration": 150,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "scroll-650",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "header.sticky.top-0",
+      "tag": "header",
+      "name": "header-slide-down-fade",
+      "animationName": "header-slide-down-fade",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-650",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(-16px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.animate-caret-blink.ml-0.5",
+      "tag": "span",
+      "name": "caret-blink",
+      "animationName": "caret-blink",
+      "playState": "running",
+      "duration": 1200,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1300",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 0.7,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.7
+        },
+        {
+          "offset": 1,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.absolute.inset-0",
+      "tag": "span",
+      "name": "disco",
+      "animationName": "disco",
+      "playState": "running",
+      "duration": 6000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1300",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.absolute.inset-0",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1500,
+      "easing": "cubic-bezier(0.36, 0.66, 0.6, 1)",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "both",
+      "first_seen_step": "scroll-1300",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0.4",
+          "computedOffset": 0.5
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "header.sticky.top-0",
+      "tag": "header",
+      "name": "header-slide-down-fade",
+      "animationName": "header-slide-down-fade",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "none",
+      "first_seen_step": "scroll-1950",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0",
+          "transform": "translateY(-16px)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "transform": "translateY(0px)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 100,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1950",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 200,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1950",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 400,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1950",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.animate-caret-blink.ml-0.5",
+      "tag": "span",
+      "name": "caret-blink",
+      "animationName": "caret-blink",
+      "playState": "running",
+      "duration": 1200,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1950",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 0.5,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0.5
+        },
+        {
+          "offset": 0.7,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.7
+        },
+        {
+          "offset": 1,
+          "easing": "ease-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.absolute.inset-0",
+      "tag": "span",
+      "name": "disco",
+      "animationName": "disco",
+      "playState": "running",
+      "duration": 6000,
+      "easing": "linear",
+      "delay": 0,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "scroll-1950",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(0deg)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "transform": "translateY(-50%) rotate(360deg)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.mb-2.flex",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 650,
+      "easing": "linear(0 0%, 0.0144 1.5625%, 0.0538 3.125%, 0.1123 4.6875%, 0.1848 6.25%, 0.2668 7.8125%, 0.3542 9.375%, 0.4436 10.9375%, 0.5321 12.5%, 0.6174 14.0625%, 0.6977 15.625%, 0.7716 17.1875%, 0.8384 18.75%, 0.8974 20.3125%, 0.9484 21.875%, 0.9915 23.4375%, 1.0269 25%, 1.0551 26.5625%, 1.0765 28.125%, 1.0918 29.6875%, 1.1018 31.25%, 1.1071 32.8125%, 1.1084 34.375%, 1.1065 35.9375%, 1.1019 37.5%, 1.0953 39.0625%, 1.0873 40.625%, 1.0783 42.1875%, 1.0688 43.75%, 1.0591 45.3125%, 1.0495 46.875%, 1.0404 48.4375%, 1.0317 50%, 1.0238 51.5625%, 1.0167 53.125%, 1.0104 54.6875%, 1.005 56.25%, 1.0004 57.8125%, 0.9967 59.375%, 0.9937 60.9375%, 0.9915 62.5%, 0.9899 64.0625%, 0.9889 65.625%, 0.9883 67.1875%, 0.9882 68.75%, 0.9885 70.3125%, 0.989 71.875%, 0.9898 73.4375%, 0.9906 75%, 0.9916 76.5625%, 0.9927 78.125%, 0.9937 79.6875%, 0.9948 81.25%, 0.9957 82.8125%, 0.9967 84.375%, 0.9975 85.9375%, 0.9983 87.5%, 0.999 89.0625%, 0.9995 90.625%, 1 92.1875%, 1.0004 93.75%, 1.0007 95.3125%, 1 96.875%, 1 98.4375%, 1 100%)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "scroll-2600",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1050,
+      "easing": "linear(0 0%, 0.0089 0.9615384615384616%, 0.0315 1.923076923076923%, 0.0628 2.8846153846153846%, 0.0994 3.8461538461538463%, 0.1389 4.8076923076923075%, 0.1797 5.769230769230769%, 0.2206 6.730769230769231%, 0.2611 7.6923076923076925%, 0.3004 8.653846153846153%, 0.3384 9.615384615384615%, 0.3749 10.576923076923077%, 0.4097 11.538461538461538%, 0.4428 12.5%, 0.4742 13.461538461538462%, 0.504 14.423076923076923%, 0.5323 15.384615384615385%, 0.5589 16.346153846153847%, 0.5841 17.307692307692307%, 0.6079 18.269230769230766%, 0.6303 19.230769230769226%, 0.6515 20.192307692307686%, 0.6715 21.153846153846146%, 0.6903 22.115384615384606%, 0.7081 23.076923076923066%, 0.7249 24.038461538461526%, 0.7406 24.99999999999999%, 0.7555 25.961538461538453%, 0.7696 26.923076923076913%, 0.7828 27.884615384615376%, 0.7953 28.84615384615384%, 0.807 29.8076923076923%, 0.8181 30.769230769230763%, 0.8286 31.730769230769226%, 0.8384 32.692307692307686%, 0.8477 33.653846153846146%, 0.8564 34.615384615384606%, 0.8647 35.576923076923066%, 0.8724 36.538461538461526%, 0.8798 37.499999999999986%, 0.8867 38.461538461538446%, 0.8932 39.423076923076906%, 0.8993 40.384615384615365%, 0.9051 41.346153846153825%, 0.9105 42.307692307692285%, 0.9157 43.269230769230745%, 0.9205 44.230769230769205%, 0.9251 45.192307692307665%, 0.9294 46.153846153846125%, 0.9334 47.115384615384585%, 0.9373 48.076923076923045%, 0.9409 49.038461538461505%, 0.9443 49.999999999999964%, 0.9475 50.961538461538424%, 0.9505 51.923076923076884%, 0.9533 52.884615384615344%, 0.956 53.846153846153804%, 0.9585 54.807692307692264%, 0.9609 55.769230769230724%, 0.9632 56.730769230769184%, 0.9653 57.692307692307644%, 0.9673 58.653846153846104%, 0.9691 59.61538461538456%, 0.9709 60.57692307692302%, 0.9726 61.53846153846148%, 0.9742 62.49999999999994%, 0.9756 63.4615384615384%, 0.977 64.42307692307686%, 0.9784 65.38461538461533%, 0.9796 66.3461538461538%, 0.9808 67.30769230769226%, 0.9819 68.26923076923073%, 0.9829 69.2307692307692%, 0.9839 70.19230769230766%, 0.9848 71.15384615384613%, 0.9857 72.1153846153846%, 0.9865 73.07692307692307%, 0.9873 74.03846153846153%, 0.988 75%, 0.9887 75.96153846153847%, 0.9894 76.92307692307693%, 0.99 77.8846153846154%, 0.9905 78.84615384615387%, 0.9911 79.80769230769234%, 0.9916 80.7692307692308%, 0.9921 81.73076923076925%, 0.9925 82.69230769230772%, 0.993 83.65384615384619%, 0.9934 84.61538461538464%, 0.9938 85.5769230769231%, 0.9941 86.53846153846156%, 0.9944 87.50000000000003%, 0.9948 88.46153846153848%, 0.9951 89.42307692307693%, 0.9954 90.3846153846154%, 0.9956 91.34615384615387%, 0.9959 92.30769230769232%, 0.9961 93.26923076923077%, 0.9963 94.23076923076924%, 0.9965 95.19230769230771%, 1 96.15384615384616%, 1 97.11538461538461%, 1 98.07692307692308%, 1 99.03846153846155%, 1 100%)",
+      "delay": 100,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "scroll-2600",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1050,
+      "easing": "linear(0 0%, 0.0089 0.9615384615384616%, 0.0315 1.923076923076923%, 0.0628 2.8846153846153846%, 0.0994 3.8461538461538463%, 0.1389 4.8076923076923075%, 0.1797 5.769230769230769%, 0.2206 6.730769230769231%, 0.2611 7.6923076923076925%, 0.3004 8.653846153846153%, 0.3384 9.615384615384615%, 0.3749 10.576923076923077%, 0.4097 11.538461538461538%, 0.4428 12.5%, 0.4742 13.461538461538462%, 0.504 14.423076923076923%, 0.5323 15.384615384615385%, 0.5589 16.346153846153847%, 0.5841 17.307692307692307%, 0.6079 18.269230769230766%, 0.6303 19.230769230769226%, 0.6515 20.192307692307686%, 0.6715 21.153846153846146%, 0.6903 22.115384615384606%, 0.7081 23.076923076923066%, 0.7249 24.038461538461526%, 0.7406 24.99999999999999%, 0.7555 25.961538461538453%, 0.7696 26.923076923076913%, 0.7828 27.884615384615376%, 0.7953 28.84615384615384%, 0.807 29.8076923076923%, 0.8181 30.769230769230763%, 0.8286 31.730769230769226%, 0.8384 32.692307692307686%, 0.8477 33.653846153846146%, 0.8564 34.615384615384606%, 0.8647 35.576923076923066%, 0.8724 36.538461538461526%, 0.8798 37.499999999999986%, 0.8867 38.461538461538446%, 0.8932 39.423076923076906%, 0.8993 40.384615384615365%, 0.9051 41.346153846153825%, 0.9105 42.307692307692285%, 0.9157 43.269230769230745%, 0.9205 44.230769230769205%, 0.9251 45.192307692307665%, 0.9294 46.153846153846125%, 0.9334 47.115384615384585%, 0.9373 48.076923076923045%, 0.9409 49.038461538461505%, 0.9443 49.999999999999964%, 0.9475 50.961538461538424%, 0.9505 51.923076923076884%, 0.9533 52.884615384615344%, 0.956 53.846153846153804%, 0.9585 54.807692307692264%, 0.9609 55.769230769230724%, 0.9632 56.730769230769184%, 0.9653 57.692307692307644%, 0.9673 58.653846153846104%, 0.9691 59.61538461538456%, 0.9709 60.57692307692302%, 0.9726 61.53846153846148%, 0.9742 62.49999999999994%, 0.9756 63.4615384615384%, 0.977 64.42307692307686%, 0.9784 65.38461538461533%, 0.9796 66.3461538461538%, 0.9808 67.30769230769226%, 0.9819 68.26923076923073%, 0.9829 69.2307692307692%, 0.9839 70.19230769230766%, 0.9848 71.15384615384613%, 0.9857 72.1153846153846%, 0.9865 73.07692307692307%, 0.9873 74.03846153846153%, 0.988 75%, 0.9887 75.96153846153847%, 0.9894 76.92307692307693%, 0.99 77.8846153846154%, 0.9905 78.84615384615387%, 0.9911 79.80769230769234%, 0.9916 80.7692307692308%, 0.9921 81.73076923076925%, 0.9925 82.69230769230772%, 0.993 83.65384615384619%, 0.9934 84.61538461538464%, 0.9938 85.5769230769231%, 0.9941 86.53846153846156%, 0.9944 87.50000000000003%, 0.9948 88.46153846153848%, 0.9951 89.42307692307693%, 0.9954 90.3846153846154%, 0.9956 91.34615384615387%, 0.9959 92.30769230769232%, 0.9961 93.26923076923077%, 0.9963 94.23076923076924%, 0.9965 95.19230769230771%, 1 96.15384615384616%, 1 97.11538461538461%, 1 98.07692307692308%, 1 99.03846153846155%, 1 100%)",
+      "delay": 100,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "scroll-3900",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSTransition",
+      "target": "a#base-ui-_R_veccltqbsdb_",
+      "tag": "a",
+      "name": "scrollbar-color",
+      "transitionProperty": "scrollbar-color",
+      "playState": "running",
+      "duration": 200,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSTransition",
+      "target": "a.relative.inline-flex",
+      "tag": "a",
+      "name": "scrollbar-color",
+      "transitionProperty": "scrollbar-color",
+      "playState": "running",
+      "duration": 200,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSTransition",
+      "target": "span.transition-all.opacity-100",
+      "tag": "span",
+      "name": "scrollbar-color",
+      "transitionProperty": "scrollbar-color",
+      "playState": "running",
+      "duration": 150,
+      "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "backwards",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 0
+        },
+        {
+          "offset": 1,
+          "easing": "linear",
+          "composite": "auto",
+          "scrollbarColor": "rgb(128, 128, 128) rgba(0, 0, 0, 0)",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 100,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 200,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "CSSAnimation",
+      "target": "span.h-1.w-1",
+      "tag": "span",
+      "name": "plop",
+      "animationName": "plop",
+      "playState": "running",
+      "duration": 1000,
+      "easing": "linear",
+      "delay": 400,
+      "iterations": "infinite",
+      "fill": "none",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "offset": 0,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 0
+        },
+        {
+          "offset": 0.2,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 0.2
+        },
+        {
+          "offset": 1,
+          "easing": "ease-in-out",
+          "composite": "auto",
+          "opacity": "0.2",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div.mb-2.flex",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 650,
+      "easing": "linear(0 0%, 0.0144 1.5625%, 0.0538 3.125%, 0.1123 4.6875%, 0.1848 6.25%, 0.2668 7.8125%, 0.3542 9.375%, 0.4436 10.9375%, 0.5321 12.5%, 0.6174 14.0625%, 0.6977 15.625%, 0.7716 17.1875%, 0.8384 18.75%, 0.8974 20.3125%, 0.9484 21.875%, 0.9915 23.4375%, 1.0269 25%, 1.0551 26.5625%, 1.0765 28.125%, 1.0918 29.6875%, 1.1018 31.25%, 1.1071 32.8125%, 1.1084 34.375%, 1.1065 35.9375%, 1.1019 37.5%, 1.0953 39.0625%, 1.0873 40.625%, 1.0783 42.1875%, 1.0688 43.75%, 1.0591 45.3125%, 1.0495 46.875%, 1.0404 48.4375%, 1.0317 50%, 1.0238 51.5625%, 1.0167 53.125%, 1.0104 54.6875%, 1.005 56.25%, 1.0004 57.8125%, 0.9967 59.375%, 0.9937 60.9375%, 0.9915 62.5%, 0.9899 64.0625%, 0.9889 65.625%, 0.9883 67.1875%, 0.9882 68.75%, 0.9885 70.3125%, 0.989 71.875%, 0.9898 73.4375%, 0.9906 75%, 0.9916 76.5625%, 0.9927 78.125%, 0.9937 79.6875%, 0.9948 81.25%, 0.9957 82.8125%, 0.9967 84.375%, 0.9975 85.9375%, 0.9983 87.5%, 0.999 89.0625%, 0.9995 90.625%, 1 92.1875%, 1.0004 93.75%, 1.0007 95.3125%, 1 96.875%, 1 98.4375%, 1 100%)",
+      "delay": 0,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    },
+    {
+      "kind": "WAAPI",
+      "target": "div",
+      "tag": "div",
+      "name": "waapi-animation",
+      "playState": "running",
+      "duration": 1050,
+      "easing": "linear(0 0%, 0.0089 0.9615384615384616%, 0.0315 1.923076923076923%, 0.0628 2.8846153846153846%, 0.0994 3.8461538461538463%, 0.1389 4.8076923076923075%, 0.1797 5.769230769230769%, 0.2206 6.730769230769231%, 0.2611 7.6923076923076925%, 0.3004 8.653846153846153%, 0.3384 9.615384615384615%, 0.3749 10.576923076923077%, 0.4097 11.538461538461538%, 0.4428 12.5%, 0.4742 13.461538461538462%, 0.504 14.423076923076923%, 0.5323 15.384615384615385%, 0.5589 16.346153846153847%, 0.5841 17.307692307692307%, 0.6079 18.269230769230766%, 0.6303 19.230769230769226%, 0.6515 20.192307692307686%, 0.6715 21.153846153846146%, 0.6903 22.115384615384606%, 0.7081 23.076923076923066%, 0.7249 24.038461538461526%, 0.7406 24.99999999999999%, 0.7555 25.961538461538453%, 0.7696 26.923076923076913%, 0.7828 27.884615384615376%, 0.7953 28.84615384615384%, 0.807 29.8076923076923%, 0.8181 30.769230769230763%, 0.8286 31.730769230769226%, 0.8384 32.692307692307686%, 0.8477 33.653846153846146%, 0.8564 34.615384615384606%, 0.8647 35.576923076923066%, 0.8724 36.538461538461526%, 0.8798 37.499999999999986%, 0.8867 38.461538461538446%, 0.8932 39.423076923076906%, 0.8993 40.384615384615365%, 0.9051 41.346153846153825%, 0.9105 42.307692307692285%, 0.9157 43.269230769230745%, 0.9205 44.230769230769205%, 0.9251 45.192307692307665%, 0.9294 46.153846153846125%, 0.9334 47.115384615384585%, 0.9373 48.076923076923045%, 0.9409 49.038461538461505%, 0.9443 49.999999999999964%, 0.9475 50.961538461538424%, 0.9505 51.923076923076884%, 0.9533 52.884615384615344%, 0.956 53.846153846153804%, 0.9585 54.807692307692264%, 0.9609 55.769230769230724%, 0.9632 56.730769230769184%, 0.9653 57.692307692307644%, 0.9673 58.653846153846104%, 0.9691 59.61538461538456%, 0.9709 60.57692307692302%, 0.9726 61.53846153846148%, 0.9742 62.49999999999994%, 0.9756 63.4615384615384%, 0.977 64.42307692307686%, 0.9784 65.38461538461533%, 0.9796 66.3461538461538%, 0.9808 67.30769230769226%, 0.9819 68.26923076923073%, 0.9829 69.2307692307692%, 0.9839 70.19230769230766%, 0.9848 71.15384615384613%, 0.9857 72.1153846153846%, 0.9865 73.07692307692307%, 0.9873 74.03846153846153%, 0.988 75%, 0.9887 75.96153846153847%, 0.9894 76.92307692307693%, 0.99 77.8846153846154%, 0.9905 78.84615384615387%, 0.9911 79.80769230769234%, 0.9916 80.7692307692308%, 0.9921 81.73076923076925%, 0.9925 82.69230769230772%, 0.993 83.65384615384619%, 0.9934 84.61538461538464%, 0.9938 85.5769230769231%, 0.9941 86.53846153846156%, 0.9944 87.50000000000003%, 0.9948 88.46153846153848%, 0.9951 89.42307692307693%, 0.9954 90.3846153846154%, 0.9956 91.34615384615387%, 0.9959 92.30769230769232%, 0.9961 93.26923076923077%, 0.9963 94.23076923076924%, 0.9965 95.19230769230771%, 1 96.15384615384616%, 1 97.11538461538461%, 1 98.07692307692308%, 1 99.03846153846155%, 1 100%)",
+      "delay": 100,
+      "iterations": 1,
+      "fill": "both",
+      "first_seen_step": "motion-step-4",
+      "keyframes": [
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "0",
+          "computedOffset": 0
+        },
+        {
+          "easing": "linear",
+          "composite": "auto",
+          "opacity": "1",
+          "computedOffset": 1
+        }
+      ]
+    }
+  ],
+  "style_diffs": [],
+  "keyframes": [
+    {
+      "step": 0,
+      "progress_pct": 0,
+      "file": "media/motion-frame-0.jpg",
+      "scrollY": 0
+    },
+    {
+      "step": 1,
+      "progress_pct": 25,
+      "file": "media/motion-frame-1.jpg",
+      "scrollY": 700
+    },
+    {
+      "step": 2,
+      "progress_pct": 50,
+      "file": "media/motion-frame-2.jpg",
+      "scrollY": 1400
+    },
+    {
+      "step": 3,
+      "progress_pct": 75,
+      "file": "media/motion-frame-3.jpg",
+      "scrollY": 2100
+    },
+    {
+      "step": 4,
+      "progress_pct": 100,
+      "file": "media/motion-frame-4.jpg",
+      "scrollY": 2800
+    }
+  ]
+}

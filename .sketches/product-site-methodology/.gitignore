@@ -1,9 +1,15 @@
-# Local capture binaries & lockfiles stay out of Git; JSON/Markdown contracts remain tracked
-patterns/specimens/*/capture/screens/
+# Keep mutable binary captures out of Git; track lightweight JSON/Markdown only.
+patterns/specimens/*/capture/screens/*.png
+patterns/specimens/*/capture/screens/*.jpg
+patterns/specimens/*/capture/screens/*.webp
 patterns/specimens/*/capture/rendered.html
-patterns/specimens/**/.curation.lock
-patterns/specimens/.inbox.jsonl.lock
-patterns/.usage.json.lock
-patterns/.catalog.json.lock
+patterns/specimens/.store.lock
+data/verdicts/*/screens/*
+data/walkthroughs/*/screens/*
+data/subjects/*/media/*.jpg
+data/subjects/*/media/*.png
+explorer/data/media/*
+explorer/data/subjects/*
+judgment/ledgers/.judgment.lock
 __pycache__/
 *.pyc

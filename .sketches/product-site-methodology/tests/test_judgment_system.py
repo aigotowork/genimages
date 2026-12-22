@@ -176,6 +176,38 @@ class JudgmentSystemTests(unittest.TestCase):
         brief = engine.compile_brief(["analytics-dashboard"], base_dir=self.sandbox)
         self.assertIn("UP-TEST-INGEST-FLOW", {u["id"] for u in brief["upgrade_patterns"]})
 
+    def test_diff_verdicts_and_taste_calibration_injection(self) -> None:
+        v1 = _make_base_verdict()
+        v1["dimension_scores"][2]["score"] = 70
+        v1["dimension_scores"][2]["band"] = "mediocre"
+        v1["mediocrity_findings"] = [
+            {"dimension": "D3", "symptom": "卡片堆叠过多字段", "evidence": "单卡 5 层标签噪声", "upgrade_ref": "UP-MEDIA-FIRST-GALLERY-TILE"}
+        ]
+        v2 = _make_base_verdict()
+        p1, p2 = self.sandbox / "v1.json", self.sandbox / "v2.json"
+        p1.write_text(json.dumps(v1, ensure_ascii=False), encoding="utf-8")
+        p2.write_text(json.dumps(v2, ensure_ascii=False), encoding="utf-8")
+        diff = engine.diff_verdicts(p1, p2, base_dir=self.sandbox)
+        self.assertTrue(diff["both_valid"])
+        self.assertGreater(diff["score_delta"], 0)
+        self.assertEqual(diff["resolved_mediocre"], ["D3"])
+        self.assertEqual(diff["regressions"], [])
+
+        cal = engine.add_calibration(
+            target="resend-com",
+            dimension="D6",
+            direction="underestimate",
+            note="纯黑 OLED 底色配合柔和 #F0F0F0 正文在精密暗黑开发工具中可接受，不应一刀切扣分",
+            archetypes=["product-launch-site"],
+            base_dir=self.sandbox,
+        )
+        self.assertEqual(cal["id"], "CAL-0001")
+        brief = engine.compile_brief(["product-launch-site"], base_dir=self.sandbox)
+        self.assertEqual(len(brief["taste_calibrations"]), 1)
+        md = engine.format_brief_markdown(brief)
+        self.assertIn("人机审美分歧校准", md)
+        self.assertIn("纯黑 OLED 底色", md)
+
 
 if __name__ == "__main__":
     unittest.main()

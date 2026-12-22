@@ -1,0 +1,198 @@
+{
+  "schema_version": 2,
+  "target": "ui-ux-walkthrough 官网 (zh)",
+  "mode": "audit",
+  "archetypes": [
+    "product-launch-site"
+  ],
+  "expectation_id": "editorial-light-craft",
+  "benchmark_refs": [
+    "Stripe",
+    "Linear",
+    "Raycast"
+  ],
+  "evidence_artifacts": {
+    "url": "https://ui-ux-walkthrough.aigotowork.work/zh/",
+    "viewports": [
+      "1440x900",
+      "390x844"
+    ],
+    "screenshots": [
+      "screens/desktop-hero.jpg",
+      "screens/desktop-compare.jpg",
+      "screens/desktop-atlas.jpg",
+      "screens/desktop-quickstart.jpg",
+      "screens/mobile-hero.jpg"
+    ],
+    "interactive_checks": [
+      "1440x900 视口点击 #compare 3 个场景 Tab（查看参数并复制命令 / 工具栏按钮热区遮挡 / 提交无反馈导致重复点击），均正常切换对照内容并更新 aria-selected=true",
+      "1440x900 视口在 #atlas 点击外层 4 个模式 Tab，iframe src 分别切换至 #mode=journeys / #mode=audit / #mode=studio / #mode=map；点击 iframe 内 '1 产品地图' 按钮触发视图切换，但实测内层顶栏在 embed=1 下仍完整显示并与外层 Tab 重叠",
+      "1440x900 视口在 #quickstart 依次点击 4 个接入方式 Tab（发给你的 AI 助手 / 接入 Agent Skill / 本地运行最小样例 / 安装 Python CLI），面板内容正确切换；点击首 Tab 的复制按钮后文案变为 '已复制 ✓'，剪贴板实测写入 351 字符",
+      "1440x900 视口点击顶栏 5 个锚点链接（#compare / #evidence / #cleanroom / #atlas / #quickstart），各目标 section 的 scroll-margin-top=81px，跳转后 targetTop=80-81px、headingTop=183-185px，全部避开 65px 顶栏零遮挡",
+      "1440x900 与 390x844 双端横向滚动溢出检查均为 false（scrollWidth === clientWidth），控制台 0 console errors、0 page errors、0 failed requests，滚动后 5/5 图片加载完成"
+    ]
+  },
+  "dimension_scores": [
+    {
+      "id": "D1",
+      "score": 76,
+      "band": "mediocre",
+      "evidence": "desktop-hero.jpg 与 mobile-hero.jpg 显示：暖白底色 rgb(250,247,242) 配 46px/55.2px 深墨色 H1 与双胶囊 CTA，390x844 首屏内主次 CTA 位于 y=493-537px 全部可见；但桌面首屏右侧约 45% 面积放置的是抽象 3D 光学玻璃棱镜图（hero-light-atelier.webp, 1600x900），无任何真实状态帧、热区框或修复对比切片，访客需下滚至 y=1701px（#evidence）或 y=3785px（#atlas）才能看到产品实际产出。",
+      "gap_or_signature": "与 Stripe、Linear 在首屏即用真实交互证据建立 3 秒心智锚点相比，右侧抽象棱镜图将核心证据推迟了 2 个视口以上，属于典型的首屏装饰隐喻折损。"
+    },
+    {
+      "id": "D2",
+      "score": 75,
+      "band": "mediocre",
+      "evidence": "desktop-hero.jpg 遮标后，左侧无衬线粗体标题 + 胶囊徽章 + 右侧 3D 光学棱镜图与常见开发者工具着陆页视觉趋同；同时 desktop-atlas.jpg 中内嵌的真实产物示例在中文官网语境下混杂了大量英文轨迹名与诊断句（如 'Onboarding & Metadata Copy Walkthrough'、'Readable key-value summary with a single click to copy the CLI command.'），割裂了中文品牌整体感。",
+      "gap_or_signature": "虽然“传统测试全绿 vs 体验断点”的价值切入点具备差异化，但缺少如 Raycast 或 Linear 那样由真实产品切片驱动的视觉签名，品牌识别度停留在文案层。"
+    },
+    {
+      "id": "D3",
+      "score": 83,
+      "band": "crafted",
+      "evidence": "desktop-hero.jpg 底部 4 列细线索引每项仅 1 句短评；desktop-compare.jpg 默认静态画面直接并排给出 Playwright 4 项绿勾与走查捕获 1 处体验落差 + 2 项规范违背 + 根因代码路径；desktop-quickstart.jpg 默认首 Tab 直接给出 4 步可粘贴 AI 指令，下方 CLI 速查表以单行 3 列结构压缩排布，无冗长段落。",
+      "gap_or_signature": "高信噪比的信息组织是全站强项，首屏到对照再到接入的认知路径短且静态可读，接近 Stripe 文档级信息密度控制。"
+    },
+    {
+      "id": "D4",
+      "score": 78,
+      "band": "mediocre",
+      "evidence": "#compare 3 个场景 Tab 与 #quickstart 4 个接入 Tab 切换响应准确，复制按钮实测由 '复制' 切换为 '已复制 ✓' 并写入 351 字符；但 desktop-atlas.jpg 与 iframe DOM 实测显示，#atlas 外层已有 4 个模式 Tab，内层 iframe（src 含 embed=1，宽 1122x640px）仍完整渲染顶部导航栏（'Field Notes | 1 产品地图 | 2 实景与导览 | 3 体验轨迹 | 体验导览 | 架构审查'），且第 4 项 '4 对照与体检' 在 1122px 宽下不可见，形成双层导航套娃。",
+      "gap_or_signature": "嵌入交互区出现外层 Tab 与内层同义顶栏并存，消耗约 48px 纵向视口并制造操作入口冲突，未达到 Raycast 演示区的单层直达体验。"
+    },
+    {
+      "id": "D5",
+      "score": 77,
+      "band": "mediocre",
+      "evidence": "1440px 与 390px 视口均无横向溢出（overflowX=false），首屏底部 4 列细线与 #quickstart 命令表维持了清晰的 1px 网格秩序；但全页 6515px 纵深中，#compare（y=762）、#atlas（y=3785）、#quickstart（y=4821）等连续板块重复套用同一头部版式（左上 0X 蓝字编号 + 左两行粗体 H2 + 右两行灰字说明 + 胶囊 Tab 栏 + 宽框容器），板块间视觉落差偏弱。",
+      "gap_or_signature": "全页栅格规整但节拍重复，缺少非对称主图与窄栏注脚交替的策展起伏，距离 Linear 式的空间节奏张力仍有差距。"
+    },
+    {
+      "id": "D6",
+      "score": 81,
+      "band": "crafted",
+      "evidence": "desktop-hero.jpg 与 desktop-quickstart.jpg 显示：暖白纸张底色 rgb(250,247,242) 叠加轻点阵背景，字体组合为 Plus Jakarta Sans 与 Noto Sans SC Variable，斜体钴蓝副标题与深墨色主标题形成克制反差，3D 棱镜图边缘渐变融底无生硬切边，CLI 速查表采用浅灰胶囊标签配等宽命令，微观边界工整。",
+      "gap_or_signature": "浅色编辑纸感材质与细线排版执行扎实，仅 #compare 的白底圆角双盒与 #quickstart 深黑终端块在材质过渡上略显常规。"
+    },
+    {
+      "id": "D7",
+      "score": 84,
+      "band": "crafted",
+      "evidence": "实测 1440x900 与 390x844 双端 0 console errors、0 page errors、0 failed requests；5 张图片（含 3 张 lazy-load）滚动后 naturalWidth 均大于 0；5 个顶栏锚点跳转均命中 scroll-margin-top: 81px，headingTop=183-185px 零遮挡；提供 EN/中文切换、v4.2.0 版本标、GitHub 入口与非商业免费许可条款。",
+      "gap_or_signature": "工程完成度与边缘态兜底达到商业发布水准，移动端首屏 CTA 排布与锚点定位均无硬伤。"
+    },
+    {
+      "id": "D8",
+      "score": 85,
+      "band": "crafted",
+      "evidence": "desktop-compare.jpg 客观列出 Playwright 4 项断言通过的耗时（0.6s）与合理边界，不贬低传统测试；desktop-atlas.jpg 直接提供零安装只读真实双轮走查产物供访客亲手验证；desktop-quickstart.jpg 首推 AI 助手一键指令并明确标注 Python 3.10+ 与 PyYAML 6 依赖，无夸大宣传。",
+      "gap_or_signature": "产品叙事与实际交付物高度一致，用可交互真实数据自证能力，形成高可信度的开发者工具表达签名。"
+    }
+  ],
+  "expectation_checks": [
+    {
+      "clause_id": "ELC-MH1",
+      "clause": "浅色纸张或柔和暖白基底，绝非刺眼纯白与默认灰框",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "实测 body backgroundColor 为 rgb(250, 247, 242)（#FAF7F2 暖白纸张色），desktop-hero.jpg 与 desktop-quickstart.jpg 可见极浅点阵纸面纹理与深墨色 rgb(15, 23, 42) 正文，非刺眼纯白。"
+    },
+    {
+      "clause_id": "ELC-MH2",
+      "clause": "靠细线、留白与排版层级分区，零笨重大卡片堆砌",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "desktop-hero.jpg 底部 01-04 价值索引区与 desktop-quickstart.jpg 下方 CLI 命令速查表均以 1px 细线与留白分隔，未出现等宽厚阴影卡片墙。"
+    },
+    {
+      "clause_id": "ELC-MH3",
+      "clause": "至少 1–2 处克制但令人愉悦的微交互或视觉签名（如不漂移热区反馈、精致图形化状态或平滑状态切变）",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "实测 #compare 3 场景切换、#atlas 外层 4 模式联动 iframe 视图切换与内层节点点击、以及 #quickstart 复制按钮即时切变为 '已复制 ✓' 均稳定生效。"
+    },
+    {
+      "clause_id": "ELC-MH4",
+      "clause": "视觉素材/截图与页面底色自然融合，无生硬贴图割裂感",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "desktop-hero.jpg 与 mobile-hero.jpg 中 hero-light-atelier.webp 边缘柔化过渡至 #FAF7F2 暖白纸底，无硬切白盒或黑框割裂。"
+    },
+    {
+      "clause_id": "ELC-HT1",
+      "clause": "大段厚重卡片套小卡片堆砌",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "全页 5 张截图核验未见大段厚边框/重阴影卡片嵌套堆砌；#compare 为单层轻边双栏对照，内部为列表与细线。"
+    },
+    {
+      "clause_id": "ELC-HT2",
+      "clause": "啰嗦的段落式功能解释文本",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "desktop-hero.jpg、desktop-compare.jpg、desktop-quickstart.jpg 中各板块导语控制在 1-2 句内，核心内容以要点列表与单行命令表呈现。"
+    },
+    {
+      "clause_id": "ELC-HT3",
+      "clause": "一眼看穿的 AI 默认蓝紫渐变模板感",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "全页使用暖白底色 + 深墨正文 + 单一钴蓝语义强调，未出现蓝紫渐变大字或霓虹发光模板元素。"
+    },
+    {
+      "clause_id": "ELC-HT4",
+      "clause": "强制必须点击/拖动才能看懂核心结论",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "desktop-compare.jpg 默认静态画面即完整列出 Playwright 4 项通过与走查捕获的体验断点及根因结论，零点击即可理解核心主张。"
+    }
+  ],
+  "mediocrity_findings": [
+    {
+      "dimension": "D1",
+      "symptom": "首屏右侧黄金视觉区被抽象 3D 光学棱镜装饰图占据，未直接呈现产品真实状态帧或热区证据",
+      "evidence": "desktop-hero.jpg 右半区（约占首屏 45% 面积）渲染 hero-light-atelier.webp（1600x900 玻璃棱镜隐喻图），真实产品界面与证据单被推迟至 y=1701px（#evidence）与 y=3785px（#atlas）。",
+      "upgrade_ref": "UP-HERO-REAL-EVIDENCE"
+    },
+    {
+      "dimension": "D2",
+      "symptom": "首屏视觉主图缺乏产品专属辨识度，且中文官网内嵌 Atlas 示例仍残留大量英文轨迹与诊断文案",
+      "evidence": "desktop-hero.jpg 遮去左上角 logo 后，右侧棱镜图与通用光学概念页同质；desktop-atlas.jpg 内嵌视图右侧仍显示 'Onboarding & Metadata Copy Walkthrough' 与 'Readable key-value summary...' 等英文原文。",
+      "upgrade_ref": "UP-HERO-REAL-EVIDENCE"
+    },
+    {
+      "dimension": "D4",
+      "symptom": "#atlas 嵌入产物存在双层导航套娃，内层顶栏在 embed=1 下未隐藏且第 4 项被截断",
+      "evidence": "desktop-atlas.jpg 与 iframe DOM 实测显示，外层已提供 4 个模式 Tab，内层 iframe（1122x640px）顶部仍显示 'Field Notes | 1 产品地图 | 2 实景与导览 | 3 体验轨迹 | 体验导览 | 架构审查' 完整顶栏，且按钮列表中的 '4对照与体检' 在顶栏可视区域缺失。",
+      "upgrade_ref": "AP-NESTED-EMBED-CHROME"
+    },
+    {
+      "dimension": "D5",
+      "symptom": "连续多个板块重复同一种头部版式与容器结构，6515px 纵深缺乏节奏落差",
+      "evidence": "desktop-compare.jpg（y=762）、desktop-atlas.jpg（y=3785）、desktop-quickstart.jpg（y=4821）均采用相同的左 0X 标签 + 左两行 H2 + 右两行灰字 + 横排胶囊 Tab + 全宽主框模板，长页浏览节奏偏平。",
+      "upgrade_ref": "UP-EDITORIAL-ASYMMETRY"
+    }
+  ],
+  "upgrade_opportunities": [
+    {
+      "current_expression": "首屏右侧放置抽象 3D 玻璃棱镜图（hero-light-atelier.webp）配一行虚线图注",
+      "upgraded_expression": "将首屏右半区替换为带真实热区标注与修复前后微对照的状态帧证据切片（如 Field Notes meta_body 原始 JSON 断点 vs 一键复制修复后），让访客 3 秒内同时看懂产品形态并建立遮标辨识度",
+      "impact": "high",
+      "pattern_id": "UP-HERO-REAL-EVIDENCE"
+    },
+    {
+      "current_expression": "#atlas 嵌入 iframe（embed=1）内部仍完整保留顶栏导航，与外层 4 个模式胶囊 Tab 重复且挤占高度",
+      "upgraded_expression": "在 embed=1 模式下彻底收起 iframe 内部顶栏导航，由外层 4 个模式 Tab 唯一掌控视图切换，并将内嵌 Field Notes 示例的轨迹标题与诊断摘要同步中文化",
+      "impact": "high",
+      "pattern_id": "AP-NESTED-EMBED-CHROME"
+    },
+    {
+      "current_expression": "#compare、#atlas、#quickstart 连续使用相同的左右分栏标题 + 胶囊 Tab + 宽框结构",
+      "upgraded_expression": "在全页 6515px 叙事中交替引入非对称大画幅证据展板 + 窄栏编辑注脚、无框细线对照区与留白呼吸段，打破重复的模板节拍",
+      "impact": "medium",
+      "pattern_id": "UP-EDITORIAL-ASYMMETRY"
+    }
+  ],
+  "ledger_proposals": []
+}

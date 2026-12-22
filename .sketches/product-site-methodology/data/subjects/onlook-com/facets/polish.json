@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "source_url": "https://www.onlook.com/",
+  "highlights": [
+    {
+      "title": "93-Tile Staggered Intro Choreography (tileIn + hero-intro)",
+      "category": "motion-craft",
+      "evidence": "Captured 270 live animation instances including 16 hero-intro elements (1000ms, 120ms stagger) and 93 tileIn editor canvas tiles (700ms, 10ms micro-stagger) plus msgIn, sendPulse, sheenSweep, and frameIn sequences.",
+      "why_it_matters": "Makes the above-the-fold desktop editor showcase feel genuinely alive on arrival without relying on a heavy looping autoplay video."
+    },
+    {
+      "title": "Above-the-Fold Editor Horizon Peek",
+      "category": "spatial-rhythm",
+      "evidence": "Hero text and OS-aware CTA occupy y=155..541px, leaving y=720px+ for the real desktop editor chrome (window traffic lights, Design/Interact mode bar, Upload Changes PR pill) to peek right inside the 900px viewport.",
+      "why_it_matters": "Visitors see the real workspace UI before scrolling a single pixel."
+    },
+    {
+      "title": "Light-Weight Display Typography on Lab Obsidian",
+      "category": "surface-craft",
+      "evidence": "Uses lab(4.4379 0 0) dark canvas with Inter 300-weight 60px display headlines (-2.4px tracking) and 8 @media (prefers-reduced-motion) rules.",
+      "why_it_matters": "Delivers quiet architectural elegance distinct from heavy bold-sans SaaS templates."
+    }
+  ],
+  "accessibility_and_motion": {
+    "reduced_motion_rules_detected": 8,
+    "focus_and_aria": "Accordion FAQ controls and platform dropdowns expose interactive button semantics; 8 reduced-motion media rules guard choreography.",
+    "transition_curve": "200ms ease on interactive controls; 700ms–1000ms staggered CSS keyframes for hero-intro and tileIn."
+  },
+  "tradeoffs": [
+    "Third-party UnicornStudio shader script behind the hero CTA falls back to a stark white error box ('Failed to load UnicornStudio script') when blocked or offline.",
+    "Running 90+ simultaneous staggered DOM animations on initial load increases main-thread paint work on low-power devices."
+  ]
+}

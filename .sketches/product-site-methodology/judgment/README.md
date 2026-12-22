@@ -44,6 +44,10 @@ python3 judgment/engine.py ingest-proposals /tmp/opencode/verdict.json
 python3 judgment/engine.py curate --list
 python3 judgment/engine.py curate --approve <AP-OR-UP-ID>
 
-# 6. 查看各原型知识覆盖密度
+# 6. 纵向版本对比（评 → 改 → 复验）与人机审美分歧校准
+python3 judgment/engine.py diff /tmp/opencode/v1.json /tmp/opencode/v2.json
+python3 judgment/engine.py calibrate --target my-app --dimension D5 --direction overestimate --note "留白过散而非克制"
+
+# 7. 查看各原型知识覆盖密度
 python3 judgment/engine.py stats
 ```

@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "id": "onlook-hero-stage",
+  "source_url": "https://www.onlook.com/",
+  "captured_at": "2026-12-22T01:06:09Z",
+  "locator": {
+    "strategy": "text",
+    "query": "The Developer Tool",
+    "resolved_tag": "div",
+    "heading_text": "The Developer Tool for Visual Engineers"
+  },
+  "intent_and_boundary": {
+    "focus_lens": "structure",
+    "serves_archetypes": [
+      "product-launch-site",
+      "creation-studio"
+    ],
+    "why_it_works": "极轻字重（Inter 300 / 60px / -2.4px 字距）的居中标题在深黑基底上制造克制的工具质感；紧随其后的 OS 感知主按钮与直接探入首屏底部的真实编辑器窗口，让访问者在 2 秒内确认这是本地真实代码编辑器而非概念页。",
+    "tradeoffs": "极轻字重在低分屏上对比度略弱，且主按钮区域的第三方动态脚本若加载失败会暴露白底报错容器。",
+    "do_not_copy": [
+      "禁止直接照搬 Onlook 品牌名、GitHub Star 数字与特定桌面端安装包文案",
+      "禁止在未提供暗色降级态的情况下依赖外部脚本渲染主 CTA 背景"
+    ]
+  },
+  "visual_anchor": {
+    "desktop_crop": "media/visual-desktop.jpg",
+    "mobile_crop": "media/visual-mobile.jpg",
+    "desktop_bbox": {
+      "x": 427,
+      "y": 107,
+      "width": 587,
+      "height": 315
+    },
+    "mobile_bbox": {
+      "x": 0,
+      "y": 96,
+      "width": 390,
+      "height": 217
+    },
+    "states": []
+  },
+  "structure_skeleton": {
+    "skeleton_file": "skeleton.html",
+    "node_count": 10,
+    "max_depth": 3,
+    "layout_primitives": [
+      "flex-column",
+      "flex-row"
+    ],
+    "interactive_roles": [
+      "a",
+      "button"
+    ]
+  },
+  "style_and_tokens": {
+    "tokens_file": "tokens.json",
+    "summary": {
+      "polarity": "dark",
+      "container_display": "flex",
+      "font_families": [
+        "Inter"
+      ],
+      "heading_px": 60,
+      "body_px": 18,
+      "surface_colors": [
+        "lab(4.4379 0 0)",
+        "oklab(0.999994 0.0000455678 0.0000200868 / 0.03)",
+        "oklab(0.719989 -0.0752547 -0.206709 / 0.15)",
+        "rgba(255, 255, 255, 0.1)"
+      ],
+      "border_radii": [
+        "9999px",
+        "12px",
+        "8px"
+      ],
+      "gaps": [
+        "12px",
+        "8px"
+      ]
+    }
+  },
+  "transfer_guide": {
+    "adaptation_rules": [
+      "保留居中公告胶囊 -> 轻字重主标题 -> 生态兼容行 -> OS 感知下载按钮 -> 首屏底部探入真实产品窗口的纵向节拍",
+      "将深黑基底与极细半透明描边映射到目标产品的 DesignSystemSpec 表面色板"
+    ],
+    "motion_spec_ref": "facets/motion/spec.json"
+  },
+  "tokens": {
+    "polarity": "dark",
+    "container": {
+      "display": "flex",
+      "padding": "32px 0px 8px",
+      "gap": "12px",
+      "max_width": "none",
+      "background_color": "lab(4.4379 0 0)",
+      "border": "0px solid lab(100 0 0 / 0.1)",
+      "border_radius": "0px"
+    },
+    "font_families": [
+      "Inter"
+    ],
+    "surface_colors": [
+      "lab(4.4379 0 0)",
+      "oklab(0.999994 0.0000455678 0.0000200868 / 0.03)",
+      "oklab(0.719989 -0.0752547 -0.206709 / 0.15)",
+      "rgba(255, 255, 255, 0.1)"
+    ],
+    "text_colors": [
+      "lab(98.26 0 0)",
+      "rgb(153, 153, 153)",
+      "lab(66.2057 -2.0417 -73.5067)"
+    ],
+    "borders": [
+      "1px solid lab(100 0 0 / 0.1)"
+    ],
+    "border_radii": [
+      "9999px",
+      "12px",
+      "8px"
+    ],
+    "gaps": [
+      "12px",
+      "8px"
+    ],
+    "shadows": [],
+    "transitions": [
+      "scale, background-color, color 0.2s ease",
+      "opacity 0.7s ease"
+    ],
+    "typography_scale": [
+      {
+        "tag": "h1",
+        "font_family": "Inter",
+        "font_size": "60px",
+        "font_weight": "300",
+        "line_height": "62.4px",
+        "letter_spacing": "-2.4px",
+        "color": "lab(98.26 0 0)",
+        "sample": "The Developer Tool for Visual Engineers"
+      },
+      {
+        "tag": "p",
+        "font_family": "Inter",
+        "font_size": "18px",
+        "font_weight": "400",
+        "line_height": "28px",
+        "letter_spacing": "normal",
+        "color": "rgb(153, 153, 153)",
+        "sample": "Onlook is a free, local-first editor where designers craft exceptional experiences in code"
+      },
+      {
+        "tag": "a",
+        "font_family": "Inter",
+        "font_size": "12px",
+        "font_weight": "400",
+        "line_height": "16px",
+        "letter_spacing": "normal",
+        "color": "rgb(153, 153, 153)",
+        "sample": "New Now available for Windows"
+      }
+    ]
+  },
+  "skeleton_html": "<div data-layout=\"flex-column\">\n  <div data-layout=\"flex-column\">\n    <a data-layout=\"flex-row\">\n      <span>New</span>\n      <svg data-icon=\"true\" />\n      <span>Now available for Windows</span>\n    </a>\n  </div>\n  <h1>The Developer Tool for<br />Visual Engineers</h1>\n  <p>Onlook is a free, local-first editor where designers craft exceptional experiences in code</p>\n</div>\n"
+}

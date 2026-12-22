@@ -5,8 +5,16 @@
     {
       "id": "UP-KPI-VISUAL-STRIP",
       "title": "用带分布色带的紧凑指标条替代纯数字 KPI 墙",
-      "archetypes": ["analytics-dashboard", "operational-workbench", "ai-copilot-workspace"],
-      "dimensions": ["D1", "D3", "D8"],
+      "archetypes": [
+        "analytics-dashboard",
+        "operational-workbench",
+        "ai-copilot-workspace"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -19,8 +27,14 @@
     {
       "id": "UP-TREND-DELTA-SPARKLINE",
       "title": "为关键指标配迷你趋势线与基线锚点",
-      "archetypes": ["analytics-dashboard"],
-      "dimensions": ["D1", "D6", "D8"],
+      "archetypes": [
+        "analytics-dashboard"
+      ],
+      "dimensions": [
+        "D1",
+        "D6",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -33,8 +47,16 @@
     {
       "id": "UP-DISTRIBUTION-HEATBAR",
       "title": "用紧凑热力/状态分布条替代冗长状态列表",
-      "archetypes": ["analytics-dashboard", "operational-workbench", "feed-collaboration"],
-      "dimensions": ["D3", "D5", "D8"],
+      "archetypes": [
+        "analytics-dashboard",
+        "operational-workbench",
+        "feed-collaboration"
+      ],
+      "dimensions": [
+        "D3",
+        "D5",
+        "D8"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -47,8 +69,13 @@
     {
       "id": "UP-CHART-AS-FILTER",
       "title": "图即筛选器（点击图表区间直接联动明细）",
-      "archetypes": ["analytics-dashboard"],
-      "dimensions": ["D4", "D8"],
+      "archetypes": [
+        "analytics-dashboard"
+      ],
+      "dimensions": [
+        "D4",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -61,8 +88,16 @@
     {
       "id": "UP-INLINE-QUICK-TRIAGE",
       "title": "同屏速览 + 键盘单键分诊流",
-      "archetypes": ["operational-workbench", "catalog-gallery", "feed-collaboration", "form-onboarding"],
-      "dimensions": ["D3", "D4"],
+      "archetypes": [
+        "operational-workbench",
+        "catalog-gallery",
+        "feed-collaboration",
+        "form-onboarding"
+      ],
+      "dimensions": [
+        "D3",
+        "D4"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -75,8 +110,17 @@
     {
       "id": "UP-PROGRESSIVE-DRAWER",
       "title": "二八分层渐进披露抽屉（主面极简，高级项折叠）",
-      "archetypes": ["operational-workbench", "creation-studio", "form-onboarding", "ai-copilot-workspace"],
-      "dimensions": ["D3", "D5", "D7"],
+      "archetypes": [
+        "operational-workbench",
+        "creation-studio",
+        "form-onboarding",
+        "ai-copilot-workspace"
+      ],
+      "dimensions": [
+        "D3",
+        "D5",
+        "D7"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -89,8 +133,17 @@
     {
       "id": "UP-SPLIT-COMPARE",
       "title": "同屏并排对照视图（双对象/前后对比）",
-      "archetypes": ["operational-workbench", "creation-studio", "catalog-gallery", "ai-copilot-workspace"],
-      "dimensions": ["D3", "D4", "D8"],
+      "archetypes": [
+        "operational-workbench",
+        "creation-studio",
+        "catalog-gallery",
+        "ai-copilot-workspace"
+      ],
+      "dimensions": [
+        "D3",
+        "D4",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-22",
@@ -103,8 +156,15 @@
     {
       "id": "UP-LIVE-STATIC-EMBED",
       "title": "零安装静态只读真实产物嵌入",
-      "archetypes": ["product-launch-site", "profile-portfolio"],
-      "dimensions": ["D1", "D2", "D8"],
+      "archetypes": [
+        "product-launch-site",
+        "profile-portfolio"
+      ],
+      "dimensions": [
+        "D1",
+        "D2",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -117,8 +177,14 @@
     {
       "id": "UP-SIDE-BY-SIDE-CONTRAST",
       "title": "同一场景双栏对照（替代方案盲区 vs 本方案产出）",
-      "archetypes": ["product-launch-site"],
-      "dimensions": ["D1", "D3", "D8"],
+      "archetypes": [
+        "product-launch-site"
+      ],
+      "dimensions": [
+        "D1",
+        "D3",
+        "D8"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -131,8 +197,14 @@
     {
       "id": "UP-COPY-TO-AGENT-CTA",
       "title": "Copy-to-Agent 最短首次价值入口",
-      "archetypes": ["product-launch-site", "docs-editorial"],
-      "dimensions": ["D4", "D7"],
+      "archetypes": [
+        "product-launch-site",
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D4",
+        "D7"
+      ],
       "severity_or_impact": "high",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -145,8 +217,14 @@
     {
       "id": "UP-CONTEXTUAL-INSPECTOR",
       "title": "按选中对象上下文切换的克制属性栏",
-      "archetypes": ["creation-studio"],
-      "dimensions": ["D3", "D4", "D5"],
+      "archetypes": [
+        "creation-studio"
+      ],
+      "dimensions": [
+        "D3",
+        "D4",
+        "D5"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -159,8 +237,16 @@
     {
       "id": "UP-QUICK-PEEK-DRAWER",
       "title": "不离场悬浮/侧滑速览（Quick Peek）",
-      "archetypes": ["catalog-gallery", "feed-collaboration", "operational-workbench"],
-      "dimensions": ["D3", "D4", "D7"],
+      "archetypes": [
+        "catalog-gallery",
+        "feed-collaboration",
+        "operational-workbench"
+      ],
+      "dimensions": [
+        "D3",
+        "D4",
+        "D7"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -173,8 +259,15 @@
     {
       "id": "UP-CAPABILITY-CLIPBOARD",
       "title": "能力感知剪贴板与选区联动反馈",
-      "archetypes": ["docs-editorial", "product-launch-site", "operational-workbench"],
-      "dimensions": ["D4", "D7"],
+      "archetypes": [
+        "docs-editorial",
+        "product-launch-site",
+        "operational-workbench"
+      ],
+      "dimensions": [
+        "D4",
+        "D7"
+      ],
       "severity_or_impact": "medium",
       "status": "canonical",
       "added_at": "2026-12-21",
@@ -187,8 +280,14 @@
     {
       "id": "UP-READING-RHYTHM-TOC",
       "title": "黄金行宽 + 滚动同步目录 + 结论前置导读",
-      "archetypes": ["docs-editorial"],
-      "dimensions": ["D3", "D5", "D6"],
+      "archetypes": [
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D3",
+        "D5",
+        "D6"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -201,8 +300,15 @@
     {
       "id": "UP-LIVE-CONFIG-PREVIEW",
       "title": "左改右见实时配置预览",
-      "archetypes": ["form-onboarding", "ai-copilot-workspace"],
-      "dimensions": ["D4", "D7", "D8"],
+      "archetypes": [
+        "form-onboarding",
+        "ai-copilot-workspace"
+      ],
+      "dimensions": [
+        "D4",
+        "D7",
+        "D8"
+      ],
       "severity_or_impact": "medium",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -215,8 +321,16 @@
     {
       "id": "UP-EDITORIAL-ASYMMETRY",
       "title": "非对称编辑策展节奏与留白张力",
-      "archetypes": ["profile-portfolio", "product-launch-site"],
-      "dimensions": ["D1", "D2", "D5", "D6"],
+      "archetypes": [
+        "profile-portfolio",
+        "product-launch-site"
+      ],
+      "dimensions": [
+        "D1",
+        "D2",
+        "D5",
+        "D6"
+      ],
       "severity_or_impact": "high",
       "status": "approved",
       "added_at": "2026-12-22",
@@ -225,6 +339,122 @@
       "upgraded_expression": "交替使用非对称大主图 + 窄栏精炼注脚、细线索引表与大面积呼吸留白，让重点作品和次要信息形成明确视觉落差。",
       "why_better": "天然摆脱 AI 模板味，建立杂志级策展审美与品牌记忆点。",
       "avoid_when": "需要严格横向对齐比较数值的数据明细表。"
+    },
+    {
+      "id": "UP-HERO-REAL-EVIDENCE",
+      "title": "首屏用真实产品证据切片替代抽象 3D 隐喻图",
+      "archetypes": [
+        "product-launch-site",
+        "profile-portfolio"
+      ],
+      "dimensions": [
+        "D1",
+        "D2",
+        "D8"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "audit:ui-ux-walkthrough-site",
+      "mediocre_default": "首屏右侧黄金区域放置与产品能力无直接绑定的抽象 3D 玻璃/棱镜装饰图，把真实证据推到 2000px 以下。",
+      "upgraded_expression": "首屏右半区直接呈现带真实热区/状态对比的核心证据微切片，让访客 3 秒内同时建立理解与品牌签名。",
+      "why_better": "把最贵首屏面积直接转化为产品可信度与遮标辨识度。"
+    },
+    {
+      "id": "UP-MEDIA-FIRST-GALLERY-TILE",
+      "title": "媒体优先去噪画廊瓦片（上下文消重 + 悬停披露操作）",
+      "archetypes": [
+        "catalog-gallery",
+        "creation-studio"
+      ],
+      "dimensions": [
+        "D3",
+        "D5"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "audit:genimages-studio",
+      "mediocre_default": "每张画廊卡片堆叠模式胶囊、重复分组徽章、哈希、时间戳与底部按钮共 5 层噪音。",
+      "upgraded_expression": "按当前筛选上下文自动隐藏冗余标签，静态仅保留作品主图 + 标题 + 1 项核心元信息，勾选/操作在悬停或选中态轻现。",
+      "why_better": "视觉扫描效率翻倍，作品本身重新成为画廊主角。"
+    },
+    {
+      "id": "UP-TWO-TIER-SDK-STAGE",
+      "title": "双层生态×框架自适应代码舞台（单色图标阵 + 动态子框架切换）",
+      "archetypes": [
+        "product-launch-site",
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D4",
+        "D6"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "teardown:resend-com",
+      "mediocre_default": "单层扁平语言 Tab 或静态 curl 示例，生态一多就变成满屏彩色图标噪音。",
+      "upgraded_expression": "一级语言图标默认全单色细线仅激活态点亮原色，切换语言时二级框架 Tab 动态收敛为该生态专属框架并同步刷新代码。",
+      "why_better": "同时兼顾多生态广度与极低视觉噪音。"
+    },
+    {
+      "id": "UP-LIVE-CODE-TO-PREVIEW-IDE",
+      "title": "三栏源码-多端预览实时联动工作台",
+      "archetypes": [
+        "product-launch-site",
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D4",
+        "D8"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "teardown:resend-com",
+      "mediocre_default": "孤立静态代码块配文字说明，访客无法直观看到代码渲染结果。",
+      "upgraded_expression": "页内嵌入文件树、真实源码与支持桌面/手机及深浅切换的实时渲染预览，零安装验证代码到成品的映射。",
+      "why_better": "开发者零安装即体验到真实产出，说服力远超静态截图。"
+    },
+    {
+      "id": "UP-SERIF-DARK-DEV-SIGNATURE",
+      "title": "编辑感大号衬线体 × 精密暗黑开发工具的跨界视觉签名",
+      "archetypes": [
+        "product-launch-site"
+      ],
+      "dimensions": [
+        "D2",
+        "D6"
+      ],
+      "severity_or_impact": "medium",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "teardown:resend-com",
+      "mediocre_default": "无衬线字体 + 蓝紫渐变字 + 霓虹发光卡片的通用 AI 开发者工具模板。",
+      "upgraded_expression": "用大号高反差编辑衬线体承载开发者主张，搭配零霓虹发光的纯暗面 1px 细线界面，制造极强遮标辨识度。",
+      "why_better": "直接反制模板味，用排版反差建立硬件仪器级品牌记忆。"
+    },
+    {
+      "id": "UP-LIVE-MOTION-SANDBOX",
+      "title": "隔离 iframe 活体动效沙盒（重播 / 变速 / 减动效切换）替代静态代码与截图",
+      "archetypes": [
+        "creation-studio",
+        "operational-workbench",
+        "docs-editorial"
+      ],
+      "dimensions": [
+        "D2",
+        "D4",
+        "D8"
+      ],
+      "severity_or_impact": "high",
+      "status": "approved",
+      "added_at": "2026-12-22",
+      "source": "retrospective:taste-atelier-v2",
+      "mediocre_default": "动效参考页只贴几张静态帧截图并在底部倾倒上百行 motion.css 代码。",
+      "upgraded_expression": "用隔离 sandbox iframe 渲染真实可触发的动效舞台，提供重播、0.5x 慢放、滚轮/悬停触发与 prefers-reduced-motion 开关，原始 CSS 收进 Agent 抽屉。",
+      "why_better": "人类 2 秒内直观感受到缓动曲线与物理节奏，实现 Agent 则从抽屉直接拿干净代码包，互不干扰。"
     }
   ]
 }
