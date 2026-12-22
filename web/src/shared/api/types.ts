@@ -733,12 +733,15 @@ export interface VisualContract {
 export interface GroupDesignBundle {
   schema_version: string;
   group: string;
+  ssot_product_id?: string | null;
   product: ProductProfile;
   design_system: DesignSystemSpec;
   visual_contract: VisualContract;
   prd?: ProductPRD | null;
   brief?: ProductBrief | null;
 }
+
+export type DesignBundleResponse = GroupDesignBundle;
 
 export type ScreenRole = 'anchor' | 'companion' | 'modal' | 'edge-state';
 

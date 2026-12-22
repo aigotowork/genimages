@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import fcntl
 import json
 import os
@@ -78,22 +79,26 @@ def _auto_layout_nodes(nodes: list[ScreenNode]) -> None:
         node.y = 60.0 + row * row_gap
 
 
-def sync_project_to_design_store(
+def overlay_product_onto_bundle(
+    bundle: GroupDesignBundle,
     project: ProductProject,
-    design_store: DesignSystemStore,
-) -> GroupDesignBundle | None:
-    """Explicitly project a ProductProject's concept, flow, and screens into DesignSystemStore.
+) -> GroupDesignBundle:
+    """Pure, side-effect-free live projection of a ProductProject onto a GroupDesignBundle.
 
-    Preserves existing slot revisions, binding_ids, entities, and journeys on ProductPRD
-    so `genimages suite run` and `stale` hash detection stay in sync with ProductProject.
+    Projects product-domain SSOT (`concept.to_brief()`, `nodes`, `edges`,
+    `architecture.entities`, `architecture.journeys`, `ux_scene_graph_path`) onto
+    a fresh copy of `bundle` while strictly preserving visual-engine data
+    (`product`, `design_system`, `visual_contract`, and per-screen `binding_ids`,
+    `revisions`, `required_assets`, `ux_scene_id`).
     """
-    group = project.visual_group.strip()
-    if not group:
-        return None
-
+    group = bundle.group.strip() or project.visual_group.strip()
     brief = project.concept.to_brief()
-    design_store.save_brief(group, brief)
-    bundle = design_store.load_bundle(group)
+    first_brief_line = next(
+        (ln.lstrip("# ").strip() for ln in project.concept.body_md.splitlines() if ln.strip()),
+        "",
+    )
+    if not brief.vision and first_brief_line:
+        brief.vision = first_brief_line
 
     existing_by_id = {s.screen_id: s for s in bundle.prd.screens} if bundle.prd is not None else {}
     transitions_map: dict[str, list[str]] = {}
@@ -112,7 +117,7 @@ def sync_project_to_design_store(
         platforms = [p.lower() for p in node.platforms if p.lower() in VALID_PLATFORMS] or ["web"]
         states = [s.lower() for s in node.states if s.lower() in VALID_STATES] or ["default"]
         if node.screen_id in transitions_map:
-            transitions_to = transitions_map[node.screen_id]
+            transitions_to = list(transitions_map[node.screen_id])
         elif old is not None and not project.edges:
             transitions_to = list(old.transitions_to)
         else:
@@ -125,7 +130,11 @@ def sync_project_to_design_store(
         summary = node.summary or node.user_goal
         if not summary and node.spec_md.strip():
             summary = node.spec_md.strip().splitlines()[0].lstrip("# ").strip()
-        wf_blocks = list(node.wireframe) if node.wireframe else (list(old.wireframe_blocks) if old is not None else [])
+        wf_blocks = (
+            copy.deepcopy(node.wireframe)
+            if node.wireframe
+            else (copy.deepcopy(old.wireframe_blocks) if old is not None else [])
+        )
         prd_screens.append(
             PrdScreenSpec(
                 screen_id=node.screen_id,
@@ -140,7 +149,11 @@ def sync_project_to_design_store(
                 required_assets=required_assets,
                 transitions_to=transitions_to,
                 binding_ids=dict(old.binding_ids) if old is not None else {},
-                revisions={ck: list(chain) for ck, chain in old.revisions.items()} if old is not None else {},
+                revisions=(
+                    {ck: copy.deepcopy(chain) for ck, chain in old.revisions.items()}
+                    if old is not None
+                    else {}
+                ),
                 wireframe_blocks=wf_blocks,
             )
         )
@@ -155,7 +168,7 @@ def sync_project_to_design_store(
             for e in project.architecture.entities
         ]
     else:
-        prd_entities = list(bundle.prd.entities) if bundle.prd is not None else []
+        prd_entities = copy.deepcopy(bundle.prd.entities) if bundle.prd is not None else []
 
     if project.architecture.journeys:
         prd_journeys = [j.title for j in project.architecture.journeys if j.title.strip()]
@@ -165,7 +178,12 @@ def sync_project_to_design_store(
     prd = ProductPRD(
         group=group,
         version=bundle.prd.version if bundle.prd is not None else "1.0",
-        summary=project.concept.vision or project.tagline or (bundle.prd.summary if bundle.prd is not None else ""),
+        summary=(
+            project.concept.vision
+            or first_brief_line
+            or project.tagline
+            or (bundle.prd.summary if bundle.prd is not None else "")
+        ),
         entities=prd_entities,
         journeys=prd_journeys,
         screens=prd_screens,
@@ -175,7 +193,35 @@ def sync_project_to_design_store(
         ),
         brief=brief,
     )
-    return design_store.save_prd(prd, preserve_revisions=True)
+    return GroupDesignBundle(
+        group=group,
+        product=copy.deepcopy(bundle.product),
+        design_system=copy.deepcopy(bundle.design_system),
+        visual_contract=copy.deepcopy(bundle.visual_contract),
+        prd=prd,
+        brief=brief,
+    )
+
+
+def sync_project_to_design_store(
+    project: ProductProject,
+    design_store: DesignSystemStore,
+) -> GroupDesignBundle | None:
+    """Explicitly project a ProductProject's concept, flow, and screens into DesignSystemStore.
+
+    Preserves existing slot revisions, binding_ids, entities, and journeys on ProductPRD
+    so `genimages suite run` and `stale` hash detection stay in sync with ProductProject.
+    """
+    group = project.visual_group.strip()
+    if not group:
+        return None
+
+    raw_bundle = design_store.load_bundle(group, reconcile_product=False)
+    projected = overlay_product_onto_bundle(raw_bundle, project)
+    if projected.brief is not None:
+        design_store.save_brief(group, projected.brief)
+    assert projected.prd is not None
+    return design_store.save_prd(projected.prd, preserve_revisions=True)
 
 
 class ProductProjectStore:
@@ -449,6 +495,10 @@ class ProductProjectStore:
         if not (pdir / "meta.json").is_file():
             return None
         return self._load_from_directory(pdir)
+
+    def load(self, project_id: str) -> ProductProject | None:
+        """Load a persisted ProductProject directly from disk (read-only)."""
+        return self.load_raw(project_id)
 
     def get_project(
         self,

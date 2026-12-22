@@ -30,7 +30,6 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { ToastViewport } from '@/shared/ui/ToastViewport';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Layers, Sparkles } from 'lucide-react';
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
 
 const STORAGE_PRODUCT_ID_KEY = 'genimages:v32:active-product';
@@ -194,59 +193,24 @@ export function App() {
   return (
     <div
       className={`flex h-dvh flex-col overflow-hidden md:grid ${
-        isVisual ? 'md:grid-cols-[68px_256px_1fr]' : 'md:grid-cols-[68px_1fr]'
+        isVisual ? 'md:grid-cols-[68px_224px_1fr]' : 'md:grid-cols-[68px_1fr]'
       }`}
     >
       <WorkbenchRail
         activeProductTitle={activeProduct.title}
         activeProductVisualGroup={activeProduct.visualGroup}
       />
-      {isVisual && <Sidebar overview={overview} />}
+      {isVisual && <Sidebar overview={overview} activeProductVisualGroup={activeProduct.visualGroup} />}
 
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {isVisual && activeProduct.visualGroup && (
-          <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--accent-soft)]/35 px-4 py-1.5 text-[11.5px]">
-            <div className="flex min-w-0 items-center gap-2">
-              <Sparkles className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
-              <span className="truncate font-medium text-[var(--text)]">
-                产品上下文：{activeProduct.title || activeProduct.id}
-              </span>
-              <span className="rounded-md bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--accent)]">
-                {activeProduct.visualGroup}
-              </span>
-            </div>
-            <div className="flex flex-none items-center gap-1.5">
-              {view === `group:${activeProduct.visualGroup}` ? (
-                <button
-                  type="button"
-                  onClick={() => setView('all')}
-                  className="inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                >
-                  <Layers className="h-3 w-3" />
-                  查看全部项目
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setView(`group:${activeProduct.visualGroup}`)}
-                  className="inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-[var(--accent)]/40 bg-[var(--panel)] px-2.5 text-[11px] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
-                >
-                  <Layers className="h-3 w-3" />
-                  仅看 {activeProduct.visualGroup}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setWorkbench('product')}
-                className="inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--panel)] hover:text-[var(--text)]"
-              >
-                <ArrowLeft className="h-3 w-3" />
-                返回产品设计
-              </button>
-            </div>
-          </div>
+        {isVisual && (
+          <Topbar
+            overview={overview}
+            onRefresh={handleRefresh}
+            activeProduct={activeProduct}
+            onReturnToProduct={() => setWorkbench('product')}
+          />
         )}
-        {isVisual && <Topbar overview={overview} onRefresh={handleRefresh} />}
         {isVisual && !isCanvas && !isStyleAtlas && <BatchBar overview={overview} />}
 
         {workbench === 'product' ? (

@@ -75,15 +75,57 @@ class DesignSystemStore:
                 os.unlink(tmp_name)
             raise
 
-    def load_bundle(self, group: str) -> GroupDesignBundle:
+    def find_linked_product_id(self, group: str) -> str | None:
+        """Scan `_products/*/meta.json` (read-only) for a ProductProject linked to `group`."""
+        name = group.strip()
+        if not name:
+            return None
+        products_dir = self.root_dir / "_products"
+        if not products_dir.is_dir():
+            return None
+        target_lower = name.lower()
+        target_slug = slugify(name, max_len=48)
+        for entry in sorted(products_dir.iterdir()):
+            if not entry.is_dir() or entry.name.startswith("."):
+                continue
+            meta_path = entry / "meta.json"
+            if not meta_path.is_file():
+                continue
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(meta, dict):
+                continue
+            vg = str(meta.get("visual_group") or "").strip()
+            if not vg:
+                continue
+            if vg.lower() == target_lower or slugify(vg, max_len=48) == target_slug:
+                return str(meta.get("id") or entry.name).strip() or entry.name
+        return None
+
+    def load_bundle(self, group: str, *, reconcile_product: bool = True) -> GroupDesignBundle:
         name = group.strip()
         if not name:
             raise ValueError("group 名称不能为空")
         path = self._bundle_path(name)
         if not path.is_file():
-            return GroupDesignBundle.empty(name)
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return GroupDesignBundle.from_dict(data)
+            bundle = GroupDesignBundle.empty(name)
+        else:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            bundle = GroupDesignBundle.from_dict(data)
+        if reconcile_product:
+            pid = self.find_linked_product_id(name)
+            if pid:
+                from .product_store import ProductProjectStore, overlay_product_onto_bundle
+
+                try:
+                    project = ProductProjectStore(self.root_dir).load(pid)
+                except Exception:
+                    project = None
+                if project is not None:
+                    return overlay_product_onto_bundle(bundle, project)
+        return bundle
 
     def save_bundle(self, bundle: GroupDesignBundle) -> Path:
         bundle.product.validate()
@@ -122,7 +164,7 @@ class DesignSystemStore:
     def save_product(self, profile: ProductProfile) -> GroupDesignBundle:
         profile.validate()
         with self._group_lock(profile.group):
-            bundle = self.load_bundle(profile.group)
+            bundle = self.load_bundle(profile.group, reconcile_product=False)
             bundle.product = profile
             self.save_bundle(bundle)
             return bundle
@@ -130,7 +172,7 @@ class DesignSystemStore:
     def save_design_system(self, spec: DesignSystemSpec) -> GroupDesignBundle:
         spec.validate()
         with self._group_lock(spec.group):
-            bundle = self.load_bundle(spec.group)
+            bundle = self.load_bundle(spec.group, reconcile_product=False)
             bundle.design_system = spec
             self.save_bundle(bundle)
             return bundle
@@ -138,7 +180,7 @@ class DesignSystemStore:
     def save_prd(self, prd: ProductPRD, *, preserve_revisions: bool = True) -> GroupDesignBundle:
         prd.validate()
         with self._group_lock(prd.group):
-            bundle = self.load_bundle(prd.group)
+            bundle = self.load_bundle(prd.group, reconcile_product=False)
             if preserve_revisions and bundle.prd is not None:
                 if prd.brief is None and bundle.prd.brief is not None:
                     prd.brief = bundle.prd.brief
@@ -162,7 +204,7 @@ class DesignSystemStore:
     def save_brief(self, group: str, brief: ProductBrief) -> GroupDesignBundle:
         brief.validate()
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             bundle.brief = brief
             if bundle.prd is not None:
                 bundle.prd.brief = brief
@@ -178,7 +220,7 @@ class DesignSystemStore:
         for b in blocks:
             b.validate()
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             if bundle.prd is None:
                 raise ValueError(f"Group {group} 尚未设置 ProductPRD")
             screen = bundle.prd.get_screen(screen_id)
@@ -200,7 +242,7 @@ class DesignSystemStore:
         if not bid:
             raise ValueError("binding_id 不能为空")
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             if bundle.prd is None:
                 raise ValueError(f"Group {group} 尚未设置 ProductPRD")
             screen = bundle.prd.get_screen(screen_id)
@@ -316,7 +358,7 @@ class DesignSystemStore:
                 pass
 
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             if bundle.prd is None:
                 raise ValueError(f"Group {group} 尚未设置 ProductPRD")
             screen = bundle.prd.get_screen(screen_id)
@@ -361,7 +403,7 @@ class DesignSystemStore:
             raise ValueError("revision_id 不能为空")
 
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             if bundle.prd is None:
                 raise ValueError(f"Group {group} 尚未设置 ProductPRD")
             screen = bundle.prd.get_screen(screen_id)
@@ -376,14 +418,14 @@ class DesignSystemStore:
     def upsert_binding(self, group: str, binding: VisualBinding) -> GroupDesignBundle:
         binding.validate()
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             bundle.visual_contract.add_or_replace(binding)
             self.save_bundle(bundle)
             return bundle
 
     def remove_binding(self, group: str, binding_id: str) -> tuple[GroupDesignBundle, bool]:
         with self._group_lock(group):
-            bundle = self.load_bundle(group)
+            bundle = self.load_bundle(group, reconcile_product=False)
             removed = bundle.visual_contract.remove(binding_id)
             if removed:
                 self.save_bundle(bundle)

@@ -1,7 +1,6 @@
-import { useDeleteBoardMutation, useDeleteGroupMutation, useServerConfigQuery } from '@/shared/api/queries';
+import { useDeleteBoardMutation, useDeleteGroupMutation } from '@/shared/api/queries';
 import type { BoardRecord, GroupRecord, OverviewResponse } from '@/shared/api/types';
 import { confirmAction } from '@/shared/store/confirmStore';
-import { type ThemeMode, usePrefsStore } from '@/shared/store/prefsStore';
 import { useToastStore } from '@/shared/store/toastStore';
 import { useUiStore } from '@/shared/store/uiStore';
 import { Menu, MenuDivider, MenuItem } from '@/shared/ui/Menu';
@@ -10,22 +9,12 @@ import {
   CheckCircle2,
   Circle,
   Compass,
-  Film,
-  Folder,
-  Image,
-  Layers,
   LayoutGrid,
-  Monitor,
-  Moon,
   MoreHorizontal,
   Palette,
   Pencil,
   Plus,
-  Settings,
-  Smartphone,
-  Sparkles,
   Star,
-  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -33,31 +22,41 @@ import { type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useR
 
 interface NavItemProps {
   active: boolean;
+  highlighted?: boolean;
   icon: ReactNode;
   label: string;
+  badge?: ReactNode;
   count?: number;
   onClick: () => void;
   actions?: ReactNode;
 }
 
-function NavItem({ active, icon, label, count, onClick, actions }: NavItemProps) {
+function NavItem({ active, highlighted, icon, label, badge, count, onClick, actions }: NavItemProps) {
   return (
     <div
-      className={`group flex w-full items-center gap-1 rounded-[10px] transition-colors ${
+      className={`group relative flex w-full items-center gap-1 rounded-lg transition-colors ${
         active
-          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-          : 'text-[var(--text-2)] hover:bg-[var(--panel-3)] hover:text-[var(--text)]'
+          ? 'bg-[var(--panel)] font-semibold text-[var(--text)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--accent-border)]'
+          : highlighted
+            ? 'bg-[var(--accent-soft)]/40 text-[var(--text)] hover:bg-[var(--accent-soft)]/65'
+            : 'text-[var(--text-2)] hover:bg-[var(--panel)]/70 hover:text-[var(--text)]'
       }`}
     >
+      {highlighted && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 bottom-1.5 left-0.5 w-[2.5px] rounded-full bg-[var(--accent)]"
+        />
+      )}
       <button
         type="button"
         onClick={onClick}
-        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 px-2.5 py-[7px] text-left text-[13px]"
+        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 px-2 py-1.5 text-left text-[12.5px]"
       >
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span
-            className={`flex h-4 w-4 flex-none items-center justify-center ${
-              active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+            className={`flex h-3.5 w-3.5 flex-none items-center justify-center ${
+              active || highlighted ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
             }`}
           >
             {icon}
@@ -65,20 +64,19 @@ function NavItem({ active, icon, label, count, onClick, actions }: NavItemProps)
           <span className="truncate" title={label}>
             {label}
           </span>
+          {badge}
         </span>
         {typeof count === 'number' && (
           <span
-            className={`flex-none rounded-full px-1.5 py-[1px] text-[11px] tabular-nums ${
-              active
-                ? 'bg-[var(--panel)] text-[var(--accent)] shadow-[var(--shadow-sm)]'
-                : 'bg-[var(--panel-3)] text-[var(--muted)]'
+            className={`flex-none font-mono text-[10px] tabular-nums ${
+              active ? 'font-semibold text-[var(--accent)]' : 'text-[var(--muted)]'
             }`}
           >
             {count}
           </span>
         )}
       </button>
-      {actions && <div className="flex flex-none items-center pr-1">{actions}</div>}
+      {actions && <div className="flex flex-none items-center pr-0.5">{actions}</div>}
     </div>
   );
 }
@@ -102,16 +100,16 @@ function RowMenu({
           onClick={onDesign}
           title="设计规范"
           aria-label={`打开${label}设计规范`}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--panel)] hover:text-[var(--accent)]"
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--accent)]"
         >
-          <Palette className="h-3.5 w-3.5" />
+          <Palette className="h-3 w-3" />
         </button>
       )}
       <Menu
         title={`管理${label}`}
         widthClass="w-40"
-        triggerClassName="!h-7 !w-7 !border-transparent !bg-transparent !shadow-none hover:!bg-[var(--panel)]"
-        trigger={<MoreHorizontal className="h-3.5 w-3.5" />}
+        triggerClassName="!h-7 !w-7 !border-transparent !bg-transparent !shadow-none hover:!bg-[var(--panel-3)]"
+        trigger={<MoreHorizontal className="h-3 w-3" />}
       >
         {onDesign && (
           <>
@@ -136,19 +134,19 @@ function RowMenu({
   );
 }
 
-export function Sidebar({ overview }: { overview?: OverviewResponse }) {
+export interface SidebarProps {
+  overview?: OverviewResponse;
+  activeProductVisualGroup?: string;
+}
+
+export function Sidebar({ overview, activeProductVisualGroup }: SidebarProps) {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
   const openEntityModal = useUiStore((s) => s.openEntityModal);
-  const openSettings = useUiStore((s) => s.openSettings);
   const openDesignDrawer = useUiStore((s) => s.openDesignDrawer);
   const mobileSidebarOpen = useUiStore((s) => s.mobileSidebarOpen);
   const setMobileSidebarOpen = useUiStore((s) => s.setMobileSidebarOpen);
   const showToast = useToastStore((s) => s.showToast);
-  const theme = usePrefsStore((s) => s.theme);
-  const setPref = usePrefsStore((s) => s.setPref);
-  const { data: serverConfig } = useServerConfigQuery();
-  const missingApiKey = Boolean(serverConfig && !serverConfig.config.provider.has_api_key);
 
   const deleteGroup = useDeleteGroupMutation();
   const deleteBoard = useDeleteBoardMutation();
@@ -156,10 +154,7 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
   const stats = overview?.stats;
   const groups = overview?.groups ?? [];
   const boards = overview?.boards ?? [];
-
-  const folderName = overview?.root_dir
-    ? overview.root_dir.split('/').filter(Boolean).pop() || overview.root_dir
-    : 'Studio';
+  const activeVisualGroup = activeProductVisualGroup?.trim() || '';
 
   const handleDeleteGroup = async (g: GroupRecord, count: number) => {
     const ok = await confirmAction({
@@ -197,7 +192,7 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
     }
   };
 
-  const sectionTitle = 'text-[10.5px] font-semibold tracking-[0.08em] text-[var(--muted)] uppercase';
+  const sectionTitle = 'font-mono text-[10px] font-semibold tracking-[0.08em] text-[var(--muted)] uppercase';
   const swipeRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
 
   const handleAsidePointerDown = (e: ReactPointerEvent<HTMLElement>) => {
@@ -243,52 +238,33 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
       )}
 
       <aside
+        aria-label="视觉工作台导航"
         onPointerDown={handleAsidePointerDown}
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[256px] touch-pan-y flex-col border-r border-[var(--border)] bg-[var(--panel)] transition-[transform,visibility] duration-200 md:static md:z-auto md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[224px] touch-pan-y flex-col border-r border-[var(--border)] bg-[var(--panel)] transition-[transform,visibility] duration-200 select-none md:static md:z-auto md:translate-x-0 md:bg-[var(--panel-2)]/75 ${
           mobileSidebarOpen ? 'translate-x-0 visible' : '-translate-x-full max-md:invisible'
         }`}
       >
-        <div className="flex flex-none items-center justify-between gap-2 px-4 pt-4 pb-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-gradient-to-br from-[#5b54e8] to-[#4338ca] text-white shadow-[0_4px_10px_-2px_rgba(79,70,229,0.45)]">
-                <Layers className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 leading-tight">
-                <div className="truncate text-[15px] font-bold tracking-tight text-[var(--text)]">
-                  genimages
-                </div>
-                <div className="text-[10.5px] font-medium tracking-wide text-[var(--muted)]">
-                  VISUAL STUDIO
-                </div>
-              </div>
-            </div>
-            <div
-              className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-[var(--panel-3)] px-2 py-1 text-[11px] text-[var(--text-2)]"
-              title={overview?.root_dir || ''}
-            >
-              <Folder className="h-3 w-3 flex-none text-[var(--muted)]" />
-              <span className="truncate">{folderName}</span>
-            </div>
-          </div>
+        {/* Mobile-only compact close row */}
+        <div className="flex h-11 flex-none items-center justify-between border-b border-[var(--border)] px-3 md:hidden">
+          <span className={sectionTitle}>视觉导航</span>
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(false)}
             aria-label="关闭侧边栏"
-            className="flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--panel-3)] hover:text-[var(--text)] md:hidden"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
+        <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
           <section>
-            <div className={`${sectionTitle} mb-1.5 px-2.5`}>视图</div>
+            <div className={`${sectionTitle} mb-1.5 px-2`}>视图</div>
             <div className="space-y-0.5">
               <NavItem
                 active={view === 'all'}
                 icon={<LayoutGrid className="h-3.5 w-3.5" />}
-                label="全部资源"
+                label="全部任务"
                 count={stats?.total_runs ?? 0}
                 onClick={() => setView('all')}
               />
@@ -330,69 +306,46 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
           </section>
 
           <section>
-            <div className={`${sectionTitle} mb-1.5 px-2.5`}>按模式</div>
-            <div className="space-y-0.5">
-              <NavItem
-                active={view === 'mode:app-proto'}
-                icon={<Smartphone className="h-3.5 w-3.5 text-blue-600" />}
-                label="App 原型"
-                count={stats?.by_mode?.['app-proto'] ?? 0}
-                onClick={() => setView('mode:app-proto')}
-              />
-              <NavItem
-                active={view === 'mode:spirits-assets'}
-                icon={<Sparkles className="h-3.5 w-3.5 text-emerald-600" />}
-                label="精灵素材"
-                count={stats?.by_mode?.['spirits-assets'] ?? 0}
-                onClick={() => setView('mode:spirits-assets')}
-              />
-              <NavItem
-                active={view === 'mode:spirits-gif'}
-                icon={<Film className="h-3.5 w-3.5 text-pink-600" />}
-                label="GIF 动效"
-                count={stats?.by_mode?.['spirits-gif'] ?? 0}
-                onClick={() => setView('mode:spirits-gif')}
-              />
-              <NavItem
-                active={view === 'mode:standard'}
-                icon={<Image className="h-3.5 w-3.5 text-amber-600" />}
-                label="标准生图"
-                count={stats?.by_mode?.standard ?? 0}
-                onClick={() => setView('mode:standard')}
-              />
-            </div>
-          </section>
-
-          <section>
-            <div className="mb-1.5 flex items-center justify-between px-2.5">
+            <div className="mb-1.5 flex items-center justify-between px-2">
               <span className={sectionTitle}>项目分组</span>
               <button
                 type="button"
                 onClick={() => openEntityModal({ kind: 'group', mode: 'create' })}
                 title="新建项目分组"
                 aria-label="新建项目分组"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
             <div className="space-y-0.5">
               {groups.length === 0 ? (
-                <div className="px-2.5 py-1 text-xs text-[var(--muted)]">暂无分组</div>
+                <div className="px-2 py-1 text-[11.5px] text-[var(--muted)]">暂无分组</div>
               ) : (
                 groups.map((g) => {
                   const count = stats?.by_group?.[g.name] ?? 0;
+                  const isProductGroup = Boolean(activeVisualGroup) && g.name === activeVisualGroup;
                   return (
                     <NavItem
                       key={g.id}
                       active={view === `group:${g.name}`}
+                      highlighted={isProductGroup}
                       icon={
                         <span
-                          className="inline-block h-2.5 w-2.5 rounded-full ring-2 ring-[var(--panel)]"
-                          style={{ backgroundColor: g.color || '#6366f1' }}
+                          className={`inline-block h-2 w-2 rounded-full ${
+                            isProductGroup ? 'ring-2 ring-[var(--accent)]/40' : 'ring-1 ring-[var(--border)]'
+                          }`}
+                          style={{ backgroundColor: isProductGroup ? 'var(--accent)' : g.color || '#6366f1' }}
                         />
                       }
                       label={g.name}
+                      badge={
+                        isProductGroup ? (
+                          <span className="flex-none rounded-full bg-[var(--accent-soft)] px-1.5 py-[0.5px] text-[9.5px] font-semibold text-[var(--accent)]">
+                            当前产品
+                          </span>
+                        ) : undefined
+                      }
                       count={count}
                       onClick={() => setView(`group:${g.name}`)}
                       actions={
@@ -411,21 +364,21 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
           </section>
 
           <section>
-            <div className="mb-1.5 flex items-center justify-between px-2.5">
+            <div className="mb-1.5 flex items-center justify-between px-2">
               <span className={sectionTitle}>精选集</span>
               <button
                 type="button"
                 onClick={() => openEntityModal({ kind: 'board', mode: 'create' })}
                 title="新建精选集"
                 aria-label="新建精选集"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
             <div className="space-y-0.5">
               {boards.length === 0 ? (
-                <div className="px-2.5 py-1 text-xs text-[var(--muted)]">暂无精选集</div>
+                <div className="px-2 py-1 text-[11.5px] text-[var(--muted)]">暂无精选集</div>
               ) : (
                 boards.map((b) => (
                   <NavItem
@@ -433,7 +386,7 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
                     active={view === `board:${b.id}`}
                     icon={
                       <span
-                        className="inline-block h-2.5 w-2.5 rounded-[3px] ring-2 ring-[var(--panel)]"
+                        className="inline-block h-2 w-2 rounded-[2px] ring-1 ring-[var(--border)]"
                         style={{ backgroundColor: b.color || '#10b981' }}
                       />
                     }
@@ -453,56 +406,6 @@ export function Sidebar({ overview }: { overview?: OverviewResponse }) {
             </div>
           </section>
         </nav>
-
-        <div className="flex flex-none items-center justify-between gap-2 border-t border-[var(--border)] px-3 py-2.5">
-          <fieldset
-            className="m-0 inline-flex items-center rounded-[9px] border-0 bg-[var(--panel-3)] p-0.5"
-            aria-label="主题切换"
-          >
-            {(
-              [
-                { mode: 'light', label: '浅色主题', icon: <Sun className="h-3.5 w-3.5" /> },
-                { mode: 'dark', label: '暗色主题', icon: <Moon className="h-3.5 w-3.5" /> },
-                { mode: 'system', label: '跟随系统', icon: <Monitor className="h-3.5 w-3.5" /> },
-              ] as Array<{ mode: ThemeMode; label: string; icon: ReactNode }>
-            ).map((opt) => {
-              const active = theme === opt.mode;
-              return (
-                <button
-                  key={opt.mode}
-                  type="button"
-                  onClick={() => setPref('theme', opt.mode)}
-                  title={opt.label}
-                  aria-label={opt.label}
-                  aria-pressed={active}
-                  className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] transition-colors ${
-                    active
-                      ? 'bg-[var(--panel)] text-[var(--text)] shadow-[var(--shadow-sm)]'
-                      : 'text-[var(--muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {opt.icon}
-                </button>
-              );
-            })}
-          </fieldset>
-
-          <button
-            type="button"
-            onClick={() => openSettings(missingApiKey ? 'provider' : undefined)}
-            title="设置 (⌘,)"
-            className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[9px] border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px] font-medium text-[var(--text-2)] shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)]"
-          >
-            <Settings className="h-3.5 w-3.5 text-[var(--muted)]" />
-            <span>设置</span>
-            {missingApiKey && (
-              <span
-                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[var(--warning)] ring-2 ring-[var(--panel)]"
-                title="尚未配置生图服务 API Key"
-              />
-            )}
-          </button>
-        </div>
       </aside>
     </>
   );

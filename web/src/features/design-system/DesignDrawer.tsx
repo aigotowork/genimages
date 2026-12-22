@@ -7,7 +7,17 @@ import { useGroupDesignQuery } from '@/shared/api/queries';
 import { useKeyScope } from '@/shared/hooks/useKeyScope';
 import { type DesignDrawerTab, useUiStore } from '@/shared/store/uiStore';
 import { Button } from '@/shared/ui/Button';
-import { FileCheck2, Layers, LayoutGrid, Loader2, Palette, SlidersHorizontal, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  FileCheck2,
+  Layers,
+  LayoutGrid,
+  Link2,
+  Loader2,
+  Palette,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 
 const TABS: Array<{ id: DesignDrawerTab; label: string; icon: ReactNode }> = [
@@ -22,6 +32,7 @@ export function DesignDrawer() {
   const tab = useUiStore((s) => s.designDrawerTab);
   const close = useUiStore((s) => s.closeDesignDrawer);
   const setTab = useUiStore((s) => s.setDesignDrawerTab);
+  const setWorkbench = useUiStore((s) => s.setWorkbench);
 
   const isOpen = Boolean(group);
   const { data: bundle, isLoading, isError, error } = useGroupDesignQuery(group);
@@ -87,6 +98,35 @@ export function DesignDrawer() {
             <X className="h-4 w-4" />
           </Button>
         </header>
+
+        {bundle?.ssot_product_id && (
+          <div className="flex flex-none items-center justify-between gap-2 border-b border-[var(--accent-border)]/60 bg-[var(--accent-soft)]/45 px-4 py-2 text-[11.5px]">
+            <div className="flex min-w-0 items-center gap-1.5 text-[var(--text-2)]">
+              <Link2 className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
+              <span className="truncate">
+                产品域由「
+                <strong className="font-semibold text-[var(--text)]">{bundle.ssot_product_id}</strong>
+                」实时驱动 (SSOT) · 此处维护视觉规范与契约
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  window.localStorage.setItem('genimages:v32:active-product', bundle.ssot_product_id ?? '');
+                } catch {
+                  /* ignore */
+                }
+                close();
+                setWorkbench('product');
+              }}
+              className="inline-flex h-6.5 flex-none cursor-pointer items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--panel)] px-2 text-[11px] font-medium whitespace-nowrap text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
+            >
+              <span>前往产品台</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-none items-center gap-1 border-b border-[var(--border)] bg-[var(--panel-2)] px-4 py-2">
           <div className="inline-flex w-full items-center rounded-[10px] bg-[var(--panel-3)] p-0.5">

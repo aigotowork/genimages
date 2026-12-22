@@ -17,7 +17,14 @@ from ...suite import audit_suite_consistency, build_product_workspace, plan_suit
 def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -> bool:
     design_store = ctx.design_store
     if path == "/api/design":
-        handler._send_json({"groups": [b.to_dict() for b in design_store.list_bundles()]})
+        handler._send_json(
+            {
+                "groups": [
+                    {**b.to_dict(), "ssot_product_id": design_store.find_linked_product_id(b.group)}
+                    for b in design_store.list_bundles()
+                ]
+            }
+        )
         return True
     if path.startswith("/api/design/"):
         rest = path[len("/api/design/") :]
@@ -70,7 +77,9 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                 handler._send_json({"group": group_name, "format": fmt, "content": content})
             return True
         group_name = unquote(rest.strip("/"))
-        handler._send_json(design_store.load_bundle(group_name).to_dict())
+        payload = design_store.load_bundle(group_name).to_dict()
+        payload["ssot_product_id"] = design_store.find_linked_product_id(group_name)
+        handler._send_json(payload)
         return True
     return False
 
