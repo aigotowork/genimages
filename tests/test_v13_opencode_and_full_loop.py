@@ -469,6 +469,20 @@ def test_gallery_rest_full_loop_upload_briefs_export_and_agent(tmp_path: Path, c
             st, int_doc = _http_json(f"{base}/api/agent/runs/{run_id}/interrupt", method="POST", body={})
             assert st == 200 and int_doc["status"] == "interrupted"
 
+            before = server.product_service.get_project("keepsake")
+            for note in ("只读", "记录审查发现"):
+                st, review = _http_json(
+                    f"{base}/api/agent/dispatch", method="POST",
+                    body={"product_id": "keepsake", "task_kind": "review-audit", "brief_id": bid, "user_note": note},
+                )
+                assert st == 201 and review["brief_id"] == bid
+                assert review["expected_rev"] == before.rev
+                _http_json(f"{base}/api/agent/runs/{review['run_id']}")
+                _http_json(f"{base}/api/agent/runs/{review['run_id']}/interrupt", method="POST", body={})
+                after = server.product_service.get_project("keepsake")
+                assert after.rev == before.rev
+                assert after.get_brief(bid).to_dict() == before.get_brief(bid).to_dict()
+
         # Delete brief via REST
         st, del_doc = _http_json(f"{base}/api/products/keepsake/briefs/{bid}", method="DELETE")
         assert st == 200 and del_doc["deleted"] == bid
@@ -476,7 +490,7 @@ def test_gallery_rest_full_loop_upload_briefs_export_and_agent(tmp_path: Path, c
         server.close()
 
 
-def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> None:
+def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path, live_probe_metadata: dict) -> None:
     from genimages.agent_bridge import OpenCodeEventRelay
 
     svc = _build_service(tmp_path)
@@ -679,11 +693,13 @@ def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> Non
         ),
     )
     svc.patch_screen("anchor-test", "home", {"states": ["default", "loading", "empty", "error"]})
+    svc.patch_meta("anchor-test", {"live_base_url": ""})
     audits_dir = tmp_path / "_products" / "anchor-test" / "audits"
     audits_dir.mkdir(parents=True, exist_ok=True)
     (audits_dir / "home-probe.json").write_text(
         json.dumps(
             {
+                **live_probe_metadata,
                 "target": "http://192.168.10.10:8765/api/products/anchor-test/screens/home/prototype.html",
                 "summary": {"hard_defect_count": 0, "advisory_count": 2, "p0": 0, "p1": 0, "p2": 2},
                 "advisory": [],
@@ -698,8 +714,41 @@ def test_v141_sse_relay_brief_lifecycle_and_anchor_prompt(tmp_path: Path) -> Non
         w for w in ver["warnings"] if w["code"] == "VISUAL_MISSING" and "home (web:loading)" in w["message"]
     ]
     assert missing_home_non_default == [], "prototype-covered non-default states must not emit VISUAL_MISSING"
-    svc.patch_meta("anchor-test", {"live_base_url": ""})
     proto_review = compiler.compile(svc, "anchor-test", task_kind="review-audit", focus="screen:home")
     assert "/api/products/anchor-test/screens/home/prototype.html" in proto_review["prompt"]
     proto_craft = compiler.compile(svc, "anchor-test", task_kind="craft-prototype", focus="screen:home")
     assert "ux.py probe http://192.168.10.10:8765/api/products/anchor-test/screens/home/prototype.html" in proto_craft["prompt"]
+
+
+def test_review_scope_and_read_only_workflow(tmp_path: Path) -> None:
+    svc = _build_service(tmp_path)
+    svc.create_project(title="Review", project_id="review")
+    for sid in ("home", "checkout", "pending"):
+        svc.upsert_screen("review", {"screen_id": sid, "title": sid, "route": f"/{sid}"})
+        if sid != "pending":
+            svc.patch_screen("review", sid, {"prototype_html": "<html>Example</html>"})
+
+    def workflow(focus="", note="只读", kind="review-audit"):
+        result = TaskPromptCompiler().compile(svc, "review", task_kind=kind, focus=focus, user_note=note)
+        return result["prompt"].split("## Required CLI Workflow")[1]
+
+    overview = workflow()
+    assert overview.count("ux.py probe ") == 2
+    assert "--out" not in overview and "product feedback" not in overview
+    assert "pending" in overview and "未覆盖" in overview
+    assert "ux.py probe " not in workflow("screen:pending")
+    assert "--prototype-html" not in workflow("screen:home", "read-only", "craft-prototype")
+    scoped = workflow("screen:checkout", "记录发现")
+    assert "checkout-probe.json" in scoped and "/home/" not in scoped
+    svc.patch_meta("review", {"live_base_url": "https://example.org/app/"})
+    assert "probe https://example.org/app/checkout " in workflow("screen:checkout")
+
+    audits = tmp_path / "_products/review/audits"
+    audits.mkdir()
+    report = {"mode": "live-fallback", "target": "https://example.org/app/checkout", "summary": {"hard_defect_count": 0}}
+    for mode in ("live-fallback", "live"):
+        report["mode"] = mode
+        (audits / "checkout-probe.json").write_text(json.dumps(report))
+        gate = svc.verify_project("review")
+        assert gate["runtime"]["audited_screens"] == 0
+        assert any(b["code"] == "RUNTIME_PROBE_INCOMPLETE" for b in gate["blockers"])

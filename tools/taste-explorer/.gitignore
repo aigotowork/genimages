@@ -1,0 +1,13 @@
+# Keep heavy binary captures and generated explorer bundles out of Git.
+data/verdicts/*/screens/
+data/verdicts/*/*.png
+data/verdicts/*/*.jpg
+data/verdicts/*/*.webp
+data/walkthroughs/*/screens/
+data/subjects/*/media/*.jpg
+data/subjects/*/media/*.png
+data/subjects/*/media/*.webp
+data/slices/crops/
+explorer/data/
+__pycache__/
+*.pyc

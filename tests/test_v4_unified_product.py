@@ -186,7 +186,7 @@ def test_bidirectional_prd_sync_and_stale_propagation(tmp_path: Path) -> None:
     assert any(a["id"] == "slots-stale" and a["priority"] == "p0" for a in hydrated["next_actions"])
 
 
-def test_processed_asset_path_priority_and_route_scoped_audit(tmp_path: Path) -> None:
+def test_processed_asset_path_priority_and_route_scoped_audit(tmp_path: Path, live_probe_metadata: dict) -> None:
     wstore = WorkspaceStore(tmp_path)
     dstore = DesignSystemStore(tmp_path)
     rstore = ReferenceStore(tmp_path)
@@ -243,6 +243,7 @@ def test_processed_asset_path_priority_and_route_scoped_audit(tmp_path: Path) ->
     (exp_dir / "root-probe.json").write_text(
         json.dumps(
             {
+                **live_probe_metadata,
                 "target": "http://127.0.0.1:5173/",
                 "summary": {"hard_defect_count": 0, "advisory_count": 2, "p2": 2},
                 "advisory": [

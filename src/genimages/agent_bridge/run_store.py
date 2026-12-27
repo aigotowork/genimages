@@ -46,6 +46,23 @@ class AgentRunRecord:
     created_at: str = field(default_factory=_now_iso)
     updated_at: str = field(default_factory=_now_iso)
 
+    @staticmethod
+    def requests_read_only(note: str) -> bool:
+        directive = note.casefold()
+        return any(token in directive for token in (
+            "只读", "read-only", "read only", "readonly", "不要修改", "do not edit", "don't edit",
+        ))
+
+    @property
+    def read_only(self) -> bool:
+        return self.requests_read_only(self.user_note)
+
+    @property
+    def owns_brief(self) -> bool:
+        """A review references the brief as evidence, never as a delivery assignment."""
+        return bool(self.product_id and self.brief_id and not self.read_only
+                    and self.task_kind.casefold() != "review-audit" and self.agent != "design-reviewer")
+
     def to_dict(self) -> dict[str, Any]:
         screen_id = self.focus[len("screen:") :] if self.focus.startswith("screen:") else ""
         return {

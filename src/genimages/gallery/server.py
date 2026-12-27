@@ -689,7 +689,7 @@ class GalleryServer:
             self.httpd.server_close()
 
     def _on_agent_run_terminal(self, record: Any) -> None:
-        if getattr(record, "product_id", "") and getattr(record, "brief_id", ""):
+        if record.owns_brief:
             try:
                 self.product_service.reconcile_brief_for_agent_run(
                     record.product_id,

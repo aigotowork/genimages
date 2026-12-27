@@ -264,7 +264,7 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                         status=new_status,
                     )
                     if new_status in ("completed", "failed", "interrupted") and prev_status != new_status:
-                        if record.product_id and record.brief_id:
+                        if record.owns_brief:
                             try:
                                 _svc(ctx).reconcile_brief_for_agent_run(
                                     record.product_id,
@@ -278,7 +278,7 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                         relay = getattr(ctx, "agent_event_relay", None)
                         if relay is not None:
                             relay.notify_run_event("agent.run.completed", record)
-                            if record.product_id:
+                            if record.product_id and not record.read_only:
                                 relay.publish(
                                     "product.updated",
                                     {
@@ -330,7 +330,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             directory=directory,
             status="running",
         )
-        if brief_id:
+        if pre_run.owns_brief:
             try:
                 proj = svc.get_project(product_id)
                 brief = proj.get_brief(brief_id)
@@ -424,7 +424,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         directory = _default_directory(ctx, record.directory)
         _client(ctx).interrupt_session(record.opencode_session_id, directory)
         updated = rstore.update_run(run_id, status="interrupted")
-        if updated.product_id and updated.brief_id:
+        if updated.owns_brief:
             try:
                 _svc(ctx).reconcile_brief_for_agent_run(
                     updated.product_id,
@@ -438,7 +438,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         relay = getattr(ctx, "agent_event_relay", None)
         if relay is not None:
             relay.notify_run_event("agent.run.completed", updated)
-            if updated.product_id:
+            if updated.product_id and not updated.read_only:
                 relay.publish(
                     "product.updated",
                     {

@@ -32,8 +32,8 @@ Prevent generic, shallow, or drifted designs from shipping. Audit the product ag
 2. **Run Deterministic Gates Before Critiquing**:
    - `.venv/bin/genimages product lint <product_id>`
    - `.venv/bin/genimages product verify <product_id>`
-   - If `live_base_url` is configured and reachable, run `.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe <live_base_url> --live --stress --viewports 1440x900,390x844 --json` and inspect hard defects + CLS.
-   - If `live_base_url` is empty but `screens/<sid>.prototype.html` exists, run `ux.py probe` against Studio's built-in URL `http://192.168.10.10:8765/api/products/<product_id>/screens/<sid>/prototype.html --live --stress --viewports 1440x900,390x844 --out output/_products/<product_id>/audits/<sid>-probe.json --json` (do NOT waste turns calling an unauthenticated `browse` relay).
+   - Probe each distinct in-scope live route or Studio prototype URL from the compiled workflow. Without a workflow use `.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe <url> --live --stress --viewports 1440x900,390x844 --json`. In read-only mode use stdout only; never persist reports. Inspect hard defects and CLS. Report unavailable targets separately; never substitute the homepage.
+   - Run probes sequentially. Inspect JSON mode, engines, viewports and stress scenarios before quoting counts; `live-fallback` is untested even on exit 0. For journeys, replay the main action across screens in one isolated session. Check that inputs reach the final output and previewing a boundary state then returning to default preserves drafts. Report untested steps separately from per-page probe results.
    - Read the actual `screens/<sid>.prototype.html` or `components/<cid>.preview.html` source to verify real interactive states, token fidelity, cross-screen data flow, and absence of placeholder/slop patterns.
 3. **Audit Across 6 Non-Negotiable Dimensions**:
    - **D1 · Goal & Anti-Goal Alignment**: Does the slice directly serve the primary persona's JTBD without violating any `anti_goals` or locked `DesignDecision`?

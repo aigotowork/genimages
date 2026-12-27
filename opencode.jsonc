@@ -2,8 +2,5 @@
   "$schema": "https://opencode.ai/config.json",
   "instructions": [
     ".pm/PLATFORM-NORTH-STAR.md"
-  ],
-  "skills": [
-    "~/.config/opencode/skills"
   ]
 }

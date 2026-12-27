@@ -3,8 +3,39 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+
+@dataclass(frozen=True)
+class ProbeCoverage:
+    """Runtime execution evidence is independent of the number of findings."""
+
+    mode: str
+    gaps: tuple[str, ...]
+
+    @classmethod
+    def assess(cls, report: dict[str, Any]) -> ProbeCoverage:
+        mode = str(report.get("mode") or "")
+        summary = report.get("summary")
+        gaps = []
+        if not isinstance(summary, dict) or not isinstance(summary.get("hard_defect_count"), int):
+            gaps.append("缺少有效缺陷统计")
+        if mode != "live":
+            gaps.append(f"未完成实机采集（{mode or '未知模式'}）")
+        else:
+            engines = {"dom-invariants", "axe-core", "stress-motion", "builtin-static", "impeccable-detect"}
+            missing = engines.difference(report.get("engines_used") or [])
+            if missing:
+                gaps.append("缺少引擎：" + ", ".join(sorted(missing)))
+            if not {"1440x900", "390x844"}.issubset(report.get("viewports") or []):
+                gaps.append("双视口未覆盖")
+            stress = report.get("stress_summary")
+            scenarios = {"long-text", "empty", "large-list", "cls", "reduced-motion"}
+            if not isinstance(stress, dict) or not stress.get("enabled") or not scenarios.issubset(stress.get("scenarios_run") or []):
+                gaps.append("压力场景未完整执行")
+        return cls(mode, tuple(gaps))
 
 
 def _load_json_safe(path: Path) -> dict[str, Any] | None:
@@ -73,8 +104,12 @@ def summarize_project_walkthrough(
             summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
             stress = data.get("stress_summary") if isinstance(data.get("stress_summary"), dict) else None
             advisory_groups, top_advisories = _extract_advisory_breakdown(data)
+            coverage = ProbeCoverage.assess(data)
             probes.append(
                 {
+                    "mode": coverage.mode,
+                    "coverage_gaps": list(coverage.gaps),
+                    "warnings": data.get("warnings") or [],
                     "file": fp.name,
                     "path": str(fp),
                     "target": str(data.get("target") or data.get("url") or ""),

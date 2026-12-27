@@ -1228,13 +1228,17 @@ def build_hydrated_product_project(
                 continue
             target_str = str(probe.get("target") or "")
             route_key = _normalize_route(target_str)
-            if route_key and route_key not in probes_by_route:
-                probes_by_route[route_key] = probe
-            # Match Studio built-in prototype URLs: /api/products/<id>/screens/<sid>/prototype.html
-            if "/screens/" in route_key and route_key.endswith("/prototype.html"):
-                sid_part = route_key.split("/screens/", 1)[1].split("/", 1)[0].strip().lower()
-                if sid_part and sid_part not in probes_by_screen:
-                    probes_by_screen[sid_part] = probe
+            if route_key.startswith("/api/products/") and route_key.endswith("/prototype.html"):
+                prefix = f"/api/products/{project.id}/screens/"
+                if route_key.startswith(prefix):
+                    sid = route_key[len(prefix):-len("/prototype.html")]
+                    if sid and "/" not in sid:
+                        probes_by_screen.setdefault(sid, probe)
+                continue
+            if project.live_base_url and urlparse(target_str).netloc and urlparse(target_str).netloc != urlparse(project.live_base_url).netloc:
+                continue
+            if route_key:
+                probes_by_route.setdefault(route_key, probe)
 
     # Hydrate each ScreenNode with 5 polymorphic representations & route-scoped audit
     hydrated_nodes: list[dict[str, Any]] = []
@@ -1249,9 +1253,9 @@ def build_hydrated_product_project(
         total_adopted_slots += adopted_here
 
         live_url = ""
-        if project.live_base_url:
+        if project.live_base_url and (node.live_path or node.route):
             base = project.live_base_url.rstrip("/")
-            rel = node.live_path or node.route or "/"
+            rel = node.live_path or node.route
             if not rel.startswith("/"):
                 rel = "/" + rel
             live_url = f"{base}{rel}"
@@ -1266,11 +1270,15 @@ def build_hydrated_product_project(
                         screen_vdiff.append(comp)
 
         # Route-scoped probe matching (supports live routes AND Studio prototype URLs)
-        node_route_key = _normalize_route(node.live_path or node.route or "/")
-        matched_probe = probes_by_screen.get(node.screen_id.lower()) or probes_by_route.get(node_route_key)
+        node_route_key = _normalize_route(live_url or node.live_path or node.route)
+        matched_probe = probes_by_route.get(node_route_key)
+        if not live_url and node.prototype_html.strip():
+            matched_probe = probes_by_screen.get(node.screen_id)
         if matched_probe is not None:
+            gaps = matched_probe.get("coverage_gaps") or []
             screen_audit = {
-                "audited": True,
+                "audited": not gaps,
+                "coverage_gaps": gaps,
                 "probe_file": str(matched_probe.get("file") or ""),
                 "target": str(matched_probe.get("target") or ""),
                 "hard_defects": int(matched_probe.get("hard_defect_count", 0) or 0),

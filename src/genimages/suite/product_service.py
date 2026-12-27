@@ -1668,8 +1668,16 @@ class ProductService:
         advisory_count = 0
         for n in nodes:
             sa = n.get("screen_audit") or {}
+            if sa.get("coverage_gaps"):
+                blockers.append({
+                    "layer": "runtime",
+                    "code": "RUNTIME_PROBE_INCOMPLETE",
+                    "target_ref": f"screen:{n['screen_id']}",
+                    "message": f"{sa['target']} 探针未完成：{'；'.join(sa['coverage_gaps'])}。请重新探测。",
+                })
             if sa.get("audited"):
                 audited_screens += 1
+            if sa.get("audited") or sa.get("coverage_gaps"):
                 hd = int(sa.get("hard_defects", 0) or 0)
                 adv = int(sa.get("advisory_count", 0) or 0)
                 hard_defect_count += hd

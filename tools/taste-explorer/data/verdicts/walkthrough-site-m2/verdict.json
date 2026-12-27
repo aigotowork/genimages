@@ -1,0 +1,180 @@
+{
+  "schema_version": 2,
+  "target": "ui-ux-walkthrough 官网 (zh · M2)",
+  "mode": "audit",
+  "archetypes": [
+    "product-launch-site"
+  ],
+  "expectation_id": "editorial-light-craft",
+  "benchmark_refs": [
+    "Stripe",
+    "Linear",
+    "Raycast"
+  ],
+  "evidence_artifacts": {
+    "url": "http://192.168.10.10:8816/zh/",
+    "viewports": [
+      "1440x900",
+      "390x844"
+    ],
+    "screenshots": [
+      "screens/desktop-hero.jpg",
+      "screens/desktop-hero-after.jpg",
+      "screens/desktop-compare.jpg",
+      "screens/desktop-evidence.jpg",
+      "screens/desktop-cleanroom.jpg",
+      "screens/desktop-atlas.jpg",
+      "screens/desktop-atlas-diff.jpg",
+      "screens/desktop-quickstart.jpg",
+      "screens/desktop-license.jpg",
+      "screens/mobile-hero.jpg",
+      "screens/mobile-menu-open.jpg",
+      "screens/mobile-scroll-1.jpg"
+    ],
+    "interactive_checks": [
+      "Hero 修复前后切换：点击「修复后 · 复验顺畅」后，右侧实拍图由 /demo/screens/f03-meta-panel.png 切换为 /demo/screens/f03-meta-panel-fixed.png，状态徽章由「F-03 · 预期落差」变为「F-03 · 复验顺畅」（desktop-hero.jpg -> desktop-hero-after.jpg）。",
+      "主 CTA 悬停稳定性：悬停首屏主按钮「交给你的 AI 立刻走查 →」测得 boundingBox 纵向位移 hoverDeltaY = 0px，无热区漂移。",
+      "方案对比 3 场景 Tab：依次点击「查看参数并复制命令」「工具栏按钮热区遮挡」「提交无反馈导致重复点击」，aria-selected 均切换为 true，同一用户任务与左右双栏内容同步更新。",
+      "证据单渐进披露抽屉与 HTTP 选中全文：在 #evidence 展开 <details> YAML 抽屉后点击「选中全文」，成功选中 1589 字符；在 #quickstart 点击「选中全文」选中 351 字符且按钮 data-state 由 idle 切至 selected，清除选区后 selectionchange 自动复位为 idle（但按钮可见文案未切换为已选中提示）。",
+      "洁净室 4 阶段手风琴：点击第 3 阶段「03 从根因重构而非打补丁」，aria-expanded 状态数组由 [true,false,false,false] 切换为 [false,false,true,false]。",
+      "UX Atlas 在线嵌入视图：依次切换「01 体验轨迹回放」「02 修复前后对照」「04 产品交互地图」，iframe src 分别切换至 #mode=journeys、#mode=audit、#mode=map；iframe 内可见 header/nav/topbar 数为 0，无双层顶栏套娃（desktop-atlas.jpg, desktop-atlas-diff.jpg）。",
+      "390x844 移动端首屏与抽屉菜单：scrollWidth=390（0 横向溢出），首屏双 CTA 位于 y=494..538px（44px 高度）全部在首屏内；点击汉堡菜单按钮后 aria-expanded=true，展示 6 个 44px 高导航项（mobile-hero.jpg, mobile-menu-open.jpg）。",
+      "运行健康度：1440x900 与 390x844 均录得 0 consoleErrors、0 pageErrors、0 failedRequests、0 brokenImgs。"
+    ]
+  },
+  "dimension_scores": [
+    {
+      "id": "D1",
+      "score": 89,
+      "band": "crafted",
+      "evidence": "desktop-hero.jpg（1440x900）首屏暖白纸张底色 rgb(250,247,242) 配深墨色 rgb(15,23,42) 46px H1 与钴蓝 rgb(23,75,192) 强调句，左侧 3 秒传达「写完代码后像真实用户用一遍」主张与双 CTA，右侧直接展示 Field Notes F-03 真实 Chrome 1440x900 红框归因切片，底部 4 列细线摘要条在 900px 内完整收束；mobile-hero.jpg（390x844）双 CTA 位于 y=494..538px 且真实证据切片已在 y=577..844px 露头。",
+      "gap_or_signature": "设计签名：首屏右侧用可切换修复前后的真实 Chrome 证据切片替代抽象概念图（UP-HERO-REAL-EVIDENCE）。距标杆差距：H1 上方保留了 hero-kicker 胶囊与 3 处 section-eyebrow 标签，略增装饰性眉标噪声。"
+    },
+    {
+      "id": "D2",
+      "score": 88,
+      "band": "crafted",
+      "evidence": "全站采用暖白纸面（#FAF7F2）与浅沙色交替区块（#F4EFE6）、Plus Jakarta Sans + Noto Sans SC Variable + Instrument Serif 混排、1px 细线分区与真实红框热区截图（desktop-hero.jpg, desktop-evidence.jpg, desktop-cleanroom.jpg），并内嵌可操作的真实 UX Atlas 工作台（desktop-atlas.jpg）。遮标后仍可一眼识别为面向 AI 编码工作流的「编辑感光学质检工具」，无任何蓝紫渐变模板味。",
+      "gap_or_signature": "设计签名：编辑感斜体衬线副标 + 真实热区标注切片 + 零安装活体 Atlas 嵌入构成强遮标辨识度。距标杆差距：中文主标题字重统一为 800 粗无衬线，Instrument Serif 仅作用于副标，品牌字体记忆点还可进一步在关键数字/章节索引上延展。"
+    },
+    {
+      "id": "D3",
+      "score": 83,
+      "band": "crafted",
+      "evidence": "顶部导航仅 5 个直白中文锚点（方案对比/证据与修复/洁净室机制/在线体验 Atlas/快速接入），无内部术语；#compare 提供 3 个场景 Tab、#cleanroom 用 4 阶段手风琴、#evidence 将 1589 字符原始 YAML 收纳在 <details> 抽屉内，主阅读流严格遵守 <=4 工作记忆组块法则。但 desktop-quickstart.jpg 与 desktop-license.jpg 显示 #quickstart 高达 1255px，在 4 个快速接入 Tab 下方直接平铺了 7 行 CLI 核心命令速查表与 7 个重复的「选中全文」按钮，使桌面总高达到 6472px、移动端达到 10077px。",
+      "gap_or_signature": "设计签名：证据单 YAML 采用渐进披露折叠，避免代码墙淹没主叙事。距标杆差距：7 行平铺 CLI 速查表超出 <=4 组块阈值，分散了首推 Copy-to-Agent 入口的注意力。"
+    },
+    {
+      "id": "D4",
+      "score": 86,
+      "band": "crafted",
+      "evidence": "实测 6 组核心交互全部响应正常：首屏修复前后切换即时换图与换徽章、主 CTA hoverDeltaY=0px 零漂移、#compare 3 Tab 与 #quickstart 4 Tab 正确维护 aria-selected、#cleanroom 手风琴互斥展开、#atlas 4 模式 Tab 直接驱动 iframe hash 切换至 journeys/audit/map。但在 HTTP 非安全上下文（isSecureContext=false）下，点击「选中全文」虽能选中 351/1589 字符并切换 data-state=selected 且在清除选区后复位，按钮可见文案始终停留在「选中全文」未给出「已选中 · ⌘/Ctrl+C」文字确认；移动端首屏切换按钮高度为 36px，低于 44px 拇指热区标准。",
+      "gap_or_signature": "设计签名：零安装内嵌 Atlas 交互与 HTTP 能力感知选区机制避免了常见静默失败。距标杆差距：点击「选中全文」缺少显式文案确认（Nielsen #1 系统状态可见性），且移动端 2 枚切换按钮触控高度不足 44px。"
+    },
+    {
+      "id": "D5",
+      "score": 88,
+      "band": "crafted",
+      "evidence": "desktop-hero.jpg 至 desktop-license.jpg 呈现清晰的非对称编辑策展节奏：左右双栏首屏 + 4 列细线摘要条 -> 顶部左标题右导语 + 双栏对照（#compare）-> 左大标题右 4 行细线归因表 + 双实拍图（#evidence）-> 浅沙底色双栏心理对照表 + 左手风琴右棱镜图（#cleanroom）-> 全宽 1122x640 嵌入工作台（#atlas）-> 深色指令舞台 + 速查表（#quickstart）-> 紧凑协议尾栏（#license）。零等权大卡片汤，1440px 与 390px 均 0 横向溢出。",
+      "gap_or_signature": "设计签名：不同板块在双栏对照、细线索引表、非对称图文与全宽工作台之间形成明确视觉起伏（UP-EDITORIAL-ASYMMETRY）。距标杆差距：#quickstart 下半部 7 行命令列表拉长了页尾前节奏，略显平直。"
+    },
+    {
+      "id": "D6",
+      "score": 86,
+      "band": "crafted",
+      "evidence": "自托管加载 Plus Jakarta Sans、Instrument Serif、Noto Sans SC Variable、JetBrains Mono 四套字体；1px 细线边界克制，焦点环明确为 3px solid rgb(37,99,235)；desktop-cleanroom.jpg 光学棱镜图底色与 #F4EFE6 区块自然融接；desktop-atlas.jpg 嵌入 iframe 无重复顶栏（iframeVisibleHeaders=0）。微观细节瑕疵：1）desktop-atlas-diff.jpg 内层两个旧版/新版基线 <select> 下拉框尾部文字与倒三角箭头轻微碰撞截断（3▾ / P▾）；2）mobile-menu-open.jpg 展开抽屉缺少遮罩层且底边下方露出约 4px 被裁切的蓝色 H1 笔画；3）3 个板块仍保留 section-eyebrow 小眉标。",
+      "gap_or_signature": "设计签名：暖纸质感、实拍截图画框融合度与无套娃嵌入工作台工艺接近商业级标杆。距标杆差距：内嵌 Diff 下拉框右侧留白不足、移动端抽屉遮罩与边缘收口需打磨。"
+    },
+    {
+      "id": "D7",
+      "score": 86,
+      "band": "crafted",
+      "evidence": "桌面 1440x900 与移动 390x844 全流程录得 0 consoleErrors、0 pageErrors、0 failedRequests、0 brokenImgs、0 横向溢出；提供 EN/中文 双语切换、GitHub 仓库、README、PolyForm Noncommercial 1.0.0 许可声明与 llms.txt / llms-full.txt Agent 索引；HTTP 下主动降级为「选中全文」并监听 selectionchange 自动复位。扣分项：移动端 2 枚首屏切换按钮高 36px（<44px 规范），以及点击「选中全文」后按钮文本未变化导致弱提示。",
+      "gap_or_signature": "设计签名：完整的双语、开源协议、Agent 索引（llms-full.txt）与 HTTP 剪贴板诚实降级体现高商业完备度。距标杆差距：补齐 44px 触控底线与选中态文案反馈即可消除边缘态短板。"
+    },
+    {
+      "id": "D8",
+      "score": 91,
+      "band": "crafted",
+      "evidence": "全页所有视觉与交互均服务于可核验的产品证据：desktop-hero.jpg 直接呈现真实 1440x900 实拍与红框热区坐标，desktop-compare.jpg 在不点击任何控件的默认静态画面下即完整呈现 Playwright 全绿盲区 vs 洁净室走查归因结论，desktop-evidence.jpg 给出真实文件路径与修复前后实拍，desktop-atlas.jpg 允许零安装直接点击真实双轮走查产物。无虚假数据仪表盘、无装饰性 3D 隐喻替代证据。",
+      "gap_or_signature": "设计签名：从首屏到嵌入工作台一以贯之的「真实证据优先」原则，形式与工程诚实度对标 Stripe 文档级水准。"
+    }
+  ],
+  "expectation_checks": [
+    {
+      "clause_id": "ELC-MH1",
+      "clause": "浅色纸张或柔和暖白基底，绝非刺眼纯白与默认灰框",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "computed bodyBg 为暖白纸张色 rgb(250, 247, 242)（#FAF7F2），#cleanroom 与 #license 区块使用柔和暖沙色 rgb(244, 239, 230)（#F4EFE6），无刺眼纯白与默认灰框（desktop-hero.jpg, desktop-cleanroom.jpg）。"
+    },
+    {
+      "clause_id": "ELC-MH2",
+      "clause": "靠细线、留白与排版层级分区，零笨重大卡片堆砌",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "首屏底部 4 栏能力条、#evidence 右侧 4 行归因表、#cleanroom 4 行心理对照表与手风琴均采用 1px 细线与留白分区，全页无厚阴影多层大卡片堆砌（desktop-hero.jpg, desktop-evidence.jpg, desktop-cleanroom.jpg）。"
+    },
+    {
+      "clause_id": "ELC-MH3",
+      "clause": "至少 1–2 处克制但令人愉悦的微交互或视觉签名（如不漂移热区反馈、精致图形化状态或平滑状态切变）",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "1）首屏主 CTA 悬停零位移（hoverDeltaY=0px）；2）首屏右侧「修复前·捕获断点 / 修复后·复验顺畅」切换平滑联动实拍图、状态徽章与底部说明（desktop-hero.jpg -> desktop-hero-after.jpg）；3）#atlas 4 模式 Tab 直接切换内嵌真实 UX Atlas 视图（desktop-atlas.jpg -> desktop-atlas-diff.jpg）。"
+    },
+    {
+      "clause_id": "ELC-MH4",
+      "clause": "视觉素材/截图与页面底色自然融合，无生硬贴图割裂感",
+      "kind": "must_have",
+      "passed": true,
+      "evidence": "Field Notes 实拍截图置于与暖白底色协调的 1px 细线纸面画框中，#cleanroom 光学棱镜图（cleanroom-light-prism.webp）暖色底面与 #F4EFE6 区块自然过渡，无生硬黑边或白底贴图感（desktop-hero.jpg, desktop-evidence.jpg, desktop-cleanroom.jpg）。"
+    },
+    {
+      "clause_id": "ELC-HT1",
+      "clause": "大段厚重卡片套小卡片堆砌",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "逐屏检视 desktop-hero.jpg 至 desktop-license.jpg，全页未出现厚边框大卡片套小卡片堆砌；对照区为轻薄 1px 边框双栏，证据/洁净室/速查区均以细线列表和留白组织。"
+    },
+    {
+      "clause_id": "ELC-HT2",
+      "clause": "啰嗦的段落式功能解释文本",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "各板块导语均控制在 1–2 行短句，对照项与归因表采用单行短语和要点清单，复杂 YAML 轨迹收纳于折叠抽屉中，无大段啰嗦说明文（desktop-compare.jpg, desktop-evidence.jpg）。"
+    },
+    {
+      "clause_id": "ELC-HT3",
+      "clause": "一眼看穿的 AI 默认蓝紫渐变模板感",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "全页零蓝紫渐变字、零霓虹发光卡片与深色炫光背景，统一使用暖白纸面 + 深墨排版 + 克制钴蓝 rgb(23,75,192) 单一强调色（desktop-hero.jpg）。"
+    },
+    {
+      "clause_id": "ELC-HT4",
+      "clause": "强制必须点击/拖动才能看懂核心结论",
+      "kind": "hard_taboo",
+      "passed": true,
+      "evidence": "首屏默认即展示 F-03 断点实拍与核心主张，#compare 默认静态画面即完整展示 Playwright 4/4 通过与洁净室捕获 1 处落差的左右对照结论，#evidence 默认并排展示修复前后双图，无需点击或拖动即可读懂核心价值（desktop-hero.jpg, desktop-compare.jpg, desktop-evidence.jpg）。"
+    }
+  ],
+  "mediocrity_findings": [],
+  "upgrade_opportunities": [
+    {
+      "pattern_id": "UP-PROGRESSIVE-DRAWER",
+      "title": "将 #quickstart 下方 7 行平铺 CLI 速查表收束为渐进披露抽屉或 3 步主流程",
+      "impact": "当前 #quickstart 高达 1255px 且并排出现 7 个重复的「选中全文」按钮，超出 <=4 工作记忆组块上限并稀释首推 Copy-to-Agent 入口；折叠次级命令可缩短整页长度约 500px 并提升 D3 注意力经济性。"
+    },
+    {
+      "pattern_id": "UP-CAPABILITY-CLIPBOARD",
+      "title": "为 HTTP 降级态「选中全文」按钮补充显式已选中文本反馈，并补齐移动端 44px 触控热区",
+      "impact": "点击「选中全文」后按钮 data-state 虽已切为 selected 且选区清除可复位，但可见文案未变为「已选中 · ⌘/Ctrl+C」，补齐文案反馈可显著提升 Nielsen #1 状态可见性；同时将移动端首屏 2 枚 36px 切换按钮增高至 44px，并为移动端展开菜单增加半透明背景遮罩与底部裁切隔离，修复 mobile-menu-open.jpg 中 4px 蓝色 H1 露边问题。"
+    },
+    {
+      "pattern_id": "UP-LIVE-STATIC-EMBED",
+      "title": "微调内嵌 UX Atlas Diff 视图的基线选择器宽度与右侧留白",
+      "impact": "在 desktop-atlas-diff.jpg 中，旧版/新版基线 <select> 文本尾部与下拉箭头轻微重叠（3▾ / P▾），为选择框增加右侧 padding-right 或缩短标签前缀可消除嵌入工作台的微观截断瑕疵。"
+    }
+  ],
+  "ledger_proposals": []
+}

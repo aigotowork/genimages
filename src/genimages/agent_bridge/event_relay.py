@@ -226,7 +226,7 @@ class OpenCodeEventRelay:
 
         studio_event = "agent.run.completed" if is_terminal else "agent.run.updated"
         self.notify_run_event(studio_event, updated, extra={"upstream_type": evt_type})
-        if is_terminal and updated.product_id:
+        if is_terminal and updated.product_id and not updated.read_only:
             self.publish(
                 "product.updated",
                 {

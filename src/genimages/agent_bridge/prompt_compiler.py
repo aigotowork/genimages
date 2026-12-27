@@ -9,7 +9,10 @@ every specialized agent — especially `design-reviewer` — operates with deep 
 from __future__ import annotations
 
 import json
+import shlex
 from typing import TYPE_CHECKING, Any
+
+from .run_store import AgentRunRecord
 
 if TYPE_CHECKING:
     from ..suite.product_service import ProductService
@@ -40,7 +43,7 @@ _STAGE_RUBRICS: dict[str, list[str]] = {
         "**D2 流程与边界态完整性**：检查主路径断点、`empty`/`loading`/`error`/超长文案态与领域规则是否一致。",
         "**D3 视觉与反平庸工艺**：检查是否忠实于已锁定视觉世界观与 Tokens，严查通用 SaaS 堆砌、低对比、裁切或无设计感大卡片。",
         "**D4 原型与组件可执行性**：如当前焦点存在 `prototype.html` / `preview.html`，必须读取源码核验真实交互与 `set-state` 协议。",
-        "**D5 运行态探针**：若上方配置了 `Live URL`，必须执行 `ux.py probe <url> --live --stress --viewports 1440x900,390x844 --json` 并引用真实缺陷。",
+        "**D5 运行态探针**：逐一执行下方探针，按实际 URL 报告覆盖、失败和未覆盖项。单屏探针不能证明跨屏流程通过。",
         "**D6 强制输出契约**：每条发现必须写明 `[P0/P1/P2] 目标ID | 客观证据 | 违背的目标/规则 | 根因层级(model/contract/flow/visual/prototype) | 建议回流 Agent(product-shaper/visual-director/prototype-crafter) 与具体改法`。",
     ],
     "shape-product": [
@@ -119,36 +122,31 @@ class TaskPromptCompiler:
         visual_group = project.visual_group or project.id
 
         focus_flag = f" --focus {eff_focus}" if eff_focus else ""
-        low_note = user_note.lower()
-        is_read_only = any(
-            tok in low_note
-            for tok in ("只读", "read-only", "readonly", "不要修改", "do not edit", "don't edit")
-        )
-        proto_screen_ids = [n.screen_id for n in project.nodes if n.prototype_html.strip()]
+        is_read_only = AgentRunRecord.requests_read_only(user_note)
+        reviewing = norm_kind == "review-audit" or resolved_agent == "design-reviewer"
         commands = self._build_commands(
             project.id,
             visual_group,
-            norm_kind,
+            "review-audit" if reviewing else norm_kind,
             expected_rev,
             eff_focus,
             matched_brief,
-            live_base_url=project.live_base_url,
             has_visual_group=bool(project.visual_group),
             read_only=is_read_only,
-            proto_screen_ids=proto_screen_ids,
+            probes=self._review_probes(project, ctx["focus_data"], is_read_only) if reviewing else [],
         )
 
         lines: list[str] = [
             f"# Studio Task · {norm_kind} ({project.title})",
             "",
             f"- **Product**: `{project.id}` ({project.title})",
-            f"- **Initial Rev**: `{expected_rev}`（首次写入携带 `--expected-rev {expected_rev}`；同会话内连续多次写入时，每次成功后 rev 递增，后续写入请使用最新 rev）",
+            f"- **Initial Rev**: `{expected_rev}`" + ("" if is_read_only else f"（首次写入携带 `--expected-rev {expected_rev}`，后续使用上次写入返回的 rev）"),
             f"- **Agent**: `{resolved_agent}`",
             f"- **Task Kind**: `{norm_kind}` — {_TASK_OBJECTIVES[norm_kind]}",
             f"- **Focus**: `{eff_focus or 'overview'}`",
         ]
         if is_read_only:
-            lines.append("- **Mode**: `READ-ONLY`（严禁执行任何写入命令，包括 `product feedback --add`）")
+            lines.append("- **Mode**: `READ-ONLY`（只报告发现；严禁写入文件、反馈、简报或审计报告。以下任务与简报仅作评估依据。）")
         if project.visual_group:
             lines.append(f"- **Visual Group**: `{project.visual_group}`")
         if project.live_base_url:
@@ -178,7 +176,8 @@ class TaskPromptCompiler:
             if matched_brief.source_refs:
                 lines.append(f"- **Source Refs**: {', '.join(matched_brief.source_refs)}")
             if matched_brief.prompt:
-                lines.extend(["", "**Brief Prompt**:", matched_brief.prompt])
+                label = "**Brief acceptance criteria (context only)**:" if reviewing or is_read_only else "**Brief Prompt**:"
+                lines.extend(["", label, matched_brief.prompt])
 
         rubric = _STAGE_RUBRICS.get(norm_kind) or []
         if rubric:
@@ -215,7 +214,7 @@ class TaskPromptCompiler:
         for idx, cmd in enumerate(commands, start=2):
             lines.append(f"{idx}. {cmd}")
         lines.append(
-            f"{len(commands) + 2}. 必跑验证门禁：`.venv/bin/genimages product verify {project.id}`（确认 `passed: true` 且无新增 blocker）"
+            f"{len(commands) + 2}. 必跑验证门禁：`.venv/bin/genimages product verify {project.id}`（报告实际 gate_status 和 blocker，区分已存证据与本次探针）"
         )
 
         title_suffix = matched_brief.title if matched_brief is not None else (eff_focus or project.title)
@@ -317,6 +316,37 @@ class TaskPromptCompiler:
         return out
 
     @staticmethod
+    def _review_probes(project: Any, data: dict[str, Any], read_only: bool) -> list[str]:
+        """Use the resolved context, including journey order, rather than guessing the first screen."""
+        rows = [data] if data.get("screen_id") else data.get("screens", data.get("linked_screens", []))
+        commands = ["逐屏串行检查 JSON：须为 live、五引擎、双视口且 stress_summary.enabled；降级或缺项报告未完整覆盖，退出码 0 不代表通过。"]
+        seen = set()
+        base = project.live_base_url.rstrip("/")
+        for row in rows:
+            sid = row["screen_id"]
+            node = project.get_node(sid)
+            output = ""
+            if base and (node.live_path or node.route):
+                path = (node.live_path or node.route).lstrip("/")
+                url = f"{base}/{path}" if path else base
+            elif node.prototype_html.strip():
+                url = f"http://192.168.10.10:8765/api/products/{project.id}/screens/{sid}/prototype.html"
+                if not read_only:
+                    output = " --out " + shlex.quote(f"output/_products/{project.id}/audits/{sid}-probe.json")
+            else:
+                commands.append(f"未覆盖 screen:{sid}：没有可探测的运行路由或原型，禁止用其他屏替代。")
+                continue
+            if url in seen:
+                commands.append(f"screen:{sid} 共用已列 URL，需单独验证状态，不能计为独立覆盖。")
+                continue
+            seen.add(url)
+            commands.append(
+                f"screen:{sid} 双视口探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe "
+                f"{shlex.quote(url)} --live --stress --viewports 1440x900,390x844{output} --json`"
+            )
+        return commands if rows else ["当前范围未关联页面，运行态未覆盖。"]
+
+    @staticmethod
     def _build_commands(
         product_id: str,
         visual_group: str,
@@ -325,11 +355,12 @@ class TaskPromptCompiler:
         focus: str,
         brief: Any | None,
         *,
-        live_base_url: str = "",
+        probes: list[str],
         has_visual_group: bool = True,
         read_only: bool = False,
-        proto_screen_ids: list[str] | None = None,
     ) -> list[str]:
+        if read_only and task_kind != "review-audit":
+            return [f"只读检查：`.venv/bin/genimages product lint {product_id}`"]
         brief_flag = f" --brief {brief.brief_id}" if brief is not None else ""
         if task_kind in ("shape-product", "design-slice"):
             return [
@@ -385,21 +416,7 @@ class TaskPromptCompiler:
         cmds = [
             f"执行全量图谱体检：`.venv/bin/genimages product lint {product_id}`",
         ]
-        if live_base_url:
-            cmds.append(
-                f"执行双视口 5 引擎压力探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {live_base_url} --live --stress --viewports 1440x900,390x844 --json`"
-            )
-        elif proto_screen_ids:
-            target_sid = proto_screen_ids[0]
-            if focus.startswith("screen:"):
-                cand = focus.split(":", 1)[1].split("#", 1)[0]
-                if cand in proto_screen_ids:
-                    target_sid = cand
-            proto_url = f"http://192.168.10.10:8765/api/products/{product_id}/screens/{target_sid}/prototype.html"
-            out_probe = f"output/_products/{product_id}/audits/{target_sid}-probe.json"
-            cmds.append(
-                f"对活原型执行双视口 5 引擎压力探针：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {proto_url} --live --stress --viewports 1440x900,390x844 --out {out_probe} --json`"
-            )
+        cmds.extend(probes)
         if not read_only:
             cmds.append(
                 f"将 P0/P1 真实缺陷沉淀至反馈池：`.venv/bin/genimages product feedback {product_id} --add --title '<finding>' --severity p1 --target '{focus or 'product'}'`"
