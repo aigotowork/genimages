@@ -64,7 +64,10 @@ genimages product export <product_id> --out ./build-pack
 genimages design explore --group <group_name> --count 3
 genimages gen "产品视觉描述" --group <group_name> --dry-run
 
-# 5) 机器可读 JSON Schema 自发现
+# 5) 导入美学图谱预览卡快照（可选，从 GitHub Release 下载 ~3.5 MB 压缩 WebP 预览包）
+genimages catalog import ./genimages-catalog-starter-v2.3.0.tar.gz
+
+# 6) 机器可读 JSON Schema 自发现
 genimages schema
 ```
 

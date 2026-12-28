@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import random
@@ -31,6 +32,50 @@ from ..contracts.token_export import CodeRecipe
 from .builtin_catalog import BUILTIN_COMPOSITIONS, BUILTIN_WORLDS
 from .families import BUILTIN_FAMILIES, StyleFamilyStore
 from .taxonomy import STANDARD_SAAS_TOPOLOGIES, TaxonomyStore
+
+
+def _portable_card_ref(raw_path: str, cards_dir: Path) -> str:
+    """Convert a local cards/<file> absolute path into a portable relative cards/<file> reference."""
+    val = str(raw_path or "").strip()
+    if not val:
+        return ""
+    if val.startswith("cards/"):
+        return val
+    p = Path(val)
+    if p.name and (cards_dir / p.name).is_file():
+        return f"cards/{p.name}"
+    return val
+
+
+def _rewrite_world_card_paths(item: dict[str, Any], *, cards_dir: Path, mode: str) -> dict[str, Any]:
+    """Rewrite world card image references for portable export (`export`) or local import (`import`)."""
+    out = dict(item)
+    def _conv(raw: Any) -> str:
+        val = str(raw or "").strip()
+        if not val:
+            return ""
+        if mode == "export":
+            return _portable_card_ref(val, cards_dir)
+        if val.startswith("cards/"):
+            name = PurePosixPath(val).name
+            if name:
+                return str((cards_dir / name).resolve())
+        return val
+
+    for key in ("reference_image", "hero_image"):
+        if out.get(key):
+            out[key] = _conv(out[key])
+    sp = out.get("specimens")
+    if isinstance(sp, dict):
+        sp_copy = dict(sp)
+        for key in ("mood_card", "hero_sample"):
+            if sp_copy.get(key):
+                sp_copy[key] = _conv(sp_copy[key])
+        out["specimens"] = sp_copy
+    return out
+
+
+BUILTIN_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 def default_global_catalog_dir() -> Path:
@@ -516,11 +561,14 @@ class StyleCatalogStore:
 
     def load_worlds(self, *, include_deprecated: bool = False) -> list[ConceptWorld]:
         by_id: dict[str, ConceptWorld] = {}
-        # Layer 1: built-in
+        # Layer 1: built-in (core + curated metadata pack)
         for raw in BUILTIN_WORLDS:
             item = dict(raw)
             item["source"] = "builtin"
             w = ConceptWorld.from_dict(item)
+            by_id[w.id] = w
+        for w in self._load_worlds_from_file(BUILTIN_DATA_DIR / "curated_worlds.json", default_source="builtin"):
+            w.source = "builtin"
             by_id[w.id] = w
         # Layer 2: upstream-cache
         if self.upstream_cache_dir is not None:
@@ -654,12 +702,13 @@ class StyleCatalogStore:
         family_id: str = "",
         world_id: str = "",
     ) -> list[CodeRecipe]:
-        """Load verified CodeRecipes merged across user-global and workspace-local layers."""
+        """Load verified CodeRecipes merged across builtin, user-global, and workspace-local layers."""
         by_id: dict[str, CodeRecipe] = {}
+        recipe_files: list[Path] = [BUILTIN_DATA_DIR / "curated_recipes.json"]
         for base in (self.global_dir, self.custom_dir):
-            if base is None:
-                continue
-            rfile = base / "recipes.json"
+            if base is not None:
+                recipe_files.append(base / "recipes.json")
+        for rfile in recipe_files:
             if not rfile.is_file():
                 continue
             try:
@@ -944,41 +993,65 @@ class StyleCatalogStore:
         return self.custom_dir
 
     def export_snapshot(self, out_path: str | Path, *, scope: str = "global") -> dict[str, Any]:
-        """Export catalog JSON files and local specimen cards/ into a portable tar.gz snapshot."""
+        """Export catalog JSON files (including recipes) and local specimen cards/ into a portable tar.gz snapshot."""
         base_dir = self._resolve_scope_dir(scope)
+        cards_dir = base_dir / "cards"
         out = Path(out_path).expanduser().resolve()
         out.parent.mkdir(parents=True, exist_ok=True)
 
-        json_names = ("worlds.json", "families.json", "taxonomy.json", "tag_aliases.json")
+        json_names = ("worlds.json", "families.json", "taxonomy.json", "tag_aliases.json", "recipes.json")
         included_files: list[str] = []
         world_count = 0
         family_count = 0
+        recipe_count = 0
         card_count = 0
 
         with tarfile.open(out, "w:gz") as tf:
             for name in json_names:
                 fpath = base_dir / name
-                if fpath.is_file():
-                    tf.add(fpath, arcname=name)
-                    included_files.append(name)
-                    if name == "worlds.json":
-                        try:
-                            raw = json.loads(fpath.read_text(encoding="utf-8"))
-                            items = raw.get("worlds", raw) if isinstance(raw, dict) else raw
-                            if isinstance(items, list):
-                                world_count = len(items)
-                        except (OSError, json.JSONDecodeError):
-                            pass
-                    elif name == "families.json":
-                        try:
-                            raw = json.loads(fpath.read_text(encoding="utf-8"))
-                            items = raw.get("families", raw) if isinstance(raw, dict) else raw
-                            if isinstance(items, list):
-                                family_count = len(items)
-                        except (OSError, json.JSONDecodeError):
-                            pass
+                if not fpath.is_file():
+                    continue
+                if name == "worlds.json":
+                    try:
+                        raw = json.loads(fpath.read_text(encoding="utf-8"))
+                        items = raw.get("worlds", raw) if isinstance(raw, dict) else raw
+                        if isinstance(items, list):
+                            portable_items = [
+                                _rewrite_world_card_paths(it, cards_dir=cards_dir, mode="export")
+                                if isinstance(it, dict)
+                                else it
+                                for it in items
+                            ]
+                            world_count = len(portable_items)
+                            payload_obj = dict(raw) if isinstance(raw, dict) else {"schema_version": "2.0"}
+                            payload_obj["worlds"] = portable_items
+                            payload_bytes = (json.dumps(payload_obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                            info = tarfile.TarInfo(name=name)
+                            info.size = len(payload_bytes)
+                            tf.addfile(info, io.BytesIO(payload_bytes))
+                            included_files.append(name)
+                            continue
+                    except (OSError, json.JSONDecodeError):
+                        pass
+                tf.add(fpath, arcname=name)
+                included_files.append(name)
+                if name == "families.json":
+                    try:
+                        raw = json.loads(fpath.read_text(encoding="utf-8"))
+                        items = raw.get("families", raw) if isinstance(raw, dict) else raw
+                        if isinstance(items, list):
+                            family_count = len(items)
+                    except (OSError, json.JSONDecodeError):
+                        pass
+                elif name == "recipes.json":
+                    try:
+                        raw = json.loads(fpath.read_text(encoding="utf-8"))
+                        items = raw.get("recipes", raw) if isinstance(raw, dict) else raw
+                        if isinstance(items, list):
+                            recipe_count = len(items)
+                    except (OSError, json.JSONDecodeError):
+                        pass
 
-            cards_dir = base_dir / "cards"
             if cards_dir.is_dir():
                 for cfile in sorted(cards_dir.rglob("*")):
                     if cfile.is_file():
@@ -994,6 +1067,7 @@ class StyleCatalogStore:
             "files_exported": len(included_files),
             "world_count": world_count,
             "family_count": family_count,
+            "recipe_count": recipe_count,
             "card_count": card_count,
             "included_files": included_files,
         }
@@ -1011,7 +1085,8 @@ class StyleCatalogStore:
             raise FileNotFoundError(f"快照文件不存在：{archive}")
 
         target_dir = self._resolve_scope_dir(scope).resolve()
-        allowed_json = {"worlds.json", "families.json", "taxonomy.json", "tag_aliases.json"}
+        target_cards_dir = target_dir / "cards"
+        allowed_json = {"worlds.json", "families.json", "taxonomy.json", "tag_aliases.json", "recipes.json"}
 
         with tarfile.open(archive, "r:*") as tf:
             members = tf.getmembers()
@@ -1039,6 +1114,7 @@ class StyleCatalogStore:
             target_dir.mkdir(parents=True, exist_ok=True)
             worlds_imported = 0
             families_imported = 0
+            recipes_imported = 0
             taxonomy_axes_imported = 0
             aliases_imported = 0
             cards_imported = 0
@@ -1068,7 +1144,9 @@ class StyleCatalogStore:
                             pass
                     for item in in_list:
                         if isinstance(item, dict) and item.get("id"):
-                            by_id[str(item["id"])] = item
+                            by_id[str(item["id"])] = _rewrite_world_card_paths(
+                                item, cards_dir=target_cards_dir, mode="import"
+                            )
                             worlds_imported += 1
                     dest.write_text(
                         json.dumps({"schema_version": "2.0", "worlds": list(by_id.values())}, ensure_ascii=False, indent=2) + "\n",
@@ -1138,6 +1216,31 @@ class StyleCatalogStore:
                         merged_aliases[str(k)] = str(v)
                         aliases_imported += 1
                     dest.write_text(json.dumps(merged_aliases, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                elif rel_str == "recipes.json":
+                    incoming_raw = json.loads(raw_bytes.decode("utf-8"))
+                    in_list = incoming_raw.get("recipes", incoming_raw) if isinstance(incoming_raw, dict) else incoming_raw
+                    if not isinstance(in_list, list):
+                        continue
+                    dest = target_dir / "recipes.json"
+                    by_id = {}
+                    if merge and dest.is_file():
+                        try:
+                            cur = json.loads(dest.read_text(encoding="utf-8"))
+                            cur_list = cur.get("recipes", cur) if isinstance(cur, dict) else cur
+                            if isinstance(cur_list, list):
+                                for item in cur_list:
+                                    if isinstance(item, dict) and item.get("id"):
+                                        by_id[str(item["id"])] = item
+                        except (OSError, json.JSONDecodeError):
+                            pass
+                    for item in in_list:
+                        if isinstance(item, dict) and item.get("id"):
+                            by_id[str(item["id"])] = item
+                            recipes_imported += 1
+                    dest.write_text(
+                        json.dumps({"schema_version": "1.0", "recipes": list(by_id.values())}, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
                 elif rel_str.startswith("cards/"):
                     dest = (target_dir / rel_str).resolve()
                     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1153,6 +1256,7 @@ class StyleCatalogStore:
             "merge": merge,
             "worlds_imported": worlds_imported,
             "families_imported": families_imported,
+            "recipes_imported": recipes_imported,
             "taxonomy_axes_imported": taxonomy_axes_imported,
             "aliases_imported": aliases_imported,
             "cards_imported": cards_imported,

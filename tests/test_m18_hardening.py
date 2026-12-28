@@ -103,16 +103,29 @@ def test_catalog_snapshot_export_import_merge_and_traversal_safety(tmp_path: Pat
         json.dumps({"families": [{"id": "custom-fam", "name": "Custom Fam", "lineage": "custom-fam"}]}),
         encoding="utf-8",
     )
+    (src_global / "recipes.json").write_text(
+        json.dumps({"schema_version": "1.0", "recipes": [{"id": "rec-alpha", "title": "Alpha Recipe", "family_id": "editorial-monograph", "world_id": "world-alpha"}]}),
+        encoding="utf-8",
+    )
     cards_dir = src_global / "cards"
     cards_dir.mkdir(parents=True, exist_ok=True)
-    (cards_dir / "alpha.webp").write_bytes(b"WEBP-DEMO-BYTES")
+    card_file = cards_dir / "alpha.webp"
+    card_file.write_bytes(b"WEBP-DEMO-BYTES")
+    # Verify host-specific absolute card path is rewritten to portable cards/ on export and resolved on import
+    w_alpha = _sample_world("world-alpha", "Alpha World")
+    w_alpha.reference_image = str(card_file)
+    src_store.add_world(w_alpha, scope="global")
 
     archive_path = tmp_path / "snap.tar.gz"
     exp = src_store.export_snapshot(archive_path, scope="global")
     assert archive_path.is_file()
     assert exp["world_count"] == 1
     assert exp["family_count"] == 1
+    assert exp["recipe_count"] == 1
     assert exp["card_count"] == 1
+    with tarfile.open(archive_path, "r:gz") as tf:
+        exported_worlds = json.loads(tf.extractfile("worlds.json").read().decode("utf-8"))["worlds"]
+        assert exported_worlds[0]["reference_image"] == "cards/alpha.webp"
 
     # Seed destination with an existing world to verify merge=True preserves it
     dst_store = StyleCatalogStore(custom_dir=local_dir, global_dir=dst_global)
@@ -121,8 +134,12 @@ def test_catalog_snapshot_export_import_merge_and_traversal_safety(tmp_path: Pat
     imp = dst_store.import_snapshot(archive_path, scope="global", merge=True)
     assert imp["worlds_imported"] == 1
     assert imp["families_imported"] == 1
+    assert imp["recipes_imported"] == 1
     assert imp["cards_imported"] == 1
     assert (dst_global / "cards" / "alpha.webp").read_bytes() == b"WEBP-DEMO-BYTES"
+    imported_worlds = json.loads((dst_global / "worlds.json").read_text(encoding="utf-8"))["worlds"]
+    imported_alpha = next(w for w in imported_worlds if w["id"] == "world-alpha")
+    assert imported_alpha["reference_image"] == str((dst_global / "cards" / "alpha.webp").resolve())
 
     loaded_ids = {w.id for w in dst_store.load_worlds()}
     assert "world-alpha" in loaded_ids

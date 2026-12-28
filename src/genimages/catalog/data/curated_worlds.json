@@ -1,0 +1,1068 @@
+{
+  "schema_version": "2.0",
+  "worlds": [
+    {
+      "id": "sunlit-botanical-linen-atelier",
+      "name": "日光植物亚麻工坊 · Sunlit Botanical Linen",
+      "tier": "atmosphere",
+      "modes": [
+        "experience",
+        "persuade"
+      ],
+      "form": "Sunlit linen atelier canvas with delicate botanical watercolor accents, serif ceremony header, and tactile place-card dock",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "botanical-herbarium",
+        "medium": [
+          "linen-cloth",
+          "cotton-paper"
+        ],
+        "emotion": [
+          "romantic",
+          "tactile-warm"
+        ],
+        "polarity": "light-warm",
+        "topology": "full-bleed-canvas"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Floating linen place-card dock snapping guests directly onto organic banquet tables",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "conservatory-glasshouse-partition",
+      "name": "玻璃温室彩绘分带 · Conservatory Glasshouse",
+      "tier": "atmosphere",
+      "modes": [
+        "experience",
+        "operate"
+      ],
+      "form": "Sunlit architectural glasshouse mullions with emerald, amber, and rose stained-glass horizontal workspace bands",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "stained-glass-atelier",
+        "medium": [
+          "stained-glass",
+          "optical-glass"
+        ],
+        "emotion": [
+          "romantic",
+          "poetic"
+        ],
+        "polarity": "light-cool",
+        "topology": "horizontal-bands"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Panoramic venue bay switcher framed by translucent stained-glass metrics",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "midnight-slate-chalkboard-studio",
+      "name": "深夜石板黑板教室 · Midnight Slate Chalkboard",
+      "tier": "interaction",
+      "modes": [
+        "operate",
+        "experience"
+      ],
+      "form": "Nocturnal matte hunter-slate chalkboard overhead tactical room map with chalk-white annotations and butter-yellow spotlight",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "tactile-chalkboard",
+        "medium": [
+          "chalk-slate",
+          "cotton-paper"
+        ],
+        "emotion": [
+          "tactile-warm",
+          "nocturnal-intimate"
+        ],
+        "polarity": "dark-cool",
+        "topology": "full-bleed-canvas"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Chalk-drawn peer-tutor and keep-apart arcs directly on a flat 2D chalkboard floorplan",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "wabi-sabi-indigo-bookbinding",
+      "name": "和纸靛蓝线装书 · Wabi-Sabi Indigo Folio",
+      "tier": "atmosphere",
+      "modes": [
+        "experience",
+        "read"
+      ],
+      "form": "Hand-stitched indigo book spine transitioning across deckled washi paper to serene verse chapters and woven cloth waveform",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "wabi-sabi-print",
+        "medium": [
+          "washi-indigo",
+          "linen-cloth"
+        ],
+        "emotion": [
+          "poetic",
+          "serene-editorial"
+        ],
+        "polarity": "light-warm",
+        "topology": "book-spine-spread"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Stitched indigo chapter spine paired with a woven-cloth audio waveform scrubber",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "a24-cinema-contact-sheet",
+      "name": "A24 胶片接触印相 · 35mm Cinema Contact Sheet",
+      "tier": "atmosphere",
+      "modes": [
+        "experience",
+        "persuade"
+      ],
+      "form": "Widescreen 35mm film grain memory frame with golden-hour cinema subtitles, sprocket-hole waveform, and right contact sheet",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "indie-cinema",
+        "medium": [
+          "35mm-film"
+        ],
+        "emotion": [
+          "nostalgic-cinematic",
+          "nocturnal-intimate"
+        ],
+        "polarity": "dark-warm",
+        "topology": "horizontal-bands"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "35mm sprocket-hole audio scrubber synced to golden-hour cinema subtitles and contact-sheet stills",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "celestial-brass-music-box",
+      "name": "星图黄铜八音盒 · Celestial Brass Automaton",
+      "tier": "atmosphere",
+      "modes": [
+        "experience",
+        "persuade"
+      ],
+      "form": "Deep observatory indigo star-chart dome housing a rotating engraved brass music-box pin cylinder with tempo dial",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "celestial-automaton",
+        "medium": [
+          "brass-automaton",
+          "optical-glass"
+        ],
+        "emotion": [
+          "poetic",
+          "nocturnal-intimate",
+          "romantic"
+        ],
+        "polarity": "dark-cool",
+        "topology": "constellation-graph"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Rotating brass pin-cylinder automaton synchronized with constellation lyric lines and BPM dial",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "blue-note-vinyl-listening-room",
+      "name": "Blue Note 黑胶听音室 · Blue Note Vinyl Room",
+      "tier": "graphic",
+      "modes": [
+        "experience",
+        "persuade"
+      ],
+      "form": "Mid-century modernist obsidian, cobalt, and ochre jazz sleeve geometry framing a spinning turntable and cream liner-note card",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "jazz-vinyl",
+        "medium": [
+          "vinyl-sleeve",
+          "cotton-paper"
+        ],
+        "emotion": [
+          "nostalgic-cinematic",
+          "bold-avant-garde"
+        ],
+        "polarity": "dark-cool",
+        "topology": "editorial-folio"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Live spinning vinyl platter paired with an interactive album liner-note dedication composer",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "swiss-kinetic-poster-studio",
+      "name": "瑞士野兽派动态网格 · Swiss Kinetic Studio",
+      "tier": "graphic",
+      "modes": [
+        "persuade",
+        "experience",
+        "operate"
+      ],
+      "form": "Stark bone-white, pitch-black, and vermilion modular Swiss grid with oversized kinetic typography and razor-sharp waveform bar",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "brutalist-kinetic",
+        "medium": [
+          "cotton-paper"
+        ],
+        "emotion": [
+          "bold-avant-garde",
+          "technical-precision"
+        ],
+        "polarity": "chromatic-bold",
+        "topology": "card-matrix"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "canonical",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "Oversized reactive Swiss headline synced to a high-contrast vermilion waveform scrubber",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "ledgerly-porcelain-workspace",
+      "name": "极简白瓷财务台 · Ledgerly Porcelain Workspace",
+      "tier": "atmosphere",
+      "modes": [
+        "operate"
+      ],
+      "form": "Pure porcelain off-white financial workspace with crisp hairline panels, calm charcoal sans hierarchy, cobalt action accent, and inline category popover",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "minimal-standard",
+        "medium": [
+          "porcelain-enamel"
+        ],
+        "emotion": [
+          "clinical-crisp",
+          "serene-editorial"
+        ],
+        "polarity": "dark-cool",
+        "topology": "editorial-folio"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "minimal-standard",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "helios-lidar-optics-hud",
+      "name": "赫利俄斯光学遥测仪 · Helios Lidar Optics",
+      "tier": "atmosphere",
+      "modes": [
+        "operate"
+      ],
+      "form": "Deep abyssal marine midnight optical telemetry instrument with circular reticle viewfinder, bioluminescent cyan curves, and calibrated focus scrubber",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "optical-instrument",
+        "medium": [
+          "optical-glass"
+        ],
+        "emotion": [
+          "nocturnal-intimate",
+          "technical-precision"
+        ],
+        "polarity": "dark-cool",
+        "topology": "hardware-console"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "optical-instrument",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "vellum-seal-ceremonial-desk",
+      "name": "羊皮纸火漆信笺 · Vellum & Seal Atelier",
+      "tier": "atmosphere",
+      "modes": [
+        "experience"
+      ],
+      "form": "Warm cotton parchment letterpress invitation desk with debossed hairline frames, crimson silk ribbon, escort-card RSVP slip, and embossed wax-seal confirmation",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "archival-stationery",
+        "medium": [
+          "wax-seal",
+          "architectural-vellum"
+        ],
+        "emotion": [
+          "tactile-warm"
+        ],
+        "polarity": "light-warm",
+        "topology": "card-matrix"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "archival-stationery",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "maison-verre-haute-perfumery",
+      "name": "巴黎高定香氛工坊 · Maison Verre Perfumery",
+      "tier": "atmosphere",
+      "modes": [
+        "persuade"
+      ],
+      "form": "Champagne ivory Parisian perfumery studio framed by Art Deco hairline brass borders, faceted crystal flacon specimen, embossed accord cards, and brass intensity sliders",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "haute-perfumery",
+        "medium": [
+          "brass-automaton",
+          "optical-glass"
+        ],
+        "emotion": [
+          "serene-editorial"
+        ],
+        "polarity": "light-warm",
+        "topology": "editorial-folio"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "haute-perfumery",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "press-club-risograph-zine",
+      "name": "孔版印磁带独立志 · Press Club Risograph Zine",
+      "tier": "atmosphere",
+      "modes": [
+        "experience"
+      ],
+      "form": "Uncoated cream paper risograph print-shop archive with halftone grain, fluorescent pink, cobalt, and yellow soy-ink overprints, ink-drum toggles, and cassette j-card grid",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "risograph-zine",
+        "medium": [
+          "risograph-ink"
+        ],
+        "emotion": [
+          "tactile-warm",
+          "playful-craft"
+        ],
+        "polarity": "dark-cool",
+        "topology": "card-matrix"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "risograph-zine",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "athenaeum-editorial-monograph",
+      "name": "雅典娜神庙典藏画册 · Athenaeum Monograph",
+      "tier": "atmosphere",
+      "modes": [
+        "read"
+      ],
+      "form": "Warm unbleached cotton paper museum catalog with high-contrast serif display, engraved drop-cap essay column, ceramic plate, and numbered index rail",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "editorial-monograph",
+        "medium": [
+          "porcelain-enamel"
+        ],
+        "emotion": [
+          "tactile-warm",
+          "serene-editorial"
+        ],
+        "polarity": "light-warm",
+        "topology": "editorial-folio"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "editorial-monograph",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "vav-studio-nordic-kiln",
+      "name": "北欧陶艺窑炉工作台 · Vav Studio Kiln Craft",
+      "tier": "atmosphere",
+      "modes": [
+        "operate"
+      ],
+      "form": "Low-glare oatmeal linen ceramics kiln planner with birch wood warmth, Cone 10 stoneware glaze test tiles, mineral ratio ledger, and terracotta status badges",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "nordic-craft",
+        "medium": [
+          "linen-cloth",
+          "terracotta-clay"
+        ],
+        "emotion": [
+          "tactile-warm",
+          "serene-editorial"
+        ],
+        "polarity": "light-warm",
+        "topology": "editorial-folio"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "nordic-craft",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "kunsthalle-basel-swiss-grid",
+      "name": "巴塞尔美术馆瑞士网格 · Kunsthalle Basel Archive",
+      "tier": "atmosphere",
+      "modes": [
+        "read"
+      ],
+      "form": "Crisp cotton-white Swiss International Typographic archive with stark 12-column hairline grid, monumental neo-grotesk dates, vermilion accent rule, and tabular exhibition ledger",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "swiss-poster",
+        "medium": [
+          "cotton-paper"
+        ],
+        "emotion": [
+          "bold-avant-garde",
+          "technical-precision"
+        ],
+        "polarity": "chromatic-bold",
+        "topology": "card-matrix"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "swiss-poster",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "planwerk-acoustic-blueprint",
+      "name": "普鲁士蓝声学制图台 · Planwerk Acoustic Blueprint",
+      "tier": "atmosphere",
+      "modes": [
+        "operate"
+      ],
+      "form": "Deep Prussian cobalt architectural drafting workbench with calibrated coordinate ruler, chalk-white 2D concert hall floorplan, radial acoustic cones, and safety-amber RT60 specs",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "architectural-blueprint",
+        "medium": [
+          "architectural-vellum"
+        ],
+        "emotion": [
+          "technical-precision"
+        ],
+        "polarity": "dark-warm",
+        "topology": "split-workbench"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "architectural-blueprint",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "dessau-bauhaus-pavilion",
+      "name": "德绍包豪斯展馆排程 · Dessau Bauhaus Pavilion",
+      "tier": "atmosphere",
+      "modes": [
+        "persuade"
+      ],
+      "form": "Sunlit warm travertine architectural exhibition scheduler with stark carbon-black rules, disciplined signal-red, ultramarine, and ochre primary blocks, and geometric grotesk typography",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "bauhaus-pavilion",
+        "medium": [
+          "concrete-stone"
+        ],
+        "emotion": [
+          "tactile-warm",
+          "bold-avant-garde"
+        ],
+        "polarity": "dark-cool",
+        "topology": "full-bleed-canvas"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "bauhaus-pavilion",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    },
+    {
+      "id": "fielddeck-mix8-hardware-console",
+      "name": "精密触感母带控制台 · FieldDeck Mix-8 Console",
+      "tier": "atmosphere",
+      "modes": [
+        "operate"
+      ],
+      "form": "Matte anodized aluminum 8-channel audio mastering console with recessed LUFS spectrum meter bay, machined rotary EQ/Comp knobs, cobalt and orange LEDs, and tabular dB fader readouts",
+      "color_strategy": "restrained",
+      "grammar": {
+        "palette_material": "",
+        "type_composition": "",
+        "topology_navigation": "",
+        "controls_state": "",
+        "responsive_motion": ""
+      },
+      "tokens": {
+        "colors": {},
+        "fonts": {},
+        "font_sizes": {},
+        "radii": {},
+        "spacing": {}
+      },
+      "tags": [],
+      "facets": {
+        "lineage": "industrial-hardware",
+        "medium": [
+          "anodized-metal"
+        ],
+        "emotion": [
+          "technical-precision"
+        ],
+        "polarity": "dark-cool",
+        "topology": "hardware-console"
+      },
+      "specimens": {
+        "mood_card": "",
+        "hero_sample": "",
+        "allow_as_explore_ref": false
+      },
+      "governance": {
+        "lifecycle": "verified",
+        "use_count": 0,
+        "win_count": 0,
+        "last_used_at": "",
+        "derived_from": []
+      },
+      "family_id": "industrial-hardware",
+      "scene_domain": "",
+      "reference_image": "",
+      "hero_image": "",
+      "spark": "",
+      "source": "builtin",
+      "standing_exit": false
+    }
+  ]
+}

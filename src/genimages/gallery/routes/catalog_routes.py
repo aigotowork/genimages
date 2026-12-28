@@ -32,6 +32,13 @@ def _resolve_catalog_image_url(
     if raw_ref.startswith("https://") or raw_ref.startswith("http://"):
         return raw_ref
     p_ref = Path(raw_ref).expanduser()
+    if not p_ref.is_absolute() and raw_ref.startswith("cards/"):
+        card_name = Path(raw_ref).name
+        for cd in card_dirs:
+            cand = (cd / card_name).resolve()
+            if cand.parent == cd and cand.is_file():
+                return f"/api/catalog/cards/{cand.name}"
+        return ""
     if not p_ref.is_file():
         return ""
     rp = p_ref.resolve()

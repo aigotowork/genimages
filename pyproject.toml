@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "genimages"
 version = "2.3.0"
-description = "Agent-friendly structured image generation CLI, asset slicer, GIF synthesizer, and LAN Studio Gallery 2.0"
+description = "Unified product design & experience validation platform: Slice Studio, 4K Visual Atlas, Living Prototypes, 5-engine live probes & OpenCode agent loop"
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"
 authors = [{ name = "aigotowork" }]

@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "recipes": [
+    {
+      "id": "songkeep-a24-darkroom-v1",
+      "title": "Songkeep A24 35mm Darkroom & Contact Sheet",
+      "family_id": "indie-cinema",
+      "world_id": "a24-cinema-contact-sheet",
+      "framework": "react-vite",
+      "token_snippet": ":root {\n  /* Locked Gift-Music-4K Design System Tokens */\n  --bg: #12100E;\n  --surface: #1B1815;\n  --surface-elevated: #24201C;\n  --ink: #F4EFE6;\n  --ink-muted: #A9A094;\n  --accent: #E6BA63;\n  --accent-hover: #F0C774;\n  --accent-ink: #14110E;\n  --border: #2E2924;\n  --border-brass: rgba(230, 186, 99, 0.24);\n  --subtitle-gold: #F2C96B;\n  --danger: #D97A6C;\n  --success: #8EB884;\n\n  /* Typography */\n  --font-display: 'Cormorant Garamond', Georgia, serif;\n  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;\n  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;\n  --font-script: 'Caveat', cursive;\n\n  /* Radii */\n  --radius-card: 14px;\n  --radius-pill: 9999px;\n  --radius-frame: 10px;\n  --radius-sm: 6px;\n\n  /* Motion */\n  --ease-projector: cubic-bezier(0.22, 1, 0.36, 1);\n  --dur-fade: 220ms;\n\n  /* Layout */\n  --nav-height: 66px;\n}",
+      "layout_pattern": "Minimal 66px sticky hairline top navigation (brand wordmark + Create | My Songs | For You + circular avatar menu) over an asymmetric 3-zone 1440px desktop stage: left editorial serif thesis, gold pill CTA, 3 feature pillars, and rotated handwritten script quote (20.6%); center 16:9 35mm cinema frame with italic gold lyric subtitle, dense dual-sprocket waveform scrubber with glowing playhead, and pill voice-note dedication bar (1fr); right 2-column 35mm film contact-sheet rail with top/bottom sprocket perforations and scroll chevron (18.8%), collapsing cleanly to a single column with horizontal filmstrip at <=1120px and compact mobile nav at <=680px.",
+      "motion_rules": [
+        "Projector-fade easing cubic-bezier(0.22, 1, 0.36, 1) with 220ms standard transition duration (--dur-fade)",
+        "Hero 35mm frame cross-fade (320ms opacity, 500ms transform) when selecting contact-sheet tiles",
+        "140ms tactile press feedback on primary gold CTA and circular play controls",
+        "Respects prefers-reduced-motion: reduce by clamping animation and transition durations to 0.01ms"
+      ],
+      "verification_evidence": {
+        "probe_hard_defects": 0,
+        "probe_advisory_count": 0,
+        "probe_viewports": [
+          "1440x900",
+          "390x844"
+        ],
+        "visual_diff_overall": 0.5959,
+        "palette_match": 0.839,
+        "top_nav_overall": 0.8205,
+        "top_nav_verdict": "match",
+        "source_project": "songkeep"
+      },
+      "verified_at": "2026-12-21T06:18:00+00:00"
+    }
+  ]
+}
