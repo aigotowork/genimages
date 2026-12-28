@@ -1,6 +1,15 @@
-import type { LintIssue, ProductProjectSnapshot } from '@/shared/api/types';
+import { deriveProductVerifyFromSnapshot } from '@/shared/api/queries';
+import type { LintIssue, ProductProjectSnapshot, ProductVerifyReport } from '@/shared/api/types';
 import { Button } from '@/shared/ui/Button';
-import { AlertCircle, AlertTriangle, ArrowUpRight, CheckCircle2, ShieldCheck, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 const LINT_RULES_CATALOG: Array<{ id: string; label: string }> = [
@@ -28,11 +37,12 @@ const LINT_RULES_CATALOG: Array<{ id: string; label: string }> = [
 export interface LintDrawerProps {
   open: boolean;
   project: ProductProjectSnapshot;
+  verifyReport?: ProductVerifyReport | null;
   onJumpToTarget: (targetRef: string) => void;
   onClose: () => void;
 }
 
-export function LintDrawer({ open, project, onJumpToTarget, onClose }: LintDrawerProps) {
+export function LintDrawer({ open, project, verifyReport, onJumpToTarget, onClose }: LintDrawerProps) {
   const [severityFilter, setSeverityFilter] = useState<'all' | 'error' | 'warning'>('all');
 
   useEffect(() => {
@@ -44,11 +54,33 @@ export function LintDrawer({ open, project, onJumpToTarget, onClose }: LintDrawe
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  const report = useMemo(
+    () => verifyReport ?? deriveProductVerifyFromSnapshot(project),
+    [verifyReport, project],
+  );
   const lint = project.lint;
   const issues = lint?.issues ?? [];
-  const score = lint?.score ?? 100;
-  const errorCount = lint?.error_count ?? 0;
-  const warningCount = lint?.warning_count ?? 0;
+  const score = report.structural?.score ?? lint?.score ?? 100;
+  const errorCount = report.structural?.error_count ?? lint?.error_count ?? 0;
+  const warningCount = report.structural?.warning_count ?? lint?.warning_count ?? 0;
+
+  const blockers = report.blockers ?? [];
+  const gateStatus = report.gate_status;
+  const gatePassed = report.passed;
+  const auditedScreens = report.evidence?.audited_screens ?? report.runtime?.audited_screens ?? 0;
+  const probeRequiredScreens =
+    report.runtime?.probe_required_screens ??
+    report.evidence?.required_screens?.length ??
+    report.runtime?.total_screens ??
+    0;
+  const missingScreens = report.runtime?.missing_screens ?? report.evidence?.missing_screens ?? [];
+  const staleScreens = report.runtime?.stale_screens ?? report.evidence?.stale_screens ?? [];
+  const incompleteScreens = report.runtime?.incomplete_screens ?? report.evidence?.incomplete_screens ?? [];
+
+  const screenTitleById = useMemo(
+    () => new Map(project.flow.nodes.map((n) => [n.screen_id, n.title])),
+    [project.flow.nodes],
+  );
 
   const filteredIssues = useMemo(() => {
     if (severityFilter === 'all') return issues;
@@ -58,15 +90,38 @@ export function LintDrawer({ open, project, onJumpToTarget, onClose }: LintDrawe
   if (!open) return null;
 
   const scoreTone =
-    errorCount > 0
+    gateStatus === 'blocked' || errorCount > 0
       ? 'text-[var(--danger)]'
-      : warningCount > 0
+      : gateStatus === 'needs_attention' || warningCount > 0
         ? 'text-[var(--tone-amber-text)]'
         : 'text-[var(--tone-emerald-text)]';
 
-  const handleJump = (issue: LintIssue) => {
-    onJumpToTarget(issue.target_ref);
+  const gateBadge = (() => {
+    if (gateStatus === 'blocked' || !gatePassed) {
+      return {
+        label: '门禁阻断 · blocked',
+        cls: 'border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]',
+      };
+    }
+    if (gateStatus === 'needs_attention') {
+      return {
+        label: '需关注 · needs_attention',
+        cls: 'border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]',
+      };
+    }
+    return {
+      label: '门禁通过 · ready',
+      cls: 'border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]',
+    };
+  })();
+
+  const handleJumpRef = (targetRef: string) => {
+    onJumpToTarget(targetRef);
     onClose();
+  };
+
+  const handleJump = (issue: LintIssue) => {
+    handleJumpRef(issue.target_ref);
   };
 
   return (
@@ -148,8 +203,160 @@ export function LintDrawer({ open, project, onJumpToTarget, onClose }: LintDrawe
           </div>
         </div>
 
-        {/* Issue List */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        {/* Issue List & Verify Gate Scorecard */}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {/* Product Verify Gate Scorecard */}
+          <section
+            aria-label="产品门禁评分卡"
+            className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {gatePassed ? (
+                  <ShieldCheck className="h-4 w-4 text-[var(--tone-emerald-text)]" />
+                ) : (
+                  <ShieldAlert className="h-4 w-4 text-[var(--danger)]" />
+                )}
+                <span className="text-[12.5px] font-semibold text-[var(--text)]">发布门禁状态</span>
+              </div>
+              <span
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${gateBadge.cls}`}
+              >
+                {gateBadge.label}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2">
+                <div className="text-[10.5px] text-[var(--muted)]">门禁阻断</div>
+                <div
+                  className={`mt-0.5 font-mono text-[16px] font-bold tabular-nums ${
+                    blockers.length > 0 ? 'text-[var(--danger)]' : 'text-[var(--tone-emerald-text)]'
+                  }`}
+                >
+                  {blockers.length}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2">
+                <div className="text-[10.5px] text-[var(--muted)]">实机证据覆盖</div>
+                <div
+                  className={`mt-0.5 font-mono text-[16px] font-bold tabular-nums ${
+                    probeRequiredScreens > 0 && auditedScreens < probeRequiredScreens
+                      ? 'text-[var(--tone-amber-text)]'
+                      : 'text-[var(--text)]'
+                  }`}
+                >
+                  {auditedScreens}/{probeRequiredScreens}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2">
+                <div className="text-[10.5px] text-[var(--muted)]">视觉就绪度</div>
+                <div className="mt-0.5 font-mono text-[16px] font-bold text-[var(--text)] tabular-nums">
+                  {report.visual?.readiness_pct ?? 0}%
+                </div>
+              </div>
+            </div>
+
+            {(missingScreens.length > 0 || staleScreens.length > 0 || incompleteScreens.length > 0) && (
+              <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-2.5 text-[11.5px]">
+                {missingScreens.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-[var(--danger)]">
+                      缺实测证据 ({missingScreens.length})：
+                    </span>
+                    {missingScreens.map((sid) => (
+                      <button
+                        key={`missing-${sid}`}
+                        type="button"
+                        onClick={() => handleJumpRef(`screen:${sid}`)}
+                        className="cursor-pointer rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--danger)] hover:underline"
+                      >
+                        {screenTitleById.get(sid) || sid}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {staleScreens.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-[var(--tone-amber-text)]">
+                      证据已过期 ({staleScreens.length})：
+                    </span>
+                    {staleScreens.map((sid) => (
+                      <button
+                        key={`stale-${sid}`}
+                        type="button"
+                        onClick={() => handleJumpRef(`screen:${sid}`)}
+                        className="cursor-pointer rounded-md border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--tone-amber-text)] hover:underline"
+                      >
+                        {screenTitleById.get(sid) || sid}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {incompleteScreens.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-[var(--tone-amber-text)]">
+                      覆盖不完整 ({incompleteScreens.length})：
+                    </span>
+                    {incompleteScreens.map((sid) => (
+                      <button
+                        key={`incomplete-${sid}`}
+                        type="button"
+                        onClick={() => handleJumpRef(`screen:${sid}`)}
+                        className="cursor-pointer rounded-md border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--tone-amber-text)] hover:underline"
+                      >
+                        {screenTitleById.get(sid) || sid}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {blockers.length > 0 && (
+              <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-2.5">
+                <div className="text-[11px] font-semibold tracking-wider text-[var(--danger)] uppercase">
+                  阻断项 Blockers ({blockers.length})
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {blockers.map((b, idx) => (
+                    <div
+                      key={`${b.layer}-${b.code}-${b.target_ref}-${idx}`}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)]/25 px-3 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-[var(--danger-soft)] px-1.5 py-0.2 font-mono text-[9.5px] font-semibold text-[var(--danger)] uppercase">
+                            {b.layer}
+                          </span>
+                          <span className="font-mono text-[10.5px] font-semibold text-[var(--text)]">
+                            {b.code}
+                          </span>
+                          {b.target_ref && (
+                            <span className="truncate rounded bg-[var(--panel-2)] px-1.5 py-0.2 font-mono text-[10px] text-[var(--text-2)]">
+                              {b.target_ref}
+                            </span>
+                          )}
+                        </div>
+                        <p className="m-0 mt-1 text-[12px] leading-relaxed text-[var(--text)]">{b.message}</p>
+                      </div>
+                      {b.target_ref && (
+                        <button
+                          type="button"
+                          onClick={() => handleJumpRef(b.target_ref)}
+                          className="inline-flex min-h-7 flex-none cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 text-[11px] font-medium text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                        >
+                          定位
+                          <ArrowUpRight className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
           {filteredIssues.length === 0 ? (
             <div className="flex flex-col gap-4">
               <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)]/15 px-4 py-6 text-center">

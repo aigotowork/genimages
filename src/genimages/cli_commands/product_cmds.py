@@ -178,7 +178,10 @@ def handle_product(args: argparse.Namespace) -> int:
 
     if action == "verify":
         pid = _resolve_project_id(args)
-        _print_json(svc.verify_project(pid))
+        report = svc.verify_project(pid)
+        _print_json(report)
+        if getattr(args, "strict", False) and not report.get("passed", False):
+            return 2
         return 0
 
     if action == "export":

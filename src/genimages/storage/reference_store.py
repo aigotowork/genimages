@@ -116,6 +116,9 @@ def capture_reference_snapshot(
         "--headless=new",
         "--disable-gpu",
         "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--password-store=basic",
+        "--use-mock-keychain",
         "--hide-scrollbars",
         "--virtual-time-budget=4000",
         f"--user-agent={_DEFAULT_CAPTURE_UA}",
@@ -123,6 +126,8 @@ def capture_reference_snapshot(
         f"--screenshot={tmp_path}",
         target_url,
     ]
+    chrome_env = dict(os.environ)
+    chrome_env.pop("DBUS_SESSION_BUS_ADDRESS", None)
     try:
         subprocess.run(
             cmd,
@@ -130,6 +135,7 @@ def capture_reference_snapshot(
             stderr=subprocess.DEVNULL,
             timeout=max(1, int(timeout)),
             check=False,
+            env=chrome_env,
         )
         if tmp_path.is_file() and tmp_path.stat().st_size > 0:
             os.replace(tmp_path, target_path)

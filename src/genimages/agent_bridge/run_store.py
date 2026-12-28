@@ -17,7 +17,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-VALID_AGENT_RUN_STATUSES = frozenset({"queued", "running", "idle", "completed", "failed", "interrupted"})
+VALID_AGENT_RUN_STATUSES = frozenset({"queued", "starting", "running", "idle", "completed", "failed", "interrupted"})
+TERMINAL_AGENT_RUN_STATUSES = frozenset({"completed", "failed", "interrupted"})
+ACTIVE_AGENT_RUN_STATUSES = frozenset({"queued", "starting", "running", "idle"})
 
 
 def _now_iso() -> str:
@@ -43,6 +45,11 @@ class AgentRunRecord:
     latest_reply: str = ""
     error: str = ""
     expected_rev: int | None = None
+    read_only: bool = False
+    rev_before: int | None = None
+    rev_after: int | None = None
+    read_only_violation: bool = False
+    turn_started_at: str = ""
     created_at: str = field(default_factory=_now_iso)
     updated_at: str = field(default_factory=_now_iso)
 
@@ -51,11 +58,8 @@ class AgentRunRecord:
         directive = note.casefold()
         return any(token in directive for token in (
             "只读", "read-only", "read only", "readonly", "不要修改", "do not edit", "don't edit",
+            "不写入", "仅审查", "no writes", "do not write",
         ))
-
-    @property
-    def read_only(self) -> bool:
-        return self.requests_read_only(self.user_note)
 
     @property
     def owns_brief(self) -> bool:
@@ -84,6 +88,11 @@ class AgentRunRecord:
             "latest_reply": self.latest_reply,
             "error": self.error,
             "expected_rev": self.expected_rev,
+            "read_only": self.read_only,
+            "rev_before": self.rev_before,
+            "rev_after": self.rev_after,
+            "read_only_violation": self.read_only_violation,
+            "turn_started_at": self.turn_started_at,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -97,6 +106,16 @@ class AgentRunRecord:
             status = "running"
         raw_rev = data.get("expected_rev")
         expected_rev = int(raw_rev) if raw_rev is not None and str(raw_rev).strip() != "" else None
+
+        def _opt_int(key: str) -> int | None:
+            raw_val = data.get(key)
+            return int(raw_val) if raw_val is not None and str(raw_val).strip() != "" else None
+
+        user_note_val = str(data.get("user_note") or "").strip()
+        if "read_only" in data and data.get("read_only") is not None:
+            read_only_val = bool(data.get("read_only"))
+        else:
+            read_only_val = cls.requests_read_only(user_note_val)
         now = _now_iso()
         return cls(
             run_id=str(data.get("run_id") or f"arun-{uuid.uuid4().hex[:8]}").strip(),
@@ -107,13 +126,18 @@ class AgentRunRecord:
             brief_id=str(data.get("brief_id") or "").strip(),
             title=str(data.get("title") or "").strip(),
             prompt=str(data.get("prompt") or ""),
-            user_note=str(data.get("user_note") or "").strip(),
+            user_note=user_note_val,
             directory=str(data.get("directory") or "").strip(),
             opencode_session_id=str(data.get("opencode_session_id") or "").strip(),
             status=status,
             latest_reply=str(data.get("latest_reply") or ""),
             error=str(data.get("error") or "").strip(),
             expected_rev=expected_rev,
+            read_only=read_only_val,
+            rev_before=_opt_int("rev_before"),
+            rev_after=_opt_int("rev_after"),
+            read_only_violation=bool(data.get("read_only_violation")),
+            turn_started_at=str(data.get("turn_started_at") or ""),
             created_at=str(data.get("created_at") or now),
             updated_at=str(data.get("updated_at") or now),
         )
@@ -213,7 +237,7 @@ class AgentRunStore:
             self._write_all_unlocked(updated)
             return record
 
-    def update_run(self, run_id: str, **fields: Any) -> AgentRunRecord:
+    def update_run(self, run_id: str, *, force_status: bool = False, **fields: Any) -> AgentRunRecord:
         rid = str(run_id or "").strip()
         if not rid:
             raise ValueError("run_id 不能为空")
@@ -222,15 +246,78 @@ class AgentRunStore:
             idx = next((i for i, r in enumerate(records) if r.run_id == rid), None)
             if idx is None:
                 raise FileNotFoundError(f"未找到 Agent 运行记录：{rid}")
-            merged = records[idx].to_dict()
+            current = records[idx]
+            merged = current.to_dict()
             for k, v in fields.items():
                 if k in merged and k not in ("run_id", "created_at"):
                     merged[k] = v
+            # Terminal statuses are absorbing: late derivations/relay events must never rewrite
+            # completed/failed/interrupted into another state unless the caller explicitly resumes.
+            new_status = str(merged.get("status") or current.status)
+            if (
+                not force_status
+                and current.status in TERMINAL_AGENT_RUN_STATUSES
+                and new_status != current.status
+            ):
+                merged["status"] = current.status
             merged["updated_at"] = _now_iso()
             updated = AgentRunRecord.from_dict(merged)
             records[idx] = updated
             self._write_all_unlocked(records)
             return updated
+
+    def transition_run(
+        self,
+        run_id: str,
+        new_status: str,
+        *,
+        allowed_from: set[str] | frozenset[str] | None = None,
+        **fields: Any,
+    ) -> AgentRunRecord | None:
+        """Atomically move a run to `new_status` only when the current status permits it.
+
+        Returns the updated record, or None when the transition was rejected (terminal lock or
+        unexpected source status). Used by the SSE relay and GET reconciliation so concurrent
+        writers cannot clobber a terminal state.
+        """
+        rid = str(run_id or "").strip()
+        if not rid:
+            raise ValueError("run_id 不能为空")
+        target = str(new_status or "").strip().lower()
+        if target not in VALID_AGENT_RUN_STATUSES:
+            raise ValueError(f"未知的 Agent 运行状态：{new_status}")
+        with self._lock():
+            records = self._read_all_unlocked()
+            idx = next((i for i, r in enumerate(records) if r.run_id == rid), None)
+            if idx is None:
+                return None
+            current = records[idx]
+            if current.status in TERMINAL_AGENT_RUN_STATUSES and target != current.status:
+                return None
+            if allowed_from is not None and current.status not in allowed_from:
+                return None
+            if target == current.status and not fields:
+                return current
+            merged = current.to_dict()
+            for k, v in fields.items():
+                if k in merged and k not in ("run_id", "created_at"):
+                    merged[k] = v
+            merged["status"] = target
+            merged["updated_at"] = _now_iso()
+            updated = AgentRunRecord.from_dict(merged)
+            records[idx] = updated
+            self._write_all_unlocked(records)
+            return updated
+
+    def list_active_for_brief(self, brief_id: str, *, exclude_run_id: str = "") -> list[AgentRunRecord]:
+        bid = str(brief_id or "").strip()
+        if not bid:
+            return []
+        return [
+            r
+            for r in self._read_all_unlocked()
+            if r.brief_id == bid and r.status in ACTIVE_AGENT_RUN_STATUSES and r.run_id != exclude_run_id
+        ]
 
     def delete_run(self, run_id: str) -> bool:
         rid = str(run_id or "").strip()

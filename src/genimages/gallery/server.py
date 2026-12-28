@@ -18,6 +18,7 @@ from ..client import ImageAPIClient
 from ..config import AppConfig, detect_lan_ip, get_config_schema, load_config, update_config
 from ..contracts.models import DEFAULT_GALLERY_PORT, DEFAULT_LAN_HOST
 from ..contracts.product_project import RevisionConflictError
+from ..doctor import run_doctor
 from ..pipeline import GenerationPipeline
 from ..storage.asset_index import AssetIndex
 from ..storage.canvas import CanvasGraphBuilder
@@ -283,6 +284,7 @@ class GalleryServer:
                                 "root_dir": str(store.root_dir),
                                 "endpoints": [
                                     "GET /api/health",
+                                    "GET /api/doctor",
                                     "GET /api/config",
                                     "PATCH /api/config",
                                     "POST /api/config/test",
@@ -495,6 +497,16 @@ class GalleryServer:
                         return
                     if path == "/api/health":
                         self._send_json({"status": "ok", "root_dir": str(store.root_dir)})
+                        return
+                    if path == "/api/doctor":
+                        strict = query.get("strict", ["0"])[0] in ("1", "true", "yes")
+                        payload = run_doctor(
+                            root_dir=store.root_dir,
+                            config=server_ref.config,
+                            opencode_client=server_ref.opencode_client,
+                            strict=strict,
+                        )
+                        self._send_json(payload)
                         return
                     if path == "/api/config":
                         self._send_json(_config_payload())

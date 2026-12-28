@@ -13,6 +13,7 @@ from .design_cmds import (
     handle_contract,
     handle_design,
 )
+from .doctor_cmds import handle_doctor
 from .gen_cmds import (
     _build_generation_request,
     _format_run_output,
@@ -46,6 +47,7 @@ __all__ = [
     "handle_config",
     "handle_contract",
     "handle_design",
+    "handle_doctor",
     "handle_gallery",
     "handle_gen",
     "handle_hook",

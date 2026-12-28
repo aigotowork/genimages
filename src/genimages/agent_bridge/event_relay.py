@@ -210,12 +210,14 @@ class OpenCodeEventRelay:
         prev_status = record.status
         updated = record
         if status_hint and status_hint != record.status:
-            # Avoid reverting an already terminal run back to running from late tool logs.
-            if not (record.status in ("completed", "failed", "interrupted") and status_hint == "running"):
-                try:
-                    updated = self._run_store.update_run(record.run_id, status=status_hint)
-                except Exception:
-                    updated = record
+            try:
+                # Atomic transition: terminal states are absorbing and a stale event cannot
+                # clobber a concurrent GET/relay write.
+                transitioned = self._run_store.transition_run(record.run_id, status_hint)
+                if transitioned is not None:
+                    updated = transitioned
+            except Exception:
+                updated = record
 
         is_terminal = updated.status in ("completed", "failed", "interrupted")
         if is_terminal and prev_status != updated.status and self._on_run_terminal is not None:

@@ -35,6 +35,27 @@ class ProbeCoverage:
             scenarios = {"long-text", "empty", "large-list", "cls", "reduced-motion"}
             if not isinstance(stress, dict) or not stress.get("enabled") or not scenarios.issubset(stress.get("scenarios_run") or []):
                 gaps.append("压力场景未完整执行")
+        # Reports written by newer probe_hub versions carry their own explicit gap list
+        # (per-viewport engine failures, HTTP errors, etc.); merge rather than trust only aggregates.
+        for gap in report.get("coverage_gaps") or []:
+            text = str(gap).strip()
+            if text and text not in gaps:
+                gaps.append(text)
+        for err in report.get("viewport_errors") or []:
+            if isinstance(err, dict):
+                text = f"[{err.get('viewport') or '?'}] {err.get('engine') or 'engine'} 执行失败：{str(err.get('error') or '')[:120]}"
+                if text not in gaps:
+                    gaps.append(text)
+        for page in report.get("pages") or []:
+            if isinstance(page, dict):
+                try:
+                    status = int(page.get("http_status") or 0)
+                except (TypeError, ValueError):
+                    status = 0
+                if status >= 400:
+                    text = f"[{page.get('viewport') or '?'}] 目标返回 HTTP {status}"
+                    if text not in gaps:
+                        gaps.append(text)
         return cls(mode, tuple(gaps))
 
 
@@ -44,6 +65,27 @@ def _load_json_safe(path: Path) -> dict[str, Any] | None:
         return data if isinstance(data, dict) else None
     except Exception:
         return None
+
+
+def _extract_top_hard_defects(data: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = data.get("hard_defects") if isinstance(data.get("hard_defects"), list) else []
+    top_items: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        top_items.append(
+            {
+                "rule": str(entry.get("rule") or "unknown").strip(),
+                "severity": str(entry.get("severity") or "P0").strip(),
+                "category": str(entry.get("category") or "general").strip(),
+                "engine": str(entry.get("engine") or "").strip(),
+                "message": str(entry.get("message") or "").strip(),
+                "viewport": str(entry.get("viewport") or "").strip(),
+            }
+        )
+        if len(top_items) >= 30:
+            break
+    return top_items
 
 
 def _extract_advisory_breakdown(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -97,33 +139,46 @@ def summarize_project_walkthrough(
     visual_diffs: list[dict[str, Any]] = []
 
     if exp_dir.is_dir():
-        for fp in sorted(exp_dir.glob("*-probe.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        probe_files = sorted(exp_dir.glob("*-probe.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        parsed_probes: list[tuple[float, dict[str, Any]]] = []
+        for fp in probe_files:
             data = _load_json_safe(fp)
             if not data:
                 continue
             summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
             stress = data.get("stress_summary") if isinstance(data.get("stress_summary"), dict) else None
             advisory_groups, top_advisories = _extract_advisory_breakdown(data)
+            top_hard_defects = _extract_top_hard_defects(data)
             coverage = ProbeCoverage.assess(data)
-            probes.append(
-                {
-                    "mode": coverage.mode,
-                    "coverage_gaps": list(coverage.gaps),
-                    "warnings": data.get("warnings") or [],
-                    "file": fp.name,
-                    "path": str(fp),
-                    "target": str(data.get("target") or data.get("url") or ""),
-                    "generated_at": str(data.get("generated_at") or data.get("timestamp") or ""),
-                    "hard_defect_count": int(summary.get("hard_defect_count", 0) or 0),
-                    "advisory_count": int(summary.get("advisory_count", 0) or 0),
-                    "p0": int(summary.get("p0", 0) or 0),
-                    "p1": int(summary.get("p1", 0) or 0),
-                    "p2": int(summary.get("p2", 0) or 0),
-                    "stress_summary": stress,
-                    "advisory_groups": advisory_groups,
-                    "top_advisories": top_advisories,
-                }
-            )
+            generated_at = str(data.get("generated_at") or data.get("timestamp") or "")
+            evidence = data.get("evidence") if isinstance(data.get("evidence"), dict) else {}
+            entry = {
+                "mode": coverage.mode,
+                "coverage_gaps": list(coverage.gaps),
+                "warnings": data.get("warnings") or [],
+                "file": fp.name,
+                "path": str(fp),
+                "target": str(data.get("target") or data.get("url") or ""),
+                "generated_at": generated_at,
+                "mtime": fp.stat().st_mtime,
+                "evidence": {
+                    "kind": str(evidence.get("kind") or ("live" if coverage.mode == "live" else "static")),
+                    "rendered_html_sha256": str(evidence.get("rendered_html_sha256") or ""),
+                    "target_sha256": str(evidence.get("target_sha256") or ""),
+                },
+                "hard_defect_count": int(summary.get("hard_defect_count", 0) or 0),
+                "advisory_count": int(summary.get("advisory_count", 0) or 0),
+                "p0": int(summary.get("p0", 0) or 0),
+                "p1": int(summary.get("p1", 0) or 0),
+                "p2": int(summary.get("p2", 0) or 0),
+                "stress_summary": stress,
+                "advisory_groups": advisory_groups,
+                "top_hard_defects": top_hard_defects,
+                "top_advisories": top_advisories,
+            }
+            parsed_probes.append((fp.stat().st_mtime, entry))
+        parsed_probes.sort(key=lambda item: (item[1].get("generated_at") or "", item[0]), reverse=True)
+        probes = [entry for _, entry in parsed_probes]
 
         for fp in sorted(exp_dir.glob("*-visual-diff.json"), key=lambda p: p.stat().st_mtime, reverse=True):
             data = _load_json_safe(fp)
@@ -159,6 +214,20 @@ def summarize_project_walkthrough(
             )
 
     latest_probe = probes[0] if probes else None
+    # Project total sums the newest probe per distinct target so one clean screen cannot hide
+    # hard defects reported on another screen.
+    latest_by_target: dict[str, dict[str, Any]] = {}
+    for probe in probes:
+        key = str(probe.get("target") or probe.get("file") or "")
+        latest_by_target.setdefault(key, probe)
+    total_hard = sum(int(p.get("hard_defect_count", 0) or 0) for p in latest_by_target.values())
+    total_advisory = sum(int(p.get("advisory_count", 0) or 0) for p in latest_by_target.values())
+    coverage_gaps: list[str] = []
+    for probe in latest_by_target.values():
+        for gap in probe.get("coverage_gaps") or []:
+            text = f"{probe.get('file')}: {gap}"
+            if text not in coverage_gaps:
+                coverage_gaps.append(text)
     return {
         "project_id": project_id,
         "group": group,
@@ -167,7 +236,9 @@ def summarize_project_walkthrough(
         "probes": probes,
         "visual_diffs": visual_diffs,
         "latest_probe": latest_probe,
-        "total_hard_defects": latest_probe["hard_defect_count"] if latest_probe else 0,
+        "total_hard_defects": total_hard,
+        "total_advisory": total_advisory,
+        "coverage_gaps": coverage_gaps,
     }
 
 

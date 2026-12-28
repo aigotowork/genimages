@@ -1666,18 +1666,43 @@ class ProductService:
         audited_screens = 0
         hard_defect_count = 0
         advisory_count = 0
+        probe_required_screens: list[str] = []
+        missing_probe_screens: list[str] = []
+        stale_probe_screens: list[str] = []
+        incomplete_probe_screens: list[str] = []
         for n in nodes:
             sa = n.get("screen_audit") or {}
+            sid = str(n.get("screen_id") or "")
+            needs_probe = bool(n.get("has_prototype") or n.get("live_url"))
+            if needs_probe:
+                probe_required_screens.append(sid)
             if sa.get("coverage_gaps"):
+                incomplete_probe_screens.append(sid)
                 blockers.append({
                     "layer": "runtime",
                     "code": "RUNTIME_PROBE_INCOMPLETE",
-                    "target_ref": f"screen:{n['screen_id']}",
-                    "message": f"{sa['target']} 探针未完成：{'；'.join(sa['coverage_gaps'])}。请重新探测。",
+                    "target_ref": f"screen:{sid}",
+                    "message": f"{sa.get('target') or sid} 探针未完成：{'；'.join(sa['coverage_gaps'])}。请重新探测。",
+                })
+            if sa.get("stale"):
+                stale_probe_screens.append(sid)
+                blockers.append({
+                    "layer": "runtime",
+                    "code": "RUNTIME_PROBE_STALE",
+                    "target_ref": f"screen:{sid}",
+                    "message": f"{sa.get('target') or sid} 探针证据已过期：{sa.get('stale_reason') or '目标在探针生成后被修改'}。请重新探测。",
+                })
+            elif needs_probe and not sa.get("audited") and not sa.get("coverage_gaps") and not sa.get("probe_file"):
+                missing_probe_screens.append(sid)
+                blockers.append({
+                    "layer": "runtime",
+                    "code": "RUNTIME_PROBE_MISSING",
+                    "target_ref": f"screen:{sid}",
+                    "message": f"页面 {sid} 尚未完成实机探测：请运行双视口 5 引擎 --stress 探针并写入 output/_products/{project.id}/audits/{sid}-probe.json",
                 })
             if sa.get("audited"):
                 audited_screens += 1
-            if sa.get("audited") or sa.get("coverage_gaps"):
+            if sa.get("audited") or sa.get("coverage_gaps") or sa.get("stale") or sa.get("probe_file"):
                 hd = int(sa.get("hard_defects", 0) or 0)
                 adv = int(sa.get("advisory_count", 0) or 0)
                 hard_defect_count += hd
@@ -1687,7 +1712,7 @@ class ProductService:
                         {
                             "layer": "runtime",
                             "code": "RUNTIME_HARD_DEFECT",
-                            "target_ref": f"screen:{n.get('screen_id', '')}",
+                            "target_ref": f"screen:{sid}",
                             "message": f"路由 {n.get('route', '')} 存在 {hd} 项实机探针硬缺陷",
                         }
                     )
@@ -1696,7 +1721,7 @@ class ProductService:
                         {
                             "layer": "runtime",
                             "code": "RUNTIME_ADVISORY",
-                            "target_ref": f"screen:{n.get('screen_id', '')}",
+                            "target_ref": f"screen:{sid}",
                             "message": f"路由 {n.get('route', '')} 存在 {adv} 项探针建议",
                         }
                     )
@@ -1730,9 +1755,21 @@ class ProductService:
             "runtime": {
                 "total_screens": len(nodes),
                 "audited_screens": audited_screens,
+                "probe_required_screens": len(probe_required_screens),
+                "missing_screens": missing_probe_screens,
+                "stale_screens": stale_probe_screens,
+                "incomplete_screens": incomplete_probe_screens,
                 "hard_defect_count": hard_defect_count,
                 "advisory_count": advisory_count,
                 "live_base_url": project.live_base_url,
+            },
+            "evidence": {
+                "required_screens": probe_required_screens,
+                "audited_screens": audited_screens,
+                "missing_screens": missing_probe_screens,
+                "stale_screens": stale_probe_screens,
+                "incomplete_screens": incomplete_probe_screens,
+                "complete": not missing_probe_screens and not stale_probe_screens and not incomplete_probe_screens,
             },
             "blockers": blockers,
             "warnings": warnings,

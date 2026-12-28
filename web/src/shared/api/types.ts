@@ -1253,7 +1253,9 @@ export interface WalkthroughProbeSummary {
   file: string;
   path: string;
   target: string;
-  generated_at: string;
+  mode?: string;
+  generated_at?: string;
+  coverage_gaps?: string[];
   hard_defect_count: number;
   advisory_count: number;
   p0: number;
@@ -1300,6 +1302,8 @@ export interface WalkthroughProjectSummary {
   visual_diffs: WalkthroughVisualDiffSummary[];
   latest_probe: WalkthroughProbeSummary | null;
   total_hard_defects: number;
+  total_advisory?: number;
+  coverage_gaps?: string[];
 }
 
 export interface WalkthroughOverviewResponse {
@@ -1689,6 +1693,13 @@ export interface ScreenNode {
   slots: WorkspaceSlot[];
   screen_audit?: {
     audited?: boolean;
+    coverage_gaps?: string[];
+    stale?: boolean;
+    stale_reason?: string;
+    probe_file?: string;
+    target?: string;
+    generated_at?: string;
+    prototype_sha256?: string;
     visual_diffs: WalkthroughVisualDiffItem[];
     hard_defects: number;
     advisory_count: number;
@@ -1983,6 +1994,18 @@ export interface ProductVerifyReport {
     hard_defect_count: number;
     advisory_count: number;
     live_base_url: string;
+    probe_required_screens?: number;
+    missing_screens?: string[];
+    stale_screens?: string[];
+    incomplete_screens?: string[];
+  };
+  evidence?: {
+    required_screens: string[];
+    audited_screens: number;
+    missing_screens: string[];
+    stale_screens: string[];
+    incomplete_screens: string[];
+    complete: boolean;
   };
   blockers: VerifyFinding[];
   warnings: VerifyFinding[];

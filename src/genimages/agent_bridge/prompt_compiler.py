@@ -9,6 +9,7 @@ every specialized agent — especially `design-reviewer` — operates with deep 
 from __future__ import annotations
 
 import json
+import os
 import shlex
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +17,13 @@ from .run_store import AgentRunRecord
 
 if TYPE_CHECKING:
     from ..suite.product_service import ProductService
+
+DEFAULT_GALLERY_BASE_URL = "http://192.168.10.10:8765"
+
+
+def _resolve_gallery_base_url(gallery_base_url: str = "") -> str:
+    base = str(gallery_base_url or os.environ.get("GENIMAGES_GALLERY_URL") or DEFAULT_GALLERY_BASE_URL).strip()
+    return (base or DEFAULT_GALLERY_BASE_URL).rstrip("/")
 
 TASK_KIND_TO_AGENT: dict[str, str] = {
     "shape-product": "product-shaper",
@@ -100,6 +108,8 @@ class TaskPromptCompiler:
         brief_id: str = "",
         user_note: str = "",
         agent: str = "",
+        read_only: bool | None = None,
+        gallery_base_url: str = "",
     ) -> dict[str, Any]:
         norm_kind = str(task_kind or "shape-product").strip().lower()
         resolved_agent = str(agent or "").strip() or self.default_agent_for(norm_kind)
@@ -122,7 +132,8 @@ class TaskPromptCompiler:
         visual_group = project.visual_group or project.id
 
         focus_flag = f" --focus {eff_focus}" if eff_focus else ""
-        is_read_only = AgentRunRecord.requests_read_only(user_note)
+        is_read_only = bool(read_only) if read_only is not None else AgentRunRecord.requests_read_only(user_note)
+        resolved_gallery_url = _resolve_gallery_base_url(gallery_base_url)
         reviewing = norm_kind == "review-audit" or resolved_agent == "design-reviewer"
         commands = self._build_commands(
             project.id,
@@ -133,7 +144,17 @@ class TaskPromptCompiler:
             matched_brief,
             has_visual_group=bool(project.visual_group),
             read_only=is_read_only,
-            probes=self._review_probes(project, ctx["focus_data"], is_read_only) if reviewing else [],
+            gallery_base_url=resolved_gallery_url,
+            probes=(
+                self._review_probes(
+                    project,
+                    ctx["focus_data"],
+                    is_read_only,
+                    gallery_base_url=resolved_gallery_url,
+                )
+                if reviewing
+                else []
+            ),
         )
 
         lines: list[str] = [
@@ -316,12 +337,19 @@ class TaskPromptCompiler:
         return out
 
     @staticmethod
-    def _review_probes(project: Any, data: dict[str, Any], read_only: bool) -> list[str]:
+    def _review_probes(
+        project: Any,
+        data: dict[str, Any],
+        read_only: bool,
+        *,
+        gallery_base_url: str = DEFAULT_GALLERY_BASE_URL,
+    ) -> list[str]:
         """Use the resolved context, including journey order, rather than guessing the first screen."""
         rows = [data] if data.get("screen_id") else data.get("screens", data.get("linked_screens", []))
         commands = ["逐屏串行检查 JSON：须为 live、五引擎、双视口且 stress_summary.enabled；降级或缺项报告未完整覆盖，退出码 0 不代表通过。"]
         seen = set()
         base = project.live_base_url.rstrip("/")
+        gallery_base = _resolve_gallery_base_url(gallery_base_url)
         for row in rows:
             sid = row["screen_id"]
             node = project.get_node(sid)
@@ -330,7 +358,7 @@ class TaskPromptCompiler:
                 path = (node.live_path or node.route).lstrip("/")
                 url = f"{base}/{path}" if path else base
             elif node.prototype_html.strip():
-                url = f"http://192.168.10.10:8765/api/products/{project.id}/screens/{sid}/prototype.html"
+                url = f"{gallery_base}/api/products/{project.id}/screens/{sid}/prototype.html"
                 if not read_only:
                     output = " --out " + shlex.quote(f"output/_products/{project.id}/audits/{sid}-probe.json")
             else:
@@ -358,6 +386,7 @@ class TaskPromptCompiler:
         probes: list[str],
         has_visual_group: bool = True,
         read_only: bool = False,
+        gallery_base_url: str = DEFAULT_GALLERY_BASE_URL,
     ) -> list[str]:
         if read_only and task_kind != "review-audit":
             return [f"只读检查：`.venv/bin/genimages product lint {product_id}`"]
@@ -405,9 +434,10 @@ class TaskPromptCompiler:
                 sid = brief.screen_id
             elif focus.startswith("screen:"):
                 sid = focus.split(":", 1)[1].split("#", 1)[0]
+            gallery_base = _resolve_gallery_base_url(gallery_base_url)
             return [
                 f"写入页面活原型（自动推进简报状态；多屏写入时每次递增 rev）：`.venv/bin/genimages product screen {product_id} --update {sid} --prototype-html @prototype.html{brief_flag} --expected-rev {expected_rev}`",
-                f"落盘后立即用 5 引擎双视口探针自检（目标 hard_defect_count=0）：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe http://192.168.10.10:8765/api/products/{product_id}/screens/{sid}/prototype.html --live --stress --viewports 1440x900,390x844 --out output/_products/{product_id}/audits/{sid}-probe.json --json`",
+                f"落盘后立即用 5 引擎双视口探针自检（目标 hard_defect_count=0）：`.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe {gallery_base}/api/products/{product_id}/screens/{sid}/prototype.html --live --stress --viewports 1440x900,390x844 --out output/_products/{product_id}/audits/{sid}-probe.json --json`",
             ]
         if task_kind == "craft-component":
             return [

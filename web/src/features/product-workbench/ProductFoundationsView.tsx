@@ -5,6 +5,7 @@ import {
   useDeleteProductEntityMutation,
   useDeleteProductFeatureMutation,
   usePatchProductConceptMutation,
+  usePatchProductMetaMutation,
   useUpdateProductArchitectureMutation,
   useUpdateProductEntityMutation,
   useUpdateProductFeatureMutation,
@@ -35,6 +36,7 @@ import {
   Copy,
   Edit3,
   FileText,
+  Globe,
   Image as ImageIcon,
   ListChecks,
   Palette,
@@ -151,6 +153,7 @@ export function ProductFoundationsView({
   const setWorkbench = useUiStore((s) => s.setWorkbench);
   const setView = useUiStore((s) => s.setView);
   const saveConcept = usePatchProductConceptMutation();
+  const patchMeta = usePatchProductMetaMutation();
   const createFeature = useCreateProductFeatureMutation();
   const updateFeature = useUpdateProductFeatureMutation();
   const deleteFeature = useDeleteProductFeatureMutation();
@@ -177,6 +180,8 @@ export function ProductFoundationsView({
   const [principlesText, setPrinciplesText] = useState(concept.experience_principles.join('\n'));
   const [antiGoalsText, setAntiGoalsText] = useState(concept.anti_goals.join('\n'));
   const [personaDrafts, setPersonaDrafts] = useState<PersonaDraft[]>(() => toPersonaDrafts(concept.personas));
+  const [liveBaseUrlDraft, setLiveBaseUrlDraft] = useState(project.live_base_url ?? '');
+  const [editingLiveUrl, setEditingLiveUrl] = useState(false);
   const personasEditorRef = useRef<HTMLDivElement | null>(null);
   const pendingFocusPersonaRef = useRef(false);
 
@@ -217,6 +222,7 @@ export function ProductFoundationsView({
   useEffect(() => {
     if (project.id) {
       setEditingBrief(false);
+      setEditingLiveUrl(false);
       setTsExport(null);
       setShowAddFeature(false);
       setShowAddEntity(false);
@@ -225,6 +231,10 @@ export function ProductFoundationsView({
       setNewFeatIterationId(project.active_iteration_id ?? '');
     }
   }, [project.id, project.active_iteration_id]);
+
+  useEffect(() => {
+    setLiveBaseUrlDraft(project.live_base_url ?? '');
+  }, [project.live_base_url]);
 
   useEffect(() => {
     setVision(concept.vision);
@@ -534,6 +544,21 @@ export function ProductFoundationsView({
       showToast('已删除业务规则');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '删除业务规则失败');
+    }
+  };
+
+  const handleSaveLiveBaseUrl = async (e?: FormEvent) => {
+    e?.preventDefault();
+    const trimmed = liveBaseUrlDraft.trim();
+    try {
+      await patchMeta.mutateAsync({
+        projectId: project.id,
+        payload: { live_base_url: trimmed },
+      });
+      setEditingLiveUrl(false);
+      showToast(trimmed ? '已保存运行态服务地址' : '已清除运行态服务地址');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存运行态服务地址失败');
     }
   };
 
@@ -981,6 +1006,77 @@ export function ProductFoundationsView({
                     </p>
                   )}
                 </div>
+              )}
+            </section>
+
+            {/* Runtime Service Base URL (live_base_url) */}
+            <section className="flex flex-col gap-2.5 py-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Globe className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                    运行态预览服务地址 (live_base_url)
+                  </span>
+                </div>
+                {!editingLiveUrl && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setEditingLiveUrl(true)}
+                    className="min-h-7.5 px-2.5 text-xs"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    {project.live_base_url ? '修改地址' : '配置地址'}
+                  </Button>
+                )}
+              </div>
+              {editingLiveUrl ? (
+                <form
+                  onSubmit={(e) => void handleSaveLiveBaseUrl(e)}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="url"
+                    aria-label="运行态预览服务地址"
+                    value={liveBaseUrlDraft}
+                    onChange={(e) => setLiveBaseUrlDraft(e.target.value)}
+                    placeholder="例如：http://192.168.10.10:3000"
+                    className="h-9 min-w-[240px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 font-mono text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setLiveBaseUrlDraft(project.live_base_url ?? '');
+                      setEditingLiveUrl(false);
+                    }}
+                    className="min-h-8 px-2.5 text-xs"
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={patchMeta.isPending}
+                    className="min-h-8 px-3 text-xs"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    保存地址
+                  </Button>
+                </form>
+              ) : project.live_base_url ? (
+                <div className="flex items-center gap-2 text-[12.5px]">
+                  <code className="rounded-md border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 font-mono text-[12px] text-[var(--text)]">
+                    {project.live_base_url}
+                  </code>
+                  <span className="text-[11.5px] text-[var(--muted)]">
+                    用于单屏「活体 Live」预览与实机探针路由拼接
+                  </span>
+                </div>
+              ) : (
+                <p className="m-0 text-xs text-[var(--muted)]">
+                  尚未配置运行态服务 URL。配置后可在各页面切片的「活体
+                  Live」视图实时嵌入预览并作为探针基准地址。
+                </p>
               )}
             </section>
 

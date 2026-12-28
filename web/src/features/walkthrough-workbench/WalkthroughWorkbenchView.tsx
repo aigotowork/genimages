@@ -1,7 +1,7 @@
 import { useWalkthroughOverviewQuery } from '@/shared/api/queries';
 import { buildWalkthroughPath } from '@/shared/routing/routes';
 import { LinkButton } from '@/shared/ui/Button';
-import { CheckCircle2, ExternalLink, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 
 export function WalkthroughWorkbenchView() {
@@ -18,6 +18,31 @@ export function WalkthroughWorkbenchView() {
     (stress?.long_text_overflows ?? 0) +
     (stress?.large_list_overflows ?? 0) +
     (stress?.reduced_motion_violations ?? 0);
+
+  const probeCount = active?.probes.length ?? 0;
+  const coverageGaps = Array.from(
+    new Set([...(active?.coverage_gaps ?? []), ...(latestProbe?.coverage_gaps ?? [])]),
+  );
+  const hasCoverageGaps = coverageGaps.length > 0;
+  const totalHardDefects = active?.total_hard_defects ?? 0;
+
+  const statusKind: 'unprobed' | 'failed' | 'incomplete' | 'passed' =
+    probeCount === 0
+      ? 'unprobed'
+      : totalHardDefects > 0
+        ? 'failed'
+        : hasCoverageGaps
+          ? 'incomplete'
+          : 'passed';
+
+  const statusLabel =
+    statusKind === 'unprobed'
+      ? '尚未执行探针'
+      : statusKind === 'failed'
+        ? `${totalHardDefects} 项阻断缺陷`
+        : statusKind === 'incomplete'
+          ? '探针覆盖不完整'
+          : '零硬缺陷通过';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]">
@@ -86,30 +111,46 @@ export function WalkthroughWorkbenchView() {
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]">
-                <div className="flex items-center gap-3">
-                  {active.total_hard_defects === 0 ? (
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]">
-                      <CheckCircle2 className="h-5 w-5" />
-                    </span>
-                  ) : (
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--danger-soft)] text-[var(--danger)]">
-                      <ShieldAlert className="h-5 w-5" />
-                    </span>
-                  )}
-                  <div>
-                    <div className="text-[16px] font-bold text-[var(--text)]">
-                      {active.project_id} ·{' '}
-                      {active.total_hard_defects === 0
-                        ? '零硬缺陷通过'
-                        : `${active.total_hard_defects} 项阻断缺陷`}
-                    </div>
-                    <div className="mt-0.5 font-mono text-[11.5px] text-[var(--muted)]">
-                      交互本体：{active.has_ontology ? '已就绪' : '未配置'} · 探针 {active.probes.length} 份 ·
-                      视觉基准 {active.visual_diffs.length} 份
+              <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)]">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    {statusKind === 'passed' ? (
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]">
+                        <CheckCircle2 className="h-5 w-5" />
+                      </span>
+                    ) : statusKind === 'failed' ? (
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--danger-soft)] text-[var(--danger)]">
+                        <ShieldAlert className="h-5 w-5" />
+                      </span>
+                    ) : (
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]">
+                        <AlertTriangle className="h-5 w-5" />
+                      </span>
+                    )}
+                    <div>
+                      <div className="text-[16px] font-bold text-[var(--text)]">
+                        {active.project_id} · {statusLabel}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11.5px] text-[var(--muted)]">
+                        交互本体：{active.has_ontology ? '已就绪' : '未配置'} · 探针 {active.probes.length} 份
+                        · 视觉基准 {active.visual_diffs.length} 份
+                      </div>
                     </div>
                   </div>
                 </div>
+
+                {hasCoverageGaps && (
+                  <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)]/30 px-3.5 py-2.5 text-xs text-[var(--tone-amber-text)]">
+                    <div className="font-semibold">探针覆盖缺口（补齐后方可判定通过）：</div>
+                    <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[11.5px] text-[var(--text-2)]">
+                      {coverageGaps.map((gap) => (
+                        <li key={gap} className="font-mono">
+                          {gap}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
 
               {latestProbe && (
@@ -118,9 +159,11 @@ export function WalkthroughWorkbenchView() {
                     <div className="text-[11px] text-[var(--muted)]">阻断缺陷 (P0/P1)</div>
                     <div
                       className={`mt-1 font-mono text-[22px] font-bold tabular-nums ${
-                        latestProbe.hard_defect_count === 0
-                          ? 'text-[var(--tone-emerald-text)]'
-                          : 'text-[var(--danger)]'
+                        latestProbe.hard_defect_count > 0
+                          ? 'text-[var(--danger)]'
+                          : (latestProbe.coverage_gaps?.length ?? 0) === 0
+                            ? 'text-[var(--tone-emerald-text)]'
+                            : 'text-[var(--tone-amber-text)]'
                       }`}
                     >
                       {latestProbe.hard_defect_count}
@@ -142,10 +185,14 @@ export function WalkthroughWorkbenchView() {
                     <div className="text-[11px] text-[var(--muted)]">边界压力违规</div>
                     <div
                       className={`mt-1 font-mono text-[22px] font-bold tabular-nums ${
-                        stressViolations === 0 ? 'text-[var(--tone-emerald-text)]' : 'text-[var(--danger)]'
+                        stressViolations > 0
+                          ? 'text-[var(--danger)]'
+                          : stress?.enabled
+                            ? 'text-[var(--tone-emerald-text)]'
+                            : 'text-[var(--muted)]'
                       }`}
                     >
-                      {stressViolations}
+                      {stress?.enabled ? stressViolations : '未启用'}
                     </div>
                   </div>
                 </div>
@@ -187,30 +234,42 @@ export function WalkthroughWorkbenchView() {
               <section className="flex flex-col gap-3">
                 <h2 className="m-0 text-[14.5px] font-semibold text-[var(--text)]">探针体检记录</h2>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {active.probes.map((pr) => (
-                    <div
-                      key={pr.file}
-                      className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 shadow-[var(--shadow-sm)]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[12.5px] font-semibold text-[var(--text)]">
-                          {pr.file}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
-                            pr.hard_defect_count === 0
-                              ? 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]'
-                              : 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                          }`}
-                        >
-                          阻断 {pr.hard_defect_count} · 建议 {pr.advisory_count}
-                        </span>
+                  {active.probes.map((pr) => {
+                    const prGaps = pr.coverage_gaps ?? [];
+                    return (
+                      <div
+                        key={pr.file}
+                        className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 shadow-[var(--shadow-sm)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[12.5px] font-semibold text-[var(--text)]">
+                            {pr.file}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
+                              pr.hard_defect_count > 0
+                                ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                                : prGaps.length > 0
+                                  ? 'bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]'
+                                  : 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]'
+                            }`}
+                          >
+                            {prGaps.length > 0
+                              ? `覆盖不完整 · 阻断 ${pr.hard_defect_count}`
+                              : `阻断 ${pr.hard_defect_count} · 建议 ${pr.advisory_count}`}
+                          </span>
+                        </div>
+                        <div className="truncate font-mono text-[11px] text-[var(--muted)]">
+                          {pr.target || '—'}
+                        </div>
+                        {prGaps.length > 0 && (
+                          <div className="truncate font-mono text-[10.5px] text-[var(--tone-amber-text)]">
+                            缺口：{prGaps.join(' · ')}
+                          </div>
+                        )}
                       </div>
-                      <div className="truncate font-mono text-[11px] text-[var(--muted)]">
-                        {pr.target || '—'}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
 

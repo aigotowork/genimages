@@ -19,6 +19,8 @@ jobs:
         python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -61,8 +63,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck, test, and build
+      - name: Lint, typecheck, test, and build
         run: |
+          pnpm lint
           pnpm typecheck
           pnpm test
           pnpm build

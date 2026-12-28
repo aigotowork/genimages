@@ -693,6 +693,7 @@ export function useUpsertExternalReferenceMutation() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
       qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
     },
   });
 }
@@ -705,6 +706,7 @@ export function usePatchReferenceMutation() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
       qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
       qc.invalidateQueries({ queryKey: ['resources', 'catalog'] });
     },
   });
@@ -721,7 +723,7 @@ export function useCropReferenceMutation() {
       qc.invalidateQueries({ queryKey: ['resources', 'catalog'] });
       if (payload.pin_to_product_id) {
         qc.invalidateQueries({ queryKey: queryKeys.product(payload.pin_to_product_id) });
-        qc.invalidateQueries({ queryKey: ['product-project', payload.pin_to_product_id] });
+        qc.invalidateQueries({ queryKey: queryKeys.productVerify(payload.pin_to_product_id) });
         qc.invalidateQueries({ queryKey: queryKeys.productsAll });
       }
     },
@@ -735,6 +737,7 @@ export function useDeleteExternalReferenceMutation() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.referencesAll });
       qc.invalidateQueries({ queryKey: queryKeys.designAll });
+      qc.invalidateQueries({ queryKey: queryKeys.productsAll });
     },
   });
 }

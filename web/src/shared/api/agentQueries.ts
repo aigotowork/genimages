@@ -222,7 +222,7 @@ export function useDispatchAgentMutation() {
   const qc = useQueryClient();
   const showToast = useToastStore((s) => s.showToast);
   return useMutation({
-    mutationFn: async (payload: DispatchAgentPayload): Promise<AgentRunRecord> => {
+    mutationFn: async (payload: DispatchAgentPayload & { read_only?: boolean }): Promise<AgentRunRecord> => {
       const res = await apiFetch<AgentRunRecord | { run: AgentRunRecord }>('/api/agent/dispatch', {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -330,6 +330,9 @@ export function useCreateProductBriefMutation() {
     },
     onSuccess: (_brief, vars) => {
       void qc.invalidateQueries({ queryKey: agentQueryKeys.productBriefs(vars.productId) });
+      void qc.invalidateQueries({ queryKey: ['products', vars.productId] });
+      void qc.invalidateQueries({ queryKey: ['products', vars.productId, 'verify'] });
+      void qc.invalidateQueries({ queryKey: ['products'] });
       showToast('已创建资产需求单');
     },
     onError: (err: Error) => {
@@ -362,6 +365,9 @@ export function usePatchProductBriefMutation() {
     },
     onSuccess: (_brief, vars) => {
       void qc.invalidateQueries({ queryKey: agentQueryKeys.productBriefs(vars.productId) });
+      void qc.invalidateQueries({ queryKey: ['products', vars.productId] });
+      void qc.invalidateQueries({ queryKey: ['products', vars.productId, 'verify'] });
+      void qc.invalidateQueries({ queryKey: ['products'] });
       showToast('已更新资产需求单');
     },
     onError: (err: Error) => {
@@ -388,6 +394,9 @@ export function useDeleteProductBriefMutation() {
     },
     onSuccess: (_res, vars) => {
       void qc.invalidateQueries({ queryKey: agentQueryKeys.productBriefs(vars.productId) });
+      void qc.invalidateQueries({ queryKey: ['products', vars.productId] });
+      void qc.invalidateQueries({ queryKey: ['products', vars.productId, 'verify'] });
+      void qc.invalidateQueries({ queryKey: ['products'] });
       showToast('已删除资产需求单');
     },
     onError: (err: Error) => {
@@ -413,8 +422,9 @@ export function useUploadReferenceMutation() {
     onSuccess: (_ref, vars) => {
       void qc.invalidateQueries({ queryKey: ['references'] });
       if (vars.pin_to_product_id) {
-        void qc.invalidateQueries({ queryKey: ['product', vars.pin_to_product_id] });
-        void qc.invalidateQueries({ queryKey: ['product-project', vars.pin_to_product_id] });
+        void qc.invalidateQueries({ queryKey: ['products', vars.pin_to_product_id] });
+        void qc.invalidateQueries({ queryKey: ['products', vars.pin_to_product_id, 'verify'] });
+        void qc.invalidateQueries({ queryKey: ['products'] });
       }
       showToast(vars.pin_to_screen_id ? '已上传灵感并钉到当前切片' : '已上传灵感素材');
     },

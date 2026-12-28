@@ -1,8 +1,36 @@
-# genimages 2.2 架构与极致体验设计文档
+# genimages 2.3.0（V14）统一产品设计与视觉资产平台架构文档
 
 ## 1. 核心目标与设计哲学
 
-将 `genimages` 打造成**面向 Agent 与设计师的工业级视觉资产生产系统**：
+将 `genimages` 打造成**面向设计师与 AI Agent 的统一产品设计、视觉资产生产与体验验证平台**。系统以**产品设计本身**为圆心，将结构化生图、多风格 4K 探索、外部视觉参考、活体原型/组件沙盒与 5 引擎体验走查纳入统一的契约与工作台体系。
+
+---
+
+## 2. V14 多工作台架构与核心演进
+
+### 2.1 并列多工作台壳体与统一资源供给契约
+- **四工作台并列架构**：Studio 顶层基于 React Router 一等深链路由并列承载 **产品设计工作台**（Slice Studio Canvas：面包板 → 4K 视觉基准 → 可交互活原型 → 灵感切片 Pinboard）、**视觉与素材工作台**（画廊 / 无限画布 Lineage DAG / 5 轴 Style Atlas 美学图谱）、**参考与组件库**（上传 / 截屏 / 归一化裁切 / 多态活体组件沙盒）与 **体验走查工作台**（UX Atlas）。
+- **跨工作台资源契约（`ResourceRef` & `Representation`）**：各专业供给侧保持自身资产的唯一事实源，仅通过引用与角色语义（`inspiration` / `asset` / `baseline` / `prototype` / `evidence`）向产品主域供给，避免将底层生图批次耦合进产品心智。
+
+### 2.2 Git-Native `ProductProject` 单一事实源（SSOT）
+- **目录型聚合根**：产品设计状态独立持久化于 `output/_products/<slug>/`（`meta.json`、`brief.md`、`screens/*.md`、`screens/*.prototype.html`、`components/*.preview.html`、`graph.json`、`stream.json`、`briefs.json`），彻底解耦于视觉分组 `Group`。
+- **原子事务与并发控制**：所有写操作经统一 `ProductService` 与全周期文件锁执行，支持 `expected_rev` 乐观并发校验（冲突返回结构化 `409`）、`ChangeSet` 跨层原子提交（`genimages product propose`）与低 Token 垂直切片上下文（`genimages product context --focus slice:<id>`）。
+- **读时零副作用实时投影**：视觉工作台通过 `overlay_product_onto_bundle()` 实时叠加产品主域事实，消除双真源漂移。
+
+### 2.3 证据门禁验证闭环（Evidence-Gated `verify` Loop）
+- **统一验证门禁**：`genimages product verify <id> [--strict]` 聚合跨层结构与方法论校验（`LINT-001..019`）、视觉基准槽位新鲜度与 5 引擎实机探针（`tools/ui-ux-walkthrough`：`--live --stress`），在 `--strict` 模式下存在阻塞项时返回非零退出码 `2`。
+- **诚实证据原则**：仅采信完整双视口（`1440x900`、`390x844`）、5 引擎全部执行且 `mode=live` 的真实探针报告；任何降级（`live-fallback`）或未覆盖报告均被拒绝，UI 与 CLI 如实呈现证据状态。
+- **环境自检**：`genimages doctor` 提供 Python/前端构建产物、配置文件、工作区权限与外部工具链的一键健康诊断。
+
+### 2.4 OpenCode 原生 Agent 桥接与工程交付
+- **服务端安全桥接（`src/genimages/agent_bridge/`）**：封装 `OpenCodeClient`、`TaskPromptCompiler`（注入 Product North Star 锚点、只读/写入边界与阶段 Rubric）、`OpenCodeEventRelay`（单连接订阅 OpenCode V2 事件流并扇出 `/api/agent/events` SSE）与 `AgentRunStore`。
+- **4 专用 Agent 矩阵（`.opencode/agents/`）**：`product-shaper`（概念/功能/领域模型）、`visual-director`（4K 探索/视觉系统/契约）、`prototype-crafter`（活原型/多态活体组件）、`design-reviewer`（六维只读审计），与 `AssetBrief` 需求单及 `Slice Build Pack (.zip)`（`genimages product export`）形成端到端生产交付闭环。
+
+---
+
+## 3. 底层视觉生成与后处理能力基线
+
+以下为视觉与素材工作台底层的结构化生图与后处理设计原则：
 
 1. **极简意图契约（外部零噪音）**：调用方只描述视觉意图、数量与分组；网格行列规划、超大数量自动分片、浅色主体自动选底、画布防污染、背景抠图与帧对齐全部封装在底层领域策略中。
 2. **高信噪比 Prompt 工程**：
@@ -21,61 +49,56 @@
 
 ---
 
-## 2. 领域模型与模块分层
+## 4. 领域模型与模块分层
 
 ```text
 src/genimages/
-├── contracts/
-│   ├── models.py        # 意图契约 (AppProtoSpec/SpiritsAssetsSpec/SpiritsGifSpec) + 资产/审阅/精选集模型
-│   ├── policies.py      # 内部策略 (GridLayoutPlanner 自动分片, ChromaPolicy 自动选底, Proto/Matting/AnimationPolicy)
-│   └── schemas.py       # 机器可读 JSON Schema (genimages schema)
-├── modes/
-│   ├── base.py          # GenerationMode 抽象契约 (Stage 规划 + 策略生成 + 后处理)
-│   ├── standard.py      # 标准生图
-│   ├── app_proto.py     # 视觉翻译 Prompt + Anchor Screen 风格锁定 + 4K Design System + Frame 切图
-│   ├── spirits_assets.py# 超 20 格自动分片 + Anchor Sheet 风格锁定 + 自动选底抠图
-│   └── spirits_gif.py   # 序列帧生成 + 坏帧剔除 + Ping-Pong + 透明 GIF/WebP 合成
-├── processors/
-│   ├── background.py    # 边缘洪水填充抠图 + 抗溢色羽化 + 连通域提取
-│   ├── proto_slicer.py  # 两阶段（闭合边框优先 + 形态学回退）Frame 精准切图
-│   ├── sprite_slicer.py # 网格/连通域自适应切图
-│   └── gif_composer.py  # cell 联合包围盒紧裁 + 坏帧跳过 + Ping-Pong + GIF/WebP 编码
-├── storage/
-│   └── workspace.py     # Run 目录、groups.json、boards.json、单图审阅更新、整组/精选集 ZIP、WebP 缩略图缓存
-├── pipeline.py          # 分阶段并发编排引擎 + resume 断点续跑 + --ref-run 解析
+├── contracts/          # 领域契约 (ProductProject / DesignSystem / VisualContract / ChangeSet / AssetBrief / Schemas)
+├── suite/              # 产品服务 (ProductService / product_lint / workspace_graph / walkthrough / planner)
+├── agent_bridge/       # OpenCode V2 桥接 (OpenCodeClient / TaskPromptCompiler / OpenCodeEventRelay / AgentRunStore)
+├── modes/              # 生图模式 (standard / app_proto / spirits_assets / spirits_gif)
+├── processors/         # 图像处理 (background / proto_slicer / sprite_slicer / gif_composer / asset_kit_processor)
+├── storage/            # 持久化存储 (product_store / design_store / reference_store / workspace / asset_index)
+├── pipeline.py         # 分阶段并发编排引擎 + resume 断点续跑 + --ref-run 解析
 ├── gallery/
-│   ├── server.py        # 零重依赖多线程 HTTP + 分页/缩略图/Board/审阅/导出 REST API
-│   └── static/          # Studio 2.0 单页前端 (分组/精选集/并排对比/切线叠加/坏帧剔除/快捷键)
-└── cli.py               # gen / resume / gallery / reprocess / runs / query / schema
+│   ├── server.py       # 多线程 HTTP + SPA History Fallback + REST/SSE 服务
+│   ├── routes/         # 模块化路由 (product / agent / design / reference / catalog / gallery)
+│   └── static/         # Studio 多工作台前端构建产物 (React + React Router)
+├── cli_commands/       # 模块化 CLI 命令处理器
+└── cli.py              # 统一 CLI 入口 (product / design / contract / catalog / references / gen / gallery / doctor 等)
 ```
 
 ---
 
-## 3. CLI 契约（面向 Agent 极致精简）
+## 5. CLI 契约（面向 Agent 极致精简）
 
 ```bash
-# 1. 生成（默认精简 stdout；支持 --ref-run 继承历史风格；支持 --verbose 看全量）
+# 1. 产品设计上下文、变更与严格验证门禁
+genimages product context <product_id> --focus slice:<slice_id>
+genimages product propose <product_id> --file <ops.json> [--apply] [--expected-rev <N>]
+genimages product verify <product_id> --strict
+genimages product export <product_id> --out ./build-pack
+genimages doctor
+
+# 2. 结构化生图与风格探索（支持 --ref-run / --inherit-design / --dry-run）
+genimages design explore --group <group_name> --count 3
 genimages gen [PROMPT] [--context TEXT] [--app-proto JSON|@FILE | --spirits-assets JSON|@FILE | --spirits-gif JSON|@FILE] \
   [--image REF ...] [--ref-run RUN_ID] [--group NAME] [--tag TAG ...] [--dry-run] [--verbose]
 
-# 2. 失败/中断断点续跑（仅重跑未成功的子任务，完成后自动切图）
+# 3. 断点续跑、离线重切图与历史查询
 genimages resume <run_id> [--dir ./output]
-
-# 3. 离线调参重切图 / 重合成 GIF（支持 --ping-pong / --align / --delay / --tolerance）
 genimages reprocess <run_id> [--dir ./output] [--tolerance N] [--delay 40ms] [--align cell|center|bottom-center] [--ping-pong]
-
-# 4. 查询历史与人机审阅结果
 genimages runs [--dir ./output] [--group NAME] [--mode MODE] [--status pending|approved|rejected] [--boards]
 
-# 5. 启动局域网画廊（无认证，默认自动探测本机局域网 IP）
-genimages --gallery='{"port": 8765, "dir": "./output"}'
+# 4. 启动局域网 Studio 工作台（无认证，支持 SPA 深链）
+genimages gallery --host 192.168.10.10 --port 8765
 ```
 
 ---
 
-## 4. 关键内部策略设计
+## 6. 关键内部策略设计
 
-### 4.1 多阶段依赖与并发（Stage DAG）
+### 6.1 多阶段依赖与并发（Stage DAG）
 - **App Proto (`one-image-per-screen=true`, N ≥ 2 screens)**：
   - `Stage 0`：`screen_anchor`（第 1 屏）生成，确立整套 App 视觉规范。
   - `Stage 1`：第 2..N 屏自动注入 `screen_anchor` 作为参考图，**并发执行**。
@@ -85,11 +108,11 @@ genimages --gallery='{"port": 8765, "dir": "./output"}'
   - `Stage 0`：生成第 1 张锚点图集（`sprite_sheet_anchor`）。
   - `Stage 1`：其余分片自动挂载第 1 张图集作为 `style-ref` 并**并发生成**，保证大批量图标画风完全一致且单格清晰度不降级。
 
-### 4.2 自动背景选色（ChromaPolicy）
+### 6.2 自动背景选色（ChromaPolicy）
 - 默认 `#FFFFFF`（对大多数彩色图标、原型最友好）。
 - 当检测到精灵素材/动效的 Prompt 明确以白色/雪/云/珍珠/纯白发光体为主体时，底层自动切换为高对比纯净品红/薄荷绿幕底，配合去溢色算法确保白色高光与边缘完整保留。
 
-### 4.3 画廊 2.0 性能与协作协议
+### 6.3 画廊性能与协作协议
 - **缩略图缓存**：`<output_dir>/.cache/thumbs/<sha1>_<w>.webp`，首次访问自动生成并缓存；动图（`.gif`/`.webp`）直出以保留动态预览。
 - **分页与轻量列表**：`GET /api/overview?page=1&limit=40` 仅返回卡片必需字段与封面摘要；点击详情按需请求 `GET /api/runs/<run_id>`。
 - **精选集（Boards）**：持久化于 `<output_dir>/boards.json`，支持跨 Run 收集任意单张 Frame / Sprite / GIF，支持一键 `GET /api/boards/<id>/download.zip` 打包交付。
@@ -97,7 +120,7 @@ genimages --gallery='{"port": 8765, "dir": "./output"}'
 
 ---
 
-## 5. 无限画布工作台（Infinite Canvas Studio 2.3）
+## 7. 无限画布工作台（Infinite Canvas Studio）
 - **双入口定位**：CLI 面向 Agent 确定性批处理；无限画布 UI 面向人类空间探索、视觉衍生与审美决策，共享 `WorkspaceStore` 与 `GenerationPipeline`。
 - **血缘图谱（Lineage DAG）**：`RunManifest.parent_refs` 记录跨 Run 衍生关系，`CanvasGraphBuilder` 自动融合 Run 内 Stage 关系（风格探索 → 主屏锚点 → 其余屏 → 组件状态 / 设计系统）与跨 Run 风格参考关系。
 - **空间布局持久化**：`canvas.json` 按 `scope`（全部 / 项目分组 / 模式）保存拖拽坐标与视口状态，未手动移动的节点按血缘 DAG 自动分层排布。
@@ -105,7 +128,7 @@ genimages --gallery='{"port": 8765, "dir": "./output"}'
 
 ---
 
-## 6. 配置契约、模式默认值与暗色主题（Settings & Warm Obsidian）
+## 8. 配置契约、模式默认值与暗色主题（Settings & Warm Obsidian）
 
 - **分层契约（SSOT）**：`单次请求显式参数 > config.toml [defaults.*] > 代码内置常量`。
   - **服务端配置（`~/.config/genimages/config.toml`）**：包含 `[provider]`（含 `default_image_size`）、`[gallery]`（含 `max_workers`）与 `[defaults.standard|app_proto|spirits_assets|spirits_gif]`；通过 `GET /api/config` 下发脱敏配置与权威枚举（模型、尺寸、美学预设、GIF 对齐、选底策略），`PATCH /api/config` 原子写回（`0o600`）并热更新 `ImageAPIClient` 与 `StudioTaskManager` 并发池，`POST /api/config/test` 提供连通性探测。

@@ -188,16 +188,34 @@ export function AgentDispatchDrawer({
     agentIdForTask(initialTaskKind ?? 'shape-product'),
   );
   const [note, setNote] = useState(initialNote ?? '');
+  const [readOnly, setReadOnly] = useState(false);
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
 
+  const targetContextKey = `${productId ?? ''}:${screenId ?? ''}:${initialBriefId ?? ''}`;
   useEffect(() => {
-    if (!open) return;
-    const nextTask = initialTaskKind ?? 'shape-product';
-    setTaskKind(nextTask);
-    setSelectedAgentId(agentIdForTask(nextTask));
-    setNote(initialNote ?? '');
-  }, [open, initialTaskKind, initialNote]);
+    if (!open) {
+      setExpandedRunId(null);
+      setReplyDraft('');
+      setReadOnly(false);
+      return;
+    }
+    if (targetContextKey !== undefined) {
+      const nextTask = initialTaskKind ?? 'shape-product';
+      setTaskKind(nextTask);
+      setSelectedAgentId(agentIdForTask(nextTask));
+      setNote(initialNote ?? '');
+      setReadOnly(false);
+      setExpandedRunId(null);
+      setReplyDraft('');
+    }
+  }, [open, targetContextKey, initialTaskKind, initialNote]);
+
+  useEffect(() => {
+    if (taskKind !== 'review-audit') {
+      setReadOnly(false);
+    }
+  }, [taskKind]);
 
   const statusQuery = useAgentStatusQuery();
   const agentsQuery = useOpenCodeAgentsQuery();
@@ -240,6 +258,7 @@ export function AgentDispatchDrawer({
         screen_id: screenId,
         brief_id: initialBriefId,
         note: note.trim() || undefined,
+        read_only: taskKind === 'review-audit' ? readOnly : undefined,
       },
       {
         onSuccess: (run) => {
@@ -365,10 +384,30 @@ export function AgentDispatchDrawer({
                 )}
               </div>
 
+              {isConnected &&
+                !agentsQuery.isLoading &&
+                !agentsQuery.isError &&
+                availableAgentIds.size === 0 && (
+                  <div className="flex items-start gap-2 rounded-xl border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)]/35 px-3 py-2 text-[11.5px] text-[var(--tone-amber-text)]">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-none" />
+                    <span>
+                      OpenCode 当前返回 0 个已注册专用 Agent，请检查项目 `.opencode/agents` 配置后再派发。
+                    </span>
+                  </div>
+                )}
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {SPECIALIZED_AGENTS.map((agent) => {
                   const selected = selectedAgentId === agent.id;
-                  const registered = availableAgentIds.size === 0 || availableAgentIds.has(agent.id);
+                  const hasAgentList = isConnected && !agentsQuery.isLoading && !agentsQuery.isError;
+                  const registered = hasAgentList && availableAgentIds.has(agent.id);
+                  const statusLabel = agentsQuery.isLoading
+                    ? '检测中…'
+                    : !isConnected || agentsQuery.isError
+                      ? '未连接'
+                      : registered
+                        ? agent.role
+                        : '未注册';
                   return (
                     <button
                       key={agent.id}
@@ -387,8 +426,14 @@ export function AgentDispatchDrawer({
                           {agent.icon}
                           {agent.label}
                         </span>
-                        <span className="text-[10.5px] font-medium text-[var(--muted)]">
-                          {registered ? agent.role : '未注册'}
+                        <span
+                          className={`text-[10.5px] font-medium ${
+                            hasAgentList && !registered
+                              ? 'text-[var(--tone-amber-text)]'
+                              : 'text-[var(--muted)]'
+                          }`}
+                        >
+                          {statusLabel}
                         </span>
                       </div>
                       <p className="m-0 text-[11.5px] leading-relaxed text-[var(--text-2)]">
@@ -422,6 +467,24 @@ export function AgentDispatchDrawer({
                   })}
                 </div>
               </div>
+
+              {/* Read-only audit toggle when taskKind === 'review-audit' */}
+              {taskKind === 'review-audit' && (
+                <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel-2)]/50 px-3 py-2 text-[11.5px] text-[var(--text-2)]">
+                  <input
+                    type="checkbox"
+                    checked={readOnly}
+                    onChange={(e) => setReadOnly(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 cursor-pointer accent-[var(--accent)]"
+                  />
+                  <span className="leading-relaxed">
+                    <span className="font-medium text-[var(--text)]">只读审查模式 (read_only)</span>
+                    <span className="ml-1 text-[var(--muted)]">
+                      仅输出评审结论与门禁检查，不写入产品数据或修改需求单状态
+                    </span>
+                  </span>
+                </label>
+              )}
 
               {/* Extra Instruction */}
               <div className="space-y-1.5">

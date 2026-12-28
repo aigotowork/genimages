@@ -21,6 +21,7 @@ from .cli_commands import (
     handle_config,
     handle_contract,
     handle_design,
+    handle_doctor,
     handle_gallery,
     handle_gen,
     handle_hook,
@@ -55,7 +56,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="genimages",
         description=(
             "面向 Agent 与设计师的结构化生图、多 Group 设计体系、视觉契约与局域网画廊工具。\n"
-            "子命令：gen / resume / gallery / reprocess / runs / query / config / schema / design / contract / catalog / comp / annotate / search / review / prd / suite / product / references / hook / asset，"
+            "子命令：gen / resume / gallery / reprocess / runs / query / config / schema / doctor / design / contract / catalog / comp / annotate / search / review / prd / suite / product / references / hook / asset，"
             "也可直接 genimages --gallery='{\"port\":8765,\"dir\":\"./output\"}'。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -152,6 +153,12 @@ def _build_parser() -> argparse.ArgumentParser:
     # ---- schema ----
     sch_p = sub.add_parser("schema", help="输出机器可读 JSON Schema（供 Agent 自发现）")
     sch_p.add_argument("mode", nargs="?", default=None)
+
+    # ---- doctor ----
+    doc_p = sub.add_parser("doctor", help="只读检查运行环境、配置、工作区与外部依赖就绪状态")
+    doc_p.add_argument("--json", dest="as_json", action="store_true", help="输出结构化 JSON 诊断报告")
+    doc_p.add_argument("--strict", action="store_true", help="严格模式：存在 warn 亦返回非零退出码")
+    doc_p.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR, help="工作区目录（默认 output）")
 
     # ---- design ----
     des_p = sub.add_parser("design", help="管理多 Group 的 ProductProfile、DesignSystemSpec 与临时 DESIGN.md 投影")
@@ -663,6 +670,7 @@ def _build_parser() -> argparse.ArgumentParser:
     prod_ver = prod_sub.add_parser("verify", help="统一验证门禁：聚合结构 lint + 视觉基准状态 + 运行态探针")
     prod_ver.add_argument("project_id", nargs="?", default="", help="产品 slug（亦可通过 --id 传入）")
     prod_ver.add_argument("--id", dest="project_id_opt", default="", help="产品 slug")
+    prod_ver.add_argument("--strict", action="store_true", help="存在阻塞项（passed=false）时返回退出码 2")
     prod_ver.add_argument("-o", "--output-dir", "--dir", dest="dir", default=DEFAULT_OUTPUT_DIR)
 
     prod_export = prod_sub.add_parser("export", help="导出切片工程交付包（Slice Build Pack）到指定目录")
@@ -969,6 +977,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(raw_argv)
 
     try:
+        if args.command == "doctor":
+            return handle_doctor(args)
+
         cfg = load_config(args.config, base_url=args.base_url, api_key=args.api_key)
 
         if args.command == "config":

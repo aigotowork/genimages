@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from http import HTTPStatus
 import json
 from pathlib import Path
@@ -10,13 +11,36 @@ from typing import Any
 from urllib.parse import unquote
 
 from ...agent_bridge import (
+    PROJECT_AGENT_IDS,
+    TASK_KIND_TO_AGENT,
     AgentRunRecord,
     AgentRunStore,
     OpenCodeClient,
     OpenCodeError,
     TaskPromptCompiler,
 )
+from ...contracts.product_project import RevisionConflictError
 from ...suite.product_service import ProductService
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_ts(raw: Any) -> float:
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        return val / 1000.0 if val > 1e12 else val
+    text = str(raw or "").strip()
+    if not text:
+        return 0.0
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
 
 
 def _client(ctx: Any) -> OpenCodeClient:
@@ -118,7 +142,20 @@ def _derive_run_status(
     current_status: str,
     session_data: dict[str, Any] | None,
     summaries: list[dict[str, Any]],
+    turn_started_at: str = "",
 ) -> str:
+    # Terminal states are absorbing: only an explicit resume (POST /reply) may leave them.
+    if current_status in ("completed", "failed", "interrupted"):
+        return current_status
+    # On a resumed turn, only messages produced after the turn boundary may decide the status;
+    # otherwise the previous assistant reply would immediately flip the fresh turn to completed.
+    if turn_started_at:
+        cutoff = _parse_ts(turn_started_at)
+        if cutoff > 0 and any(_parse_ts(m.get("created_at")) > 0 for m in summaries):
+            fresh = [m for m in summaries if _parse_ts(m.get("created_at")) >= cutoff - 1.0]
+            if not fresh:
+                return current_status
+            summaries = fresh
     # Check explicit terminal/idle markers in message stream first (OpenCode V2 emits an `idle` item).
     if summaries and summaries[-1].get("role") == "idle":
         return "completed" if any(m["role"] == "assistant" and m["text"] for m in summaries) else "idle"
@@ -255,14 +292,46 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                     session_data = None
                 assistant_texts = [m["text"] for m in messages if m["role"] == "assistant" and m["text"]]
                 latest_reply = assistant_texts[-1] if assistant_texts else ""
-                new_status = _derive_run_status(record.status, session_data, messages)
-                if latest_reply != record.latest_reply or new_status != record.status:
+                new_status = _derive_run_status(
+                    record.status, session_data, messages, record.turn_started_at
+                )
+                extra_fields: dict[str, Any] = {}
+                if (
+                    new_status in ("completed", "failed", "interrupted")
+                    and record.status not in ("completed", "failed", "interrupted")
+                ):
+                    try:
+                        current_rev = _svc(ctx).get_project(record.product_id).rev if record.product_id else None
+                        if current_rev is not None:
+                            extra_fields["rev_after"] = current_rev
+                            if (
+                                record.read_only
+                                and record.rev_before is not None
+                                and current_rev != record.rev_before
+                            ):
+                                extra_fields["read_only_violation"] = True
+                    except Exception:
+                        pass
+                if latest_reply != record.latest_reply or new_status != record.status or extra_fields:
                     prev_status = record.status
                     record = rstore.update_run(
                         record.run_id,
                         latest_reply=latest_reply,
                         status=new_status,
+                        **extra_fields,
                     )
+                    relay = getattr(ctx, "agent_event_relay", None)
+                    if record.read_only_violation and prev_status not in ("completed", "failed", "interrupted"):
+                        if relay is not None:
+                            relay.publish(
+                                "agent.read_only.violation",
+                                {
+                                    "product_id": record.product_id,
+                                    "run_id": record.run_id,
+                                    "rev_before": record.rev_before,
+                                    "rev_after": record.rev_after,
+                                },
+                            )
                     if new_status in ("completed", "failed", "interrupted") and prev_status != new_status:
                         if record.owns_brief:
                             try:
@@ -275,7 +344,6 @@ def handle_get(handler: Any, ctx: Any, path: str, query: dict[str, list[str]]) -
                                 )
                             except Exception:
                                 pass
-                        relay = getattr(ctx, "agent_event_relay", None)
                         if relay is not None:
                             relay.notify_run_event("agent.run.completed", record)
                             if record.product_id and not record.read_only:
@@ -308,7 +376,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         product_id = str(body.get("product_id") or "").strip()
         if not product_id:
             raise ValueError("product_id 不能为空")
-        task_kind = str(body.get("task_kind") or "shape-product").strip()
+        task_kind = str(body.get("task_kind") or "shape-product").strip().lower()
         screen_id = str(body.get("screen_id") or "").strip()
         focus = str(body.get("focus") or (f"screen:{screen_id}" if screen_id else "")).strip()
         brief_id = str(body.get("brief_id") or "").strip()
@@ -316,10 +384,36 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
         agent_override = str(body.get("agent_id") or body.get("agent") or "").strip()
         directory = _default_directory(ctx, str(body.get("directory") or ""))
 
+        if task_kind not in TASK_KIND_TO_AGENT:
+            raise ValueError(
+                f"未知任务类型：{task_kind}（支持：{', '.join(sorted(TASK_KIND_TO_AGENT))}）"
+            )
+        allowed_agents = set(TASK_KIND_TO_AGENT.values()) | set(PROJECT_AGENT_IDS)
+        if agent_override and agent_override not in allowed_agents:
+            raise ValueError(f"未知 Agent：{agent_override}（支持：{', '.join(sorted(allowed_agents))}）")
+
+        raw_read_only = body.get("read_only")
+        read_only = (
+            AgentRunRecord.requests_read_only(user_note) if raw_read_only is None else bool(raw_read_only)
+        )
+        if read_only and task_kind != "review-audit":
+            raise ValueError("只读运行（read_only=true）仅支持 review-audit 审查任务；需要写入请显式关闭 read_only")
+
         svc = _svc(ctx)
-        # Pre-allocate run_id and mark target AssetBrief in_progress BEFORE compiling
-        # the prompt so the injected expected_rev reflects the post-transition revision
-        # (prevents guaranteed revision_conflict on the agent's first write).
+        rstore = _run_store(ctx)
+        project = svc.get_project(product_id)
+
+        if brief_id and not read_only:
+            active = rstore.list_active_for_brief(brief_id)
+            if active:
+                raise RevisionConflictError(
+                    expected_rev=int(active[0].expected_rev or 0),
+                    current_rev=project.rev,
+                    target=f"brief:{brief_id} 已被运行 {active[0].run_id} 占用",
+                )
+
+        # 1) Persist the run before any brief mutation or OpenCode call so early events and
+        #    failures are observable and a failed dispatch can be rolled back cleanly.
         pre_run = AgentRunRecord(
             product_id=product_id,
             task_kind=task_kind,
@@ -328,13 +422,21 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             brief_id=brief_id,
             user_note=user_note,
             directory=directory,
-            status="running",
+            status="starting",
+            read_only=read_only,
+            rev_before=project.rev,
         )
-        if pre_run.owns_brief:
-            try:
+        rstore.upsert_run(pre_run)
+
+        previous_brief: dict[str, Any] | None = None
+        try:
+            # 2) Claim the brief (only for write-owning runs) before compiling the prompt so the
+            #    injected expected_rev reflects the post-transition revision.
+            if pre_run.owns_brief and brief_id:
                 proj = svc.get_project(product_id)
                 brief = proj.get_brief(brief_id)
                 if brief is not None:
+                    previous_brief = {"status": brief.status, "provenance": brief.provenance.to_dict()}
                     prov = brief.provenance.to_dict()
                     prov["agent_run_id"] = pre_run.run_id
                     svc.patch_brief(
@@ -342,53 +444,67 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
                         brief.brief_id,
                         {"status": "in_progress", "provenance": prov},
                     )
+
+            compiler = TaskPromptCompiler()
+            compiled = compiler.compile(
+                svc,
+                product_id,
+                task_kind=task_kind,
+                focus=focus,
+                brief_id=brief_id,
+                user_note=user_note,
+                agent=agent_override,
+                read_only=read_only,
+            )
+
+            client = _client(ctx)
+            session = client.create_session(directory, title=compiled["title"], agent=compiled["agent"])
+            sess_inner = session.get("data") if isinstance(session.get("data"), dict) else session
+            session_id = str(
+                sess_inner.get("id") or sess_inner.get("sessionID") or sess_inner.get("session_id") or ""
+            ).strip()
+            if not session_id:
+                raise OpenCodeError("OpenCode create_session 未返回有效的 session id")
+
+            started = rstore.update_run(
+                pre_run.run_id,
+                task_kind=compiled["task_kind"],
+                agent=compiled["agent"],
+                focus=compiled["focus"],
+                brief_id=compiled["brief_id"],
+                title=compiled["title"],
+                prompt=compiled["prompt"],
+                opencode_session_id=session_id,
+                status="running",
+                expected_rev=compiled["expected_rev"],
+                rev_before=(
+                    compiled["expected_rev"] if compiled.get("expected_rev") is not None else project.rev
+                ),
+                turn_started_at=_now_iso(),
+                force_status=True,
+            )
+            client.prompt_session(session_id, compiled["prompt"], directory)
+            relay = getattr(ctx, "agent_event_relay", None)
+            if relay is not None:
+                relay.notify_run_event("agent.run.started", started)
+
+            handler._send_json(started.to_dict(), HTTPStatus.CREATED)
+            return True
+        except Exception as exc:
+            try:
+                rstore.update_run(pre_run.run_id, status="failed", error=str(exc)[:500], force_status=True)
             except Exception:
                 pass
-
-        compiler = TaskPromptCompiler()
-        compiled = compiler.compile(
-            svc,
-            product_id,
-            task_kind=task_kind,
-            focus=focus,
-            brief_id=brief_id,
-            user_note=user_note,
-            agent=agent_override,
-        )
-
-        client = _client(ctx)
-        session = client.create_session(directory, title=compiled["title"], agent=compiled["agent"])
-        sess_inner = session.get("data") if isinstance(session.get("data"), dict) else session
-        session_id = str(
-            sess_inner.get("id") or sess_inner.get("sessionID") or sess_inner.get("session_id") or ""
-        ).strip()
-        if not session_id:
-            raise OpenCodeError("OpenCode create_session 未返回有效的 session id")
-
-        client.prompt_session(session_id, compiled["prompt"], directory)
-
-        record = AgentRunRecord(
-            run_id=pre_run.run_id,
-            product_id=product_id,
-            task_kind=compiled["task_kind"],
-            agent=compiled["agent"],
-            focus=compiled["focus"],
-            brief_id=compiled["brief_id"],
-            title=compiled["title"],
-            prompt=compiled["prompt"],
-            user_note=user_note,
-            directory=directory,
-            opencode_session_id=session_id,
-            status="running",
-            expected_rev=compiled["expected_rev"],
-        )
-        saved_run = _run_store(ctx).upsert_run(record)
-        relay = getattr(ctx, "agent_event_relay", None)
-        if relay is not None:
-            relay.notify_run_event("agent.run.started", saved_run)
-
-        handler._send_json(saved_run.to_dict(), HTTPStatus.CREATED)
-        return True
+            if previous_brief is not None:
+                try:
+                    svc.patch_brief(
+                        product_id,
+                        brief_id,
+                        {"status": previous_brief["status"], "provenance": previous_brief["provenance"]},
+                    )
+                except Exception:
+                    pass
+            raise
 
     if path.startswith("/api/agent/runs/") and path.endswith("/reply"):
         inner = path[len("/api/agent/runs/") : -len("/reply")].strip("/")
@@ -406,7 +522,12 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             raise ValueError(f"Agent 运行记录 {run_id} 缺少 opencode_session_id")
         directory = _default_directory(ctx, record.directory)
         _client(ctx).prompt_session(record.opencode_session_id, text, directory)
-        updated = rstore.update_run(run_id, status="running")
+        updated = rstore.update_run(
+            run_id,
+            status="running",
+            turn_started_at=_now_iso(),
+            force_status=True,
+        )
         handler._send_json(updated.to_dict())
         return True
 
@@ -423,7 +544,7 @@ def handle_post(handler: Any, ctx: Any, path: str, body: dict[str, Any]) -> bool
             raise ValueError(f"Agent 运行记录 {run_id} 缺少 opencode_session_id")
         directory = _default_directory(ctx, record.directory)
         _client(ctx).interrupt_session(record.opencode_session_id, directory)
-        updated = rstore.update_run(run_id, status="interrupted")
+        updated = rstore.update_run(run_id, status="interrupted", force_status=True)
         if updated.owns_brief:
             try:
                 _svc(ctx).reconcile_brief_for_agent_run(

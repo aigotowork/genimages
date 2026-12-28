@@ -25,13 +25,10 @@ export const useAgentUiStore = create<AgentUiState>((set) => ({
   drawerContext: {},
   commandPaletteOpen: false,
   openAgentDrawer: (opts = {}) =>
-    set((s) => ({
+    set({
       drawerOpen: true,
-      drawerContext: {
-        ...s.drawerContext,
-        ...opts,
-      },
-    })),
-  closeAgentDrawer: () => set({ drawerOpen: false }),
+      drawerContext: { ...opts },
+    }),
+  closeAgentDrawer: () => set({ drawerOpen: false, drawerContext: {} }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
 }));

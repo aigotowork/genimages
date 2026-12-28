@@ -357,28 +357,36 @@ export function ProductWorkbenchShell({
     return pendingProposals + openThreads;
   }, [project]);
 
+  const verifyReport = verifyQuery.data ?? null;
   const lintScore = project?.lint?.score ?? 100;
   const lintErrors = project?.lint?.error_count ?? 0;
   const lintWarnings = project?.lint?.warning_count ?? 0;
+  const verifyBlockerCount = verifyReport?.blockers?.length ?? lintErrors;
+  const verifyGateStatus =
+    verifyReport?.gate_status ??
+    (lintErrors > 0 ? 'blocked' : lintWarnings > 0 ? 'needs_attention' : 'ready');
 
   const lintToneCls = useMemo(() => {
-    if (lintErrors > 0) {
+    if (verifyGateStatus === 'blocked' || verifyBlockerCount > 0) {
       return {
         icon: 'text-[var(--danger)]',
         pill: 'bg-[var(--danger-soft)] text-[var(--danger)]',
+        label: verifyBlockerCount > 0 ? `${lintScore} · ${verifyBlockerCount}阻断` : `${lintScore} · 阻断`,
       };
     }
-    if (lintWarnings > 0) {
+    if (verifyGateStatus === 'needs_attention' || lintWarnings > 0) {
       return {
         icon: 'text-[var(--tone-amber-text)]',
         pill: 'bg-[var(--tone-amber-bg)] text-[var(--tone-amber-text)]',
+        label: String(lintScore),
       };
     }
     return {
       icon: 'text-[var(--tone-emerald-text)]',
       pill: 'bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald-text)]',
+      label: String(lintScore),
     };
-  }, [lintErrors, lintWarnings]);
+  }, [verifyGateStatus, verifyBlockerCount, lintScore, lintWarnings]);
 
   const focusBreadcrumb = useMemo(() => {
     if (!project) return '';
@@ -744,7 +752,14 @@ export function ProductWorkbenchShell({
           {project && (
             <Button
               variant="ghost"
-              aria-label="打开一致性体检报告"
+              aria-label="打开门禁与一致性体检报告"
+              title={
+                verifyGateStatus === 'blocked'
+                  ? `门禁阻断（${verifyBlockerCount} 项阻断）`
+                  : verifyGateStatus === 'needs_attention'
+                    ? '门禁需关注'
+                    : '门禁通过'
+              }
               onClick={() => setLintOpen(true)}
               className="h-7.5 min-h-7 px-2 text-xs"
             >
@@ -752,7 +767,7 @@ export function ProductWorkbenchShell({
               <span
                 className={`rounded-full px-1.5 py-0.2 font-mono text-[10.5px] font-semibold tabular-nums ${lintToneCls.pill}`}
               >
-                {lintScore}
+                {lintToneCls.label}
               </span>
             </Button>
           )}
@@ -983,6 +998,7 @@ export function ProductWorkbenchShell({
         <LintDrawer
           open={lintOpen}
           project={project}
+          verifyReport={verifyReport}
           onJumpToTarget={handleJumpToTarget}
           onClose={() => setLintOpen(false)}
         />
@@ -1009,6 +1025,10 @@ export function ProductWorkbenchShell({
               true,
             )
           }
+          onOpenFoundations={() => {
+            updateQueryParam({ studio: null, studioScreen: null }, true);
+            navigate(buildProductPath(project.id, { kind: 'foundations' }, 'brief'));
+          }}
           onClose={() => updateQueryParam({ studio: null, studioScreen: null }, true)}
         />
       )}

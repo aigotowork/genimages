@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -55,6 +56,19 @@ def _normalize_route(raw: str) -> str:
     if len(path) > 1:
         path = path.rstrip("/")
     return path
+
+
+def _parse_iso_ts(raw: Any) -> float:
+    text = str(raw or "").strip()
+    if not text:
+        return 0.0
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
 
 
 def _truncate_title(text: str, max_len: int = 72) -> str:
@@ -1149,6 +1163,7 @@ def _strip_summary_fields(payload: dict[str, Any]) -> dict[str, Any]:
         audit_copy = dict(out["audit_summary"])
         if isinstance(audit_copy.get("latest_probe"), dict):
             lp = dict(audit_copy["latest_probe"])
+            lp.pop("top_hard_defects", None)
             lp.pop("top_advisories", None)
             audit_copy["latest_probe"] = lp
         if isinstance(audit_copy.get("probes"), list):
@@ -1156,6 +1171,7 @@ def _strip_summary_fields(payload: dict[str, Any]) -> dict[str, Any]:
             for p in audit_copy["probes"]:
                 if isinstance(p, dict):
                     pc = dict(p)
+                    pc.pop("top_hard_defects", None)
                     pc.pop("top_advisories", None)
                     compact_probes.append(pc)
             audit_copy["probes"] = compact_probes
@@ -1223,7 +1239,15 @@ def build_hydrated_product_project(
     probes_by_route: dict[str, dict[str, Any]] = {}
     probes_by_screen: dict[str, dict[str, Any]] = {}
     if audit_summary:
-        for probe in audit_summary.get("probes") or []:
+        sorted_probes = sorted(
+            (p for p in (audit_summary.get("probes") or []) if isinstance(p, dict)),
+            key=lambda p: (_parse_iso_ts(p.get("generated_at")), float(p.get("mtime") or 0.0)),
+            reverse=True,
+        )
+        audit_summary["probes"] = sorted_probes
+        if sorted_probes:
+            audit_summary["latest_probe"] = sorted_probes[0]
+        for probe in sorted_probes:
             if not isinstance(probe, dict):
                 continue
             target_str = str(probe.get("target") or "")
@@ -1272,23 +1296,53 @@ def build_hydrated_product_project(
         # Route-scoped probe matching (supports live routes AND Studio prototype URLs)
         node_route_key = _normalize_route(live_url or node.live_path or node.route)
         matched_probe = probes_by_route.get(node_route_key)
-        if not live_url and node.prototype_html.strip():
+        if matched_probe is None and node.prototype_html.strip():
+            # Even when a live_base_url exists, a probe against the Studio prototype still counts
+            # as evidence for this screen (never drop it silently).
             matched_probe = probes_by_screen.get(node.screen_id)
+        prototype_path = wstore.root_dir / "_products" / project.id / "screens" / f"{node.screen_id}.prototype.html"
+        prototype_sha = ""
+        prototype_mtime = 0.0
+        if prototype_path.is_file():
+            try:
+                prototype_bytes = prototype_path.read_bytes()
+                prototype_sha = hashlib.sha256(prototype_bytes).hexdigest()
+                prototype_mtime = prototype_path.stat().st_mtime
+            except OSError:
+                prototype_sha = ""
+                prototype_mtime = 0.0
         if matched_probe is not None:
-            gaps = matched_probe.get("coverage_gaps") or []
+            gaps = list(matched_probe.get("coverage_gaps") or [])
+            probe_ts = _parse_iso_ts(matched_probe.get("generated_at")) or float(matched_probe.get("mtime") or 0.0)
+            stale = bool(prototype_mtime and probe_ts and prototype_mtime > probe_ts + 1.0)
+            stale_reason = "原型文件在探针生成之后被修改，需重新探测" if stale else ""
             screen_audit = {
-                "audited": not gaps,
+                "audited": not gaps and not stale,
                 "coverage_gaps": gaps,
+                "stale": stale,
+                "stale_reason": stale_reason,
                 "probe_file": str(matched_probe.get("file") or ""),
                 "target": str(matched_probe.get("target") or ""),
+                "generated_at": str(matched_probe.get("generated_at") or ""),
+                "prototype_sha256": prototype_sha,
                 "hard_defects": int(matched_probe.get("hard_defect_count", 0) or 0),
                 "advisory_count": int(matched_probe.get("advisory_count", 0) or 0),
-                "findings": list(matched_probe.get("top_advisories") or [])[:30],
+                "findings": (
+                    list(matched_probe.get("top_hard_defects") or [])
+                    + list(matched_probe.get("top_advisories") or [])
+                )[:30],
                 "visual_diffs": screen_vdiff,
             }
         else:
             screen_audit = {
                 "audited": False,
+                "coverage_gaps": [],
+                "stale": False,
+                "stale_reason": "",
+                "probe_file": "",
+                "target": "",
+                "generated_at": "",
+                "prototype_sha256": prototype_sha,
                 "hard_defects": 0,
                 "advisory_count": 0,
                 "findings": [],

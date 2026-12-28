@@ -79,6 +79,7 @@ export interface ScreenPolymorphicStudioProps {
   screenId: string;
   initialMode?: PolymorphicMode;
   onSelectScreen?: (screenId: string) => void;
+  onOpenFoundations?: () => void;
   onClose: () => void;
 }
 
@@ -87,6 +88,7 @@ export function ScreenPolymorphicStudio({
   screenId,
   initialMode = 'wireframe',
   onSelectScreen,
+  onOpenFoundations,
   onClose,
 }: ScreenPolymorphicStudioProps) {
   const showToast = useToastStore((s) => s.showToast);
@@ -306,10 +308,22 @@ export function ScreenPolymorphicStudio({
   );
 
   const screenAudit = node.screen_audit;
-  const isAudited = screenAudit?.audited !== false && Boolean(screenAudit);
+  const isAudited = Boolean(screenAudit) && screenAudit?.audited !== false;
+  const coverageGaps = screenAudit?.coverage_gaps ?? [];
+  const isStale = Boolean(screenAudit?.stale);
+  const staleReason = screenAudit?.stale_reason;
+  const hardDefects = screenAudit?.hard_defects ?? 0;
   const auditFindings = screenAudit?.findings ?? [];
-  const probeUrl = liveHref || `${project.live_base_url || 'http://192.168.10.10:8780'}${node.route || '/'}`;
-  const probeCmd = `python3 scripts/ux.py probe ${probeUrl} --live --stress`;
+  const hasAuditEvidence = isAudited || coverageGaps.length > 0 || isStale;
+  const isCleanAuditPass =
+    isAudited && coverageGaps.length === 0 && !isStale && hardDefects === 0 && auditFindings.length === 0;
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://192.168.10.10:8780';
+  const targetUrl = liveHref
+    ? liveHref
+    : hasPrototypeHtml
+      ? `${origin}/api/products/${project.id}/screens/${node.screen_id}/prototype.html`
+      : `${project.live_base_url || 'http://192.168.10.10:8780'}${node.route || '/'}`;
+  const probeCmd = `.venv/bin/python tools/ui-ux-walkthrough/scripts/ux.py probe ${targetUrl} --live --stress --viewports 1440x900,390x844 --out output/_products/${project.id}/audits/${node.screen_id}-probe.json --json`;
 
   const handleSaveSpec = async () => {
     try {
@@ -1579,8 +1593,22 @@ export function ScreenPolymorphicStudio({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] py-20 text-center text-xs text-[var(--muted)]">
-                  尚未配置产品的运行态地址，可在「05 反馈与验证」顶部填入本地服务 URL 后实时预览。
+                <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] px-6 py-20 text-center text-xs text-[var(--muted)]">
+                  <p className="m-0">
+                    尚未配置产品的运行态地址，可在「简报与规范 →
+                    产品简报」中配置运行态预览服务地址（live_base_url）后实时预览。
+                  </p>
+                  {onOpenFoundations && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={onOpenFoundations}
+                      className="min-h-8 border border-[var(--border)] px-3 text-xs text-[var(--accent)]"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      前往产品简报配置
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -1589,7 +1617,7 @@ export function ScreenPolymorphicStudio({
           {/* 5. AUDIT MODE (True Per-Route Findings or Unaudited Probe Guide) */}
           {mode === 'audit' && (
             <div className="mx-auto flex w-full max-w-[780px] flex-col gap-4">
-              {!isAudited ? (
+              {!hasAuditEvidence ? (
                 <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] p-6 shadow-[var(--shadow-sm)]">
                   <div className="flex items-center gap-2">
                     <Terminal className="h-4 w-4 text-[var(--accent)]" />
@@ -1626,17 +1654,62 @@ export function ScreenPolymorphicStudio({
                     </h3>
                     <span className="font-mono text-[11px] text-[var(--muted)]">路由 {node.route}</span>
                   </div>
+
+                  {(coverageGaps.length > 0 || isStale) && (
+                    <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)]/35 p-3.5 text-xs text-[var(--tone-amber-text)]">
+                      <div className="flex items-center gap-2 font-semibold">
+                        <AlertTriangle className="h-4 w-4 flex-none" />
+                        <span>
+                          {isStale && coverageGaps.length > 0
+                            ? '探针证据已过期且覆盖不完整，请重新运行完整探针'
+                            : isStale
+                              ? '探针证据已过期，当前原型已变更，请重新实测'
+                              : '探针覆盖不完整，尚不能判定本屏通过'}
+                        </span>
+                      </div>
+                      {isStale && (
+                        <p className="m-0 text-[11.5px] leading-relaxed text-[var(--text-2)]">
+                          过期原因：{staleReason || '页面原型或内容哈希已更新，需重新运行探针以刷新证据。'}
+                        </p>
+                      )}
+                      {coverageGaps.length > 0 && (
+                        <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[11.5px] text-[var(--text-2)]">
+                          {coverageGaps.map((gap) => (
+                            <li key={gap} className="font-mono">
+                              {gap}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <pre className="m-0 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-[11px] text-[var(--text)] select-all">
+                        {probeCmd}
+                      </pre>
+                      <div className="flex justify-end">
+                        <Button
+                          variant="ghost"
+                          onClick={() => void copyToClipboard(probeCmd, '已复制重跑探针命令')}
+                          className="min-h-7.5 px-2.5 text-xs"
+                        >
+                          <ClipboardCopy className="h-3.5 w-3.5" />
+                          复制重跑命令
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
                       <div className="text-[11px] text-[var(--muted)]">阻断缺陷 (P0/P1)</div>
                       <div
                         className={`mt-1 font-mono text-2xl font-bold ${
-                          (screenAudit?.hard_defects ?? 0) > 0
+                          hardDefects > 0
                             ? 'text-[var(--danger)]'
-                            : 'text-[var(--tone-emerald-text)]'
+                            : isAudited && coverageGaps.length === 0 && !isStale
+                              ? 'text-[var(--tone-emerald-text)]'
+                              : 'text-[var(--tone-amber-text)]'
                         }`}
                       >
-                        {screenAudit?.hard_defects ?? 0}
+                        {hardDefects}
                       </div>
                     </div>
                     <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
@@ -1652,10 +1725,26 @@ export function ScreenPolymorphicStudio({
                     <div className="text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
                       本屏探针发现明细 ({auditFindings.length})
                     </div>
-                    {auditFindings.length === 0 ? (
+                    {isCleanAuditPass ? (
                       <div className="flex items-center gap-2 rounded-xl border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)]/20 px-3.5 py-3 text-xs text-[var(--tone-emerald-text)]">
                         <CheckCircle2 className="h-4 w-4 flex-none" />
                         <span>本屏实测探针无阻断缺陷与违规项，交互热区、溢出与可访问性状态良好。</span>
+                      </div>
+                    ) : auditFindings.length === 0 && hardDefects > 0 ? (
+                      <div className="flex items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-3 text-xs text-[var(--danger)]">
+                        <AlertTriangle className="h-4 w-4 flex-none" />
+                        <span>
+                          本屏实测存在 {hardDefects}{' '}
+                          项阻断缺陷（P0/P1），当前未展开具体明细，请检查探针原始报告并修复后重新执行。
+                        </span>
+                      </div>
+                    ) : auditFindings.length === 0 ? (
+                      <div className="flex items-center gap-2 rounded-xl border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)]/25 px-3.5 py-3 text-xs text-[var(--tone-amber-text)]">
+                        <AlertTriangle className="h-4 w-4 flex-none" />
+                        <span>
+                          当前未列出具体违规明细，但由于探针证据{isStale ? '已过期' : '覆盖不完整'}
+                          ，不能判定为通过，请重新运行上方探针命令。
+                        </span>
                       </div>
                     ) : (
                       <div className="flex flex-col gap-2">

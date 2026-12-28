@@ -22,6 +22,7 @@ experiment-output/
 images/
 output/
 .pm/
+.cto/
 *.log
 
 # OS & editor

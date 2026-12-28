@@ -31,7 +31,7 @@
 
 | 领域资源 | CLI 原子命令 | REST 原子端点（支持 `expected_rev`） |
 |---|---|---|
-| 视觉参考与切片 | `genimages reference list\|add\|delete` | `GET\|POST /api/references` · `PATCH /api/references/<id>` · `POST /api/references/<id>/crop` · `POST /api/references/<id>/capture` · `DELETE /api/references/<id>` |
+| 视觉参考与切片 | `genimages references list\|add\|remove` | `GET\|POST /api/references` · `PATCH /api/references/<id>` · `POST /api/references/<id>/crop` · `POST /api/references/<id>/capture` · `DELETE /api/references/<id>` |
 | 迭代容器 | `genimages product iteration <id> --add\|--update\|--activate ...` | `POST /api/products/<id>/iterations` · `PATCH\|DELETE /api/products/<id>/iterations/<iter_id>` |
 | 反馈闭环 | `genimages product feedback <id> --add\|--status\|--promote ...` | `POST /api/products/<id>/feedbacks` · `PATCH\|DELETE /api/products/<id>/feedbacks/<fb_id>` · `POST /api/products/<id>/feedbacks/<fb_id>/promote` |
 | 探索与晋升 | `genimages product explore <id> --add\|--update\|--decide [--promote-to-screen <sid>]` | `POST /api/products/<id>/explorations` · `PATCH\|DELETE /api/products/<id>/explorations/<topic_id>` · `POST /api/products/<id>/explorations/<topic_id>/decide` |
